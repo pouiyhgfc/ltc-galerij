@@ -1,0 +1,107 @@
+name: LTC build
+
+# Bouwt LTC Galerij (libre, arm64).
+# - push naar my-gallery: ondertekende APK als GitHub Release "LTC Galerij 0.N"
+# - pull request naar my-gallery: alleen bouwen + analyze (controle)
+# - mislukt: de laatste logregels komen in een issue (Claude kan Actions-logs niet lezen)
+
+on:
+  push:
+    branches: [ "my-gallery" ]
+    paths-ignore: [ "docs/**", "**.md", ".github/ISSUE_TEMPLATE/**" ]
+  pull_request:
+    branches: [ "my-gallery" ]
+    paths-ignore: [ "docs/**", "**.md", ".github/ISSUE_TEMPLATE/**" ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: ltc-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Bouwen
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      LTC_VERSIE: "0.${{ github.run_number }}"
+    steps:
+      - name: Java (voor de Android Gradle-plugin)
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Code ophalen
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: APK bouwen
+        id: bouw
+        shell: bash
+        env:
+          LTC_STORE_B64: ${{ secrets.LTC_STORE_B64 }}
+          LTC_STORE_PASSWORD: ${{ secrets.LTC_STORE_PASSWORD }}
+          LTC_KEY_ALIAS: ${{ secrets.LTC_KEY_ALIAS }}
+          LTC_KEY_PASSWORD: ${{ secrets.LTC_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          # Ondertekenen alleen als de geheimen er zijn (anders ongetekend: alleen een bouwcontrole)
+          if [ -n "${LTC_STORE_B64:-}" ]; then
+            echo "$LTC_STORE_B64" | base64 -d > "$RUNNER_TEMP/ltc.jks"
+            export AVES_STORE_FILE="$RUNNER_TEMP/ltc.jks"
+            export AVES_STORE_PASSWORD="$LTC_STORE_PASSWORD"
+            export AVES_KEY_ALIAS="$LTC_KEY_ALIAS"
+            export AVES_KEY_PASSWORD="$LTC_KEY_PASSWORD"
+            echo "getekend=ja" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Geheimen LTC_* ontbreken: APK wordt niet ondertekend en er komt geen release."
+            echo "getekend=nee" >> "$GITHUB_OUTPUT"
+          fi
+          export AVES_GOOGLE_API_KEY="NONE"
+          {
+            scripts/apply_flavor_libre.sh
+            ./flutterw gen-l10n
+            if [ "${{ github.event_name }}" = "pull_request" ]; then
+              ./flutterw analyze
+            fi
+            ./flutterw build apk -t lib/main_libre.dart --flavor libre \
+              --split-per-abi --target-platform=android-arm64 \
+              --build-number=$((1000 + ${{ github.run_number }})) \
+              --build-name="${LTC_VERSIE}"
+            mkdir -p uitvoer
+            cp build/app/outputs/flutter-apk/app-arm64-v8a-libre-release.apk "uitvoer/LTC-Galerij-${LTC_VERSIE}.apk"
+            ls -la uitvoer
+          } 2>&1 | tee bouw.log
+          rm -f "$RUNNER_TEMP/ltc.jks"
+
+      - name: Release maken
+        if: github.event_name != 'pull_request' && steps.bouw.outputs.getekend == 'ja'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          printf 'Commit: %s\n\nInstalleren: download de APK op je telefoon en open hem (update over de vorige versie).\n' "${{ github.sha }}" > notities.md
+          gh release create "ltc-${LTC_VERSIE}" "uitvoer/LTC-Galerij-${LTC_VERSIE}.apk" \
+            --target "${{ github.sha }}" \
+            --title "LTC Galerij ${LTC_VERSIE}" \
+            --notes-file notities.md
+
+      - name: Fout melden als issue
+        if: failure()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "Build ${{ github.run_number }} mislukt op \`${{ github.ref_name }}\` (commit ${{ github.sha }}, event ${{ github.event_name }})."
+            echo
+            echo "Laatste 150 logregels:"
+            echo '```'
+            tail -n 150 bouw.log 2>/dev/null || echo "(geen bouw.log: fout vóór het bouwen)"
+            echo '```'
+          } > melding.md
+          gh issue create --title "Build mislukt: ${{ github.ref_name }} #${{ github.run_number }}" --body-file melding.md

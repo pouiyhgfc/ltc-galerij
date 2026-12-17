@@ -40,5 +40,6 @@ Onderzoeksrapporten in `docs/onderzoek/`:
 4. `4-plan-aves-fork.md`: bouwen op Windows, waar alles in de code zit, stappenplan
 
 ## Stand
-- 18 dec: plan, spelregels en taaksjabloon klaar. Nog niets aan de code veranderd.
-- Volgende stap: **fase 0, de bouwstraat** (Claude). Idries zet daarna de 4 geheimen in GitHub.
+- Fase 0 gebouwd door Claude: workflow `.github/workflows/ltc-build.yml`, app-ID `deckers.thibault.aves.ltc`, naam "LTC Galerij", Aves-workflows en Dependabot verwijderd, issue-sjablonen `fout` en `wens`.
+- Wacht op Idries: de 4 geheimen (`LTC_STORE_B64`, `LTC_STORE_PASSWORD`, `LTC_KEY_ALIAS`, `LTC_KEY_PASSWORD`) in GitHub zetten. Daarna geeft de volgende push de eerste ondertekende release.
+- Volgende: fase 1 (taakkaart T-01, thema), te schrijven door Claude.

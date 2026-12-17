@@ -50,17 +50,17 @@ Hoe een taak loopt:
 
 In de originele Aves-bestanden alleen kleine haakjes (een import en een aanroep), gemarkeerd met `// CUSTOM:`. Zo kunnen we Aves-updates blijven mergen.
 
-## 4. Fasering
-| Fase | Wat | Wie | Klaar wanneer | Wanneer |
-|---|---|---|---|---|
-| **0. Bouwstraat** | De workflow `ltc-build.yml` (bouwen, ondertekenen, release, foutmelding). Ondertekenen met eigen sleutel. Eigen app-ID (`…aves.ltc`) en de naam **LTC Galerij**, zodat hij naast Aves kan staan. De overbodige Aves-workflows en Dependabot uit. | Claude. **Idries:** 4 geheimen in GitHub zetten (10 min) | Versie 0.1 staat op je telefoon, naast de gewone Aves | 18–20 dec |
-| **1. Eigen look** | Thema zwart met zacht oranje en rustige kleuren, overal in de app. Eigen icoon | Claude: kaart T-01. Gemini: bouwen | De kleuren kloppen op alle schermen | 20–22 dec |
-| **2. Mappen eerst** | Explorer als startscherm op `Pictures/Fotobibliotheek`. Eén regel die `*/WhatsApp/*`, `*/LINE/*` en `*/Telegram/*` verbergt | Claude: kaarten T-02 en T-03. Gemini: T-02. Claude: T-03 | **Mijlpaal 1:** dagelijks bruikbaar | 22–24 dec |
-| *Reis* | De app elke dag gebruiken. Wensen en fouten als issue melden vanaf je telefoon. Een paar video's maken in Maleisië (UTC+8) en Thailand (UTC+7) | Idries | Er staat een lijst met issues | 26 dec – half jan |
-| **3. Opruimen** | Menu en layout naar je wensen: items verbergen en volgorde aanpassen, niets slopen | Claude: kaarten uit de issues. Gemini: bouwen | Het menu bevat alleen wat je gebruikt | 2e helft jan |
-| **4. Juiste tijden** | Video's (UTC) offline via GPS omrekenen naar de lokale tijd. Alleen de weergave en sortering, **de bestanden zelf blijven onaangeroerd** | Claude (regel van Idries: tijdzones doet Claude). Idries: screenshots van het infopaneel van 3–5 video's | Reisvideo's staan op de juiste tijd naast de foto's | eind jan |
-| **5. Snelle kaart** | Een kaart die snel is, alle foto's met een locatie toont en offline werkt. Eerst onderzoek (de prompt ligt klaar, draaien in februari) | Claude: ontwerp en clustering. Gemini: deeltaken | Snel, compleet en werkt in vliegtuigmodus | feb – mrt |
-| **6. Onderhoud** | Eens per paar maanden een Aves-update mergen | Claude | | doorlopend |
+## 4. Fasering (op volgorde, zonder deadlines)
+| Fase | Wat | Wie | Klaar wanneer |
+|---|---|---|---|
+| **0. Bouwstraat** | De workflow `ltc-build.yml` (bouwen, ondertekenen, release, foutmelding). Ondertekenen met eigen sleutel. Eigen app-ID (`…aves.ltc`) en de naam **LTC Galerij**, zodat hij naast Aves kan staan. De overbodige Aves-workflows en Dependabot uit. | Claude. **Idries:** 4 geheimen in GitHub zetten (10 min) | Versie 0.1 staat op je telefoon, naast de gewone Aves |
+| **1. Eigen look** | Thema zwart met zacht oranje en rustige kleuren, overal in de app. Eigen icoon | Claude: kaart T-01. Gemini: bouwen | De kleuren kloppen op alle schermen |
+| **2. Mappen eerst** | Explorer als startscherm op `Pictures/Fotobibliotheek`. Eén regel die `*/WhatsApp/*`, `*/LINE/*` en `*/Telegram/*` verbergt | Claude: kaarten T-02 en T-03. Gemini: T-02. Claude: T-03 | **Mijlpaal 1:** dagelijks bruikbaar |
+| *Reis* | De app elke dag gebruiken. Wensen en fouten als issue melden vanaf je telefoon. Een paar video's maken in Maleisië (UTC+8) en Thailand (UTC+7) | Idries | Er staat een lijst met issues |
+| **3. Opruimen** | Menu en layout naar je wensen: items verbergen en volgorde aanpassen, niets slopen | Claude: kaarten uit de issues. Gemini: bouwen | Het menu bevat alleen wat je gebruikt |
+| **4. Juiste tijden** | Video's (UTC) offline via GPS omrekenen naar de lokale tijd. Alleen de weergave en sortering, **de bestanden zelf blijven onaangeroerd** | Claude (regel van Idries: tijdzones doet Claude). Idries: screenshots van het infopaneel van 3–5 video's | Reisvideo's staan op de juiste tijd naast de foto's |
+| **5. Snelle kaart** | Een kaart die snel is, alle foto's met een locatie toont en offline werkt. Eerst onderzoek (de prompt ligt klaar, draaien vlak vóór deze fase) | Claude: ontwerp en clustering. Gemini: deeltaken | Snel, compleet en werkt in vliegtuigmodus |
+| **6. Onderhoud** | Eens per paar maanden een Aves-update mergen | Claude | |
 
 Geschrapt om het simpel te houden: de systeemprullenbak (de prullenbak van Aves is goed genoeg).
 
