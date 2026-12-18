@@ -1,5 +1,8 @@
 package nl.ltc.galerij.ui.alles
 
+import androidx.paging.PagingData
+import androidx.paging.insertSeparators
+import androidx.paging.map
 import nl.ltc.galerij.index.MediaItem
 import java.time.Instant
 import java.time.ZoneId
@@ -24,6 +27,21 @@ private val MAANDNAMEN = listOf(
     "december",
 )
 
+private val MAANDNAMEN_KORT = listOf(
+    "jan",
+    "feb",
+    "mrt",
+    "apr",
+    "mei",
+    "jun",
+    "jul",
+    "aug",
+    "sep",
+    "okt",
+    "nov",
+    "dec",
+)
+
 fun maandSleutel(momentUtc: Long, zone: ZoneId): Pair<Int, Int> {
     val datum = Instant.ofEpochMilli(momentUtc).atZone(zone)
     return datum.year to datum.monthValue
@@ -33,3 +51,25 @@ fun maandKopTekst(jaar: Int, maand: Int): String {
     val naam = MAANDNAMEN.getOrNull(maand - 1) ?: maand.toString()
     return "$naam $jaar"
 }
+
+fun korteDatumTijd(momentUtc: Long, zone: ZoneId): String {
+    val datum = Instant.ofEpochMilli(momentUtc).atZone(zone)
+    val maand = MAANDNAMEN_KORT.getOrNull(datum.monthValue - 1) ?: datum.monthValue.toString()
+    val uur = datum.hour.toString().padStart(2, '0')
+    val minuut = datum.minute.toString().padStart(2, '0')
+    return "${datum.dayOfMonth} $maand ${datum.year} · $uur:$minuut"
+}
+
+fun PagingData<MediaItem>.metMaandKoppen(
+    zone: ZoneId = ZoneId.systemDefault(),
+): PagingData<TijdlijnRij> =
+    map { TijdlijnRij.Foto(it) }
+        .insertSeparators<TijdlijnRij.Foto, TijdlijnRij> { voor, na ->
+            if (na == null) return@insertSeparators null
+            val sleutelNa = maandSleutel(na.item.momentUtc, zone)
+            if (voor == null || maandSleutel(voor.item.momentUtc, zone) != sleutelNa) {
+                TijdlijnRij.Kop(sleutelNa.first, sleutelNa.second)
+            } else {
+                null
+            }
+        }

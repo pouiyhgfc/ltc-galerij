@@ -2,9 +2,12 @@ package nl.ltc.galerij.ui.alles
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,6 +22,8 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.systemGestureExclusion
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,6 +59,8 @@ fun AllesScherm(onOpen: (id: Long) -> Unit) {
     val viewModel: AllesViewModel = viewModel()
     val items = viewModel.rijen.collectAsLazyPagingItems()
     val gridState = rememberLazyGridState()
+    val zone = remember { ZoneId.systemDefault() }
+    var laatsteBovenLabel by remember { mutableStateOf("") }
 
     if (items.itemCount == 0 && items.loadState.refresh is LoadState.NotLoading) {
         Box(
@@ -67,6 +74,19 @@ fun AllesScherm(onOpen: (id: Long) -> Unit) {
         }
         return
     }
+
+    val bovenGevonden = if (items.itemCount > 0) {
+        labelBijIndex(items, gridState.firstVisibleItemIndex, zone)
+    } else {
+        null
+    }
+    if (bovenGevonden != null) {
+        laatsteBovenLabel = bovenGevonden
+    }
+    val toonStickyKop = items.itemCount > 0 &&
+        gridState.firstVisibleItemIndex > 0 &&
+        items.peek(gridState.firstVisibleItemIndex) !is TijdlijnRij.Kop &&
+        laatsteBovenLabel.isNotEmpty()
 
     Box(modifier = Modifier.fillMaxSize()) {
         LazyVerticalGrid(
@@ -99,17 +119,7 @@ fun AllesScherm(onOpen: (id: Long) -> Unit) {
                 },
             ) { index ->
                 when (val rij = items[index]) {
-                    is TijdlijnRij.Kop -> {
-                        Text(
-                            text = maandKopTekst(rij.jaar, rij.maand),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = LtcKleuren.tekst,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(LtcKleuren.vlak0)
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                        )
-                    }
+                    is TijdlijnRij.Kop -> MaandKop(rij.jaar, rij.maand)
                     is TijdlijnRij.Foto -> {
                         MiniatuurCel(
                             item = rij.item,
@@ -128,10 +138,30 @@ fun AllesScherm(onOpen: (id: Long) -> Unit) {
             }
         }
 
+        if (toonStickyKop) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .background(LtcKleuren.vlak1),
+            ) {
+                Text(
+                    text = laatsteBovenLabel,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = LtcKleuren.accent,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                )
+                HorizontalDivider(color = LtcKleuren.lijn)
+            }
+        }
+
         if (items.itemCount > 0) {
             SleepBalk(
                 items = items,
                 gridState = gridState,
+                zone = zone,
                 modifier = Modifier.align(Alignment.CenterEnd),
             )
         }
@@ -139,16 +169,33 @@ fun AllesScherm(onOpen: (id: Long) -> Unit) {
 }
 
 @Composable
+fun MaandKop(jaar: Int, maand: Int) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(LtcKleuren.vlak0),
+    ) {
+        HorizontalDivider(color = LtcKleuren.lijn)
+        Text(
+            text = maandKopTekst(jaar, maand),
+            style = MaterialTheme.typography.titleMedium,
+            color = LtcKleuren.tekst,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+        )
+    }
+}
+
+@Composable
 private fun SleepBalk(
     items: LazyPagingItems<TijdlijnRij>,
     gridState: LazyGridState,
+    zone: ZoneId,
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
     val actueelAantal by rememberUpdatedState(items.itemCount)
-    val zone = remember { ZoneId.systemDefault() }
     val density = LocalDensity.current
-    val duimHoogteDp = 48.dp
+    val duimHoogteDp = 52.dp
     val duimHoogtePx = with(density) { duimHoogteDp.roundToPx() }
 
     var trackHoogtePx by remember { mutableIntStateOf(0) }
@@ -197,6 +244,8 @@ private fun SleepBalk(
         }
     }
 
+    val greepVorm = RoundedCornerShape(topStart = 12.dp, bottomStart = 12.dp)
+
     Box(
         modifier = modifier
             .fillMaxHeight()
@@ -206,15 +255,15 @@ private fun SleepBalk(
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(end = 32.dp)
+                    .padding(end = 52.dp)
                     .offset { IntOffset(0, duimY) }
-                    .background(LtcKleuren.vlak3, RoundedCornerShape(6.dp))
-                    .border(1.dp, LtcKleuren.lijn, RoundedCornerShape(6.dp))
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                    .background(LtcKleuren.vlak3, RoundedCornerShape(8.dp))
+                    .border(1.dp, LtcKleuren.accent, RoundedCornerShape(8.dp))
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
             ) {
                 Text(
                     text = laatsteLabel,
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.titleSmall,
                     color = LtcKleuren.tekst,
                 )
             }
@@ -224,35 +273,53 @@ private fun SleepBalk(
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .fillMaxHeight()
-                .width(28.dp)
+                .width(44.dp)
+                .systemGestureExclusion()
                 .onSizeChanged { trackHoogtePx = it.height }
-                .pointerInput(Unit) {
-                    detectVerticalDragGestures(
-                        onDragStart = { startOffset ->
-                            sleept = true
-                            verwerkSleep(startOffset.y)
-                        },
-                        onDragEnd = { sleept = false },
-                        onDragCancel = { sleept = false },
-                        onVerticalDrag = { change, _ ->
-                            change.consume()
-                            verwerkSleep(change.position.y)
-                        },
-                    )
+                .pointerInput(duimHoogtePx) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        sleept = true
+                        try {
+                            verwerkSleep(down.position.y)
+                            down.consume()
+                            drag(down.id) { change ->
+                                verwerkSleep(change.position.y)
+                                change.consume()
+                            }
+                        } finally {
+                            sleept = false
+                        }
+                    }
                 },
         ) {
             Box(
+                contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(end = 4.dp)
                     .offset { IntOffset(0, duimY) }
-                    .width(4.dp)
+                    .width(22.dp)
                     .height(duimHoogteDp)
                     .background(
-                        color = if (sleept) LtcKleuren.accent else LtcKleuren.neutraal.copy(alpha = 0.6f),
-                        shape = RoundedCornerShape(2.dp),
+                        color = if (sleept) LtcKleuren.accent else LtcKleuren.vlak3,
+                        shape = greepVorm,
+                    )
+                    .border(
+                        width = 1.dp,
+                        color = if (sleept) LtcKleuren.accent else LtcKleuren.lijn,
+                        shape = greepVorm,
                     ),
-            )
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(3.dp)
+                        .height(20.dp)
+                        .background(
+                            color = if (sleept) LtcKleuren.vlak0 else LtcKleuren.accent,
+                            shape = RoundedCornerShape(2.dp),
+                        ),
+                )
+            }
         }
     }
 }

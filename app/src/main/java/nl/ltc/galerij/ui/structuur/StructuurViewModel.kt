@@ -14,9 +14,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import nl.ltc.galerij.index.IndexDatabase
-import nl.ltc.galerij.index.MediaItem
 import nl.ltc.galerij.mappen.MappenBoom
 import nl.ltc.galerij.regels.Verbergregel
+import nl.ltc.galerij.ui.alles.TijdlijnRij
+import nl.ltc.galerij.ui.alles.metMaandKoppen
 
 class StructuurViewModel(
     app: Application,
@@ -34,8 +35,10 @@ class StructuurViewModel(
             initialValue = null,
         )
 
-    val fotos: Flow<PagingData<MediaItem>> = Pager(
+    val rijen: Flow<PagingData<TijdlijnRij>> = Pager(
         config = PagingConfig(pageSize = 200),
         pagingSourceFactory = { dao.inMap(pad) },
-    ).flow.cachedIn(viewModelScope)
+    ).flow
+        .map { it.metMaandKoppen() }
+        .cachedIn(viewModelScope)
 }
