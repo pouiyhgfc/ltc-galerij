@@ -125,7 +125,7 @@
   - `videoHerkend` (mime `video/mp4`).
   - `MapAggregatieTest`: 3 items in 2 mappen geeft de juiste `aantal`, `nieuwsteUtc` en `omslagId` (het nieuwste item).
 - [ ] **Step 2: Rood. Step 3: bouwen. Step 4: groen.**
-- [ ] **Step 5: Verifiëren op de telefoon** met een tijdelijke debugregel in Instellingen ("Index: N items, M mappen"). Die blijft staan als informatie. Commit en PR.
+- [ ] **Step 5: Instellingen aanvullen** (spec §6): de regel "Index: N items, M mappen", de knop **Opnieuw inlezen** (die de index leegmaakt en `bijwerken()` volledig draait) en één zin uitleg over de verbergregel. Op de telefoon verifiëren. Commit en PR.
 
 ### Task 6 (Gemini): Scherm Alles
 
