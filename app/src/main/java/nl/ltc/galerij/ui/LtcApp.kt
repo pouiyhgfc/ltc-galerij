@@ -1,0 +1,173 @@
+package nl.ltc.galerij.ui
+
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.navigation
+import androidx.navigation.compose.rememberNavController
+import nl.ltc.galerij.R
+import nl.ltc.galerij.ui.instellingen.InstellingenScherm
+import nl.ltc.galerij.ui.theme.LtcKleuren
+
+private const val ROUTE_INSTELLINGEN = "instellingen"
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LtcApp() {
+    val navController = rememberNavController()
+    val navBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentDestination = navBackStackEntry?.destination
+    val isInstellingen = currentDestination?.route == ROUTE_INSTELLINGEN
+    val actieveTab = Tab.entries.firstOrNull { tab ->
+        currentDestination?.hierarchy?.any { it.route == tab.route } == true
+    }
+
+    Scaffold(
+        containerColor = LtcKleuren.vlak0,
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(if (isInstellingen) "Instellingen" else actieveTab?.label ?: Tab.ALLES.label)
+                },
+                navigationIcon = {
+                    if (isInstellingen) {
+                        IconButton(onClick = { navController.popBackStack() }) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_terug),
+                                contentDescription = "Terug",
+                            )
+                        }
+                    }
+                },
+                actions = {
+                    if (!isInstellingen) {
+                        IconButton(
+                            onClick = {
+                                navController.navigate(ROUTE_INSTELLINGEN) {
+                                    launchSingleTop = true
+                                }
+                            },
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_instellingen),
+                                contentDescription = "Instellingen",
+                            )
+                        }
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = LtcKleuren.vlak0,
+                    titleContentColor = LtcKleuren.tekst,
+                    navigationIconContentColor = LtcKleuren.tekst,
+                    actionIconContentColor = LtcKleuren.neutraal,
+                ),
+            )
+        },
+        bottomBar = {
+            Column {
+                HorizontalDivider(color = LtcKleuren.lijn)
+                NavigationBar(containerColor = LtcKleuren.vlak1) {
+                    Tab.entries.forEach { tab ->
+                        val geselecteerd = actieveTab == tab
+                        NavigationBarItem(
+                            selected = geselecteerd,
+                            onClick = {
+                                navController.navigate(tab.route) {
+                                    popUpTo(navController.graph.findStartDestination().id) {
+                                        saveState = true
+                                    }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            },
+                            icon = {
+                                val icoonId = when (tab) {
+                                    Tab.ALLES -> R.drawable.ic_tab_alles
+                                    Tab.MAPPEN -> R.drawable.ic_tab_mappen
+                                    Tab.STRUCTUUR -> R.drawable.ic_tab_structuur
+                                    Tab.KAART -> R.drawable.ic_tab_kaart
+                                }
+                                Icon(
+                                    painter = painterResource(icoonId),
+                                    contentDescription = tab.label,
+                                )
+                            },
+                            label = { Text(tab.label) },
+                            alwaysShowLabel = true,
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = LtcKleuren.accent,
+                                selectedTextColor = LtcKleuren.accent,
+                                indicatorColor = LtcKleuren.vlak3,
+                                unselectedIconColor = LtcKleuren.neutraal,
+                                unselectedTextColor = LtcKleuren.neutraal,
+                            ),
+                        )
+                    }
+                }
+            }
+        },
+    ) { innerPadding ->
+        NavHost(
+            navController = navController,
+            startDestination = Tab.ALLES.route,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+            enterTransition = { EnterTransition.None },
+            exitTransition = { ExitTransition.None },
+            popEnterTransition = { EnterTransition.None },
+            popExitTransition = { ExitTransition.None },
+        ) {
+            Tab.entries.forEach { tab ->
+                navigation(
+                    startDestination = "${tab.route}/start",
+                    route = tab.route,
+                ) {
+                    composable("${tab.route}/start") {
+                        PlaceholderScherm(titel = tab.label)
+                    }
+                }
+            }
+            composable(ROUTE_INSTELLINGEN) {
+                InstellingenScherm()
+            }
+        }
+    }
+}
+
+@Composable
+fun PlaceholderScherm(titel: String) {
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = titel,
+            color = LtcKleuren.tekst,
+        )
+    }
+}
