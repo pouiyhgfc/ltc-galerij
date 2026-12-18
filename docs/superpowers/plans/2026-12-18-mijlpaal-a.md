@@ -112,7 +112,7 @@
 - Produces: `IndexDao`:
   - `fun alles(): PagingSource<Int, MediaItem>` (`momentUtc DESC, id DESC`)
   - `fun inMap(map: String): PagingSource<Int, MediaItem>`
-  - `fun idsInMap(map: String): List<Long>`
+  - `suspend fun idsInMap(map: String): List<Long>` (suspend: Room staat geen database-werk op de hoofdthread toe)
   - `fun mappen(): Flow<List<MapInfo>>`
   - schrijffuncties voor de indexeerder
 - Produces: `class Indexeerder(context)` met `suspend fun bijwerken()` (volledig als de index leeg is, anders `GENERATION_MODIFIED > laatste`, plus het verwijderen van ID's die niet meer bestaan) en een ContentObserver die `bijwerken()` debounced aanroept (1 s).
