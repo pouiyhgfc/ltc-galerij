@@ -1,7 +1,5 @@
 package nl.ltc.galerij.ui.alles
 
-import android.app.Application
-import android.content.ContextWrapper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -37,12 +35,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
@@ -55,23 +51,7 @@ import kotlin.math.roundToInt
 
 @Composable
 fun AllesScherm(onOpen: (id: Long) -> Unit) {
-    val context = LocalContext.current
-    val app = context.applicationContext as Application
-    val owner = remember(context) {
-        generateSequence(context) { (it as? ContextWrapper)?.baseContext }
-            .filterIsInstance<ViewModelStoreOwner>()
-            .firstOrNull()
-    }
-    val viewModel = remember(owner, app) {
-        if (owner != null) {
-            ViewModelProvider(
-                owner,
-                ViewModelProvider.AndroidViewModelFactory.getInstance(app),
-            )[AllesViewModel::class.java]
-        } else {
-            AllesViewModel(app)
-        }
-    }
+    val viewModel: AllesViewModel = viewModel()
     val items = viewModel.rijen.collectAsLazyPagingItems()
     val gridState = rememberLazyGridState()
 
