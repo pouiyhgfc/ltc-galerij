@@ -13,7 +13,7 @@ on:
   pull_request:
     branches: [ "my-gallery" ]
     paths-ignore: [ "docs/**", "**.md", ".github/ISSUE_TEMPLATE/**" ]
-  workflow_dispatch:
+  workflow_dispatch: # handmatig starten via Actions → LTC build → Run workflow
 
 permissions:
   contents: write
