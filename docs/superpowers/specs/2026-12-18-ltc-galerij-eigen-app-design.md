@@ -81,7 +81,12 @@ Swipen tussen de foto's van de lijst waar je vandaan komt (Alles, een map of de 
 Verder zijn er geen knoppen.
 
 ## 7. Regels
-- **Verbergregel:** mappen waarvan een padsegment WhatsApp, Telegram of LINE is (de LINE-variant begrensd, zodat Skyline en Online zichtbaar blijven) zijn overal verborgen, **behalve** onder `Pictures/Fotobibliotheek/`. Dezelfde logica en testgevallen als T-04 van de fork, overgezet naar Kotlin.
+- **Verbergregel** (overgenomen uit T-04 van de fork; daar ook de Dart-versie en de tests):
+  - Een pad is verborgen als een van de segmenten `(^|[^a-z0-9])(whatsapp|telegram)` of `(^|[^a-z0-9])line([^a-z0-9]|$)` bevat, hoofdletterongevoelig.
+  - **Uitzondering:** alles op of onder `/storage/emulated/0/Pictures/Fotobibliotheek` (hoofdletterongevoelig) blijft zichtbaar. `FotobibliotheekBackup` valt daar niet onder.
+  - **Verborgen** moeten zijn: `Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Images`, `Pictures/WhatsApp Images`, `Pictures/whatsapp`, `DCIM/LINE`, `Pictures/LINE_MOVIE`, `Android/media/jp.naver.line.android/files`, `Pictures/Telegram`, `Pictures/Telegram Images`, `Android/media/org.telegram.messenger/Telegram/Telegram Video`, `Pictures/FotobibliotheekBackup/WhatsApp`.
+  - **Zichtbaar** moeten blijven: `DCIM/Camera`, `Pictures/Skyline`, `Pictures/Online`, `Pictures/Coastline`, `Pictures/Fotobibliotheek`, `…/Fotobibliotheek/2026/WhatsApp`, `…/Fotobibliotheek/2026/Maleisie/Gedeeld via WhatsApp`, `…/Fotobibliotheek/2026/LINE`, `…/Fotobibliotheek/2026/Telegram`, `/storage/emulated/0/pictures/fotobibliotheek/2026/WhatsApp`, plus `null` of een leeg pad.
+  - Verborgen bestanden tellen **nergens** mee: niet in lijsten, tellingen, kaartbolletjes of de viewer.
 - Wat in de Android-prullenbak staat (`IS_TRASHED`) of nog wordt aangemaakt (`IS_PENDING`), wordt nooit getoond.
 - **Tijd per opname** (waterval uit het onderzoek, rapport 3):
   1. `OffsetTimeOriginal` met `DateTimeOriginal`
@@ -90,6 +95,8 @@ Verder zijn er geen knoppen.
   4. als laatste: de tijdzone van de telefoon
 
   Sorteren gebeurt op het echte moment (UTC). Weergeven gebeurt in de lokale tijd van de opname.
+- **Niets springt vanzelf.** Tot fase 4 sorteert de app op MediaStore `DATE_TAKEN`, met `DATE_MODIFIED` als terugval. Correcties uit de achtergrondronde werken pas door in de volgorde bij de volgende start of vernieuwing van een scherm, nooit terwijl je kijkt (keuze van Claude).
+- **Viewer-lijst:** de viewer swipet door precies de lijst waar je vandaan kwam, in dezelfde volgorde. In Structuur en Mappen zijn dat alleen de foto's van die map zelf, zonder de submappen (keuze van Claude).
 - **Bestanden alleen lezen.** De app vraagt `READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO` en `ACCESS_MEDIA_LOCATION` (anders haalt Android de GPS uit de EXIF). Geen toegang tot alle bestanden.
 
 ## 8. Aanpakken (overwogen)
@@ -103,16 +110,23 @@ Verder zijn er geen knoppen.
 
 ## 9. Hoe het gebouwd wordt (keuzes van Claude)
 - **Taal en UI:** Kotlin met Jetpack Compose (Material 3) en een eigen thema. minSdk 33, target de nieuwste SDK. Eén module `app`, opgedeeld in packages (`data`, `index`, `ui/alles`, `ui/mappen`, `ui/structuur`, `ui/kaart`, `ui/viewer`).
+- **Omvang en doelen** (keuze van Claude):
+  - ontworpen voor ±50.000 bestanden;
+  - het eerste scherm binnen ~1 s vanuit de index;
+  - de eerste keer inlezen (zonder EXIF-ronde) binnen ~1 minuut;
+  - rasters via Room-paging (Paging 3);
+  - mapgegevens (tellingen, nieuwste datum, omslag) vooraf berekend in een eigen tabel, bijgewerkt bij het inlezen.
 - **Index:** de Android-fotodatabase (`MediaStore.Files`, foto's en video's) wordt gespiegeld in een eigen **Room**-database.
   - De eerste keer leest hij alles in. Daarna alleen de verschillen via `GENERATION_MODIFIED`, plus het opruimen van verdwenen ID's.
   - Het inlezen gebeurt bij het starten en bij wijzigingen (ContentObserver).
+  - Bij elke start wordt de lijst ID's vergeleken met MediaStore. Verdwenen items (verwijderd op de laptop via sync, of in de Xiaomi Galerij, die naar zijn eigen prullenbak verplaatst) gaan uit de index. Er is ook een knop "Opnieuw inlezen" (keuze van Claude).
   - Een tweede achtergrondronde leest EXIF en video-metadata (GPS, tijdzone). Die vult de index stap voor stap aan, en de schermen werken intussen al.
 - **Bibliotheken** (alle open source, licenties per stuk vastgelegd in `docs/referenties.md`):
   - Coil 3 voor miniaturen
   - Media3 / ExoPlayer voor video
   - een zoom-viewer (Telephoto of iets vergelijkbaars)
   - `androidx.exifinterface`
-  - MapLibre Android met clustering via een GeoJSON-bron
+  - MapLibre Android met clustering via een GeoJSON-bron. Tegels online van **OpenFreeMap** (geen sleutel of account nodig), offline later met regionale PMTiles (keuze van Claude)
   - TimeZoneMap of Timeshape voor de offline tijdzone (keuze bij fase 4)
 - **Naslag:** voor patronen kijken we naar ReFra (Apache-2.0) en Aves (BSD-3). Overgenomen code krijgt een bronregel.
 - **Repo:** dezelfde repo `pouiyhgfc/ltc-galerij`, een nieuwe branch **`main`** voor de eigen app. `my-gallery` (de Aves-fork) blijft bestaan als naslag.
@@ -121,6 +135,7 @@ Verder zijn er geen knoppen.
   - Een push naar `main` geeft een ondertekende release. Dezelfde 4 geheimen.
   - Een mislukte build zet de foutlogs in een issue.
   - De vaste downloadlink blijft hetzelfde.
+- **Vast pad:** `/storage/emulated/0/Pictures/Fotobibliotheek` (interne opslag, geen SD-kaart) is een constante.
 - **App-ID:** `nl.ltc.galerij` (nieuw). De oude LTC Galerij (de Aves-fork) kan van de telefoon af zodra de nieuwe bruikbaar is.
 
 ## 10. Fasering en wie wat doet
