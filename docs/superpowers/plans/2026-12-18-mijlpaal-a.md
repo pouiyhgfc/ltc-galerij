@@ -178,7 +178,8 @@
   - Tik op een submap: navigeren naar `structuur/map?pad=…` **binnen deze tab**.
   - Terug: de systeem-terug gaat een niveau omhoog via de back stack.
   - Bestaat `BIBLIOTHEEK` niet: de tekst *"Nog geen Fotobibliotheek op deze telefoon — zet hem erop via de LTC-app."*
-  - Tik op een foto: `onOpen(Bron.Map(pad), id)`.
+  - Tik op een foto: `StructuurScherm(pad, onMap: (pad) -> Unit, onKruimel: (pad) -> Unit, onOpen: (pad: String, id: Long) -> Unit)`; Task 10 koppelt `onOpen` aan de viewer met `Bron.Map(pad)`.
+  - Omslag van een submap: `AsyncImage(model = knoop.omslag)` (`Knoop.omslag` is een `Miniatuur`, A-07b).
 
 - [ ] **Step 1: Bouwen. Step 2: PR-build groen.**
 - [ ] **Step 3: Op de telefoon:** doorklikken blijft in de tab, terug gaat een niveau omhoog, en na een tabwissel sta je nog op dezelfde plek. Commit en PR.
@@ -194,7 +195,8 @@
 - Gedrag:
   - Een lijst van **alle** `MapInfo` op `nieuwsteUtc` aflopend: miniatuur, naam, aantal, en het pad grijs met `/storage/emulated/0/` weggelaten.
   - Tik op een map: `MapScherm`, een raster van alleen die map, binnen de tab.
-  - Tik op een foto: `onOpen(Bron.Map(pad), id)`.
+  - Tik op een foto: `StructuurScherm(pad, onMap: (pad) -> Unit, onKruimel: (pad) -> Unit, onOpen: (pad: String, id: Long) -> Unit)`; Task 10 koppelt `onOpen` aan de viewer met `Bron.Map(pad)`.
+  - Omslag van een submap: `AsyncImage(model = knoop.omslag)` (`Knoop.omslag` is een `Miniatuur`, A-07b).
 
 - [ ] **Step 1: Bouwen. Step 2: PR-build groen. Step 3: Op de telefoon gecontroleerd. Commit en PR.**
 
