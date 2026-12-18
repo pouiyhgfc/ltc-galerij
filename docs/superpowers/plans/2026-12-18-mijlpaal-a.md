@@ -136,11 +136,11 @@
 **Interfaces:**
 - Consumes: `IndexDao.alles()` en `MediaItem` (Task 5).
 - Produces: `sealed interface TijdlijnRij { data class Kop(jaar: Int, maand: Int); data class Foto(item: MediaItem) }` en `fun maandSleutel(momentUtc: Long, zone: ZoneId): Pair<Int,Int>`. De koppen worden ingevoegd met `PagingData.insertSeparators`.
-- Produces: `@Composable fun MiniatuurCel(item: MediaItem, onClick: () -> Unit)`, die ook door Task 8 en 9 wordt gebruikt. De thumbnail komt van Coil met `ContentUris.withAppendedId(MediaStore.Files.getContentUri("external"), id)` en een vaste grootte van 256 px. Video's krijgen een duurlabel rechtsonder.
+- Produces: `@Composable fun MiniatuurCel(item: MediaItem, onClick: () -> Unit)`, die ook door Task 8 en 9 wordt gebruikt. De thumbnail komt van Coil: `AsyncImage(model = Miniatuur(item), contentScale = ContentScale.Crop)` (`nl.ltc.galerij.miniatuur.Miniatuur`, al gebouwd in A-05b: systeem-miniatuur van 256 px, ook voor video's; de ImageLoader is al ingesteld in `MainActivity`). Video's krijgen een duurlabel rechtsonder.
 - Kop-tekst: `"december 2026"`, met Nederlandse maandnamen.
 
 - [ ] **Step 1: Test.** `maandSleutel` van 1 januari 2026 00:30 UTC geeft in `Europe/Amsterdam` (2026,1) en in `America/New_York` (2025,12).
-- [ ] **Step 2: Bouwen.** `LazyVerticalGrid` met 4 kolommen. De koppen beslaan de volle breedte. Een sleepbalk rechts toont tijdens het slepen een label met "maand jaar". Tik op een foto: `onOpen(lijst = Bron.Alles, id)` (zie Task 10).
+- [ ] **Step 2: Bouwen.** `LazyVerticalGrid` met 4 kolommen. De koppen beslaan de volle breedte. Een sleepbalk rechts toont tijdens het slepen een label met "maand jaar". Tik op een foto: `AllesScherm(onOpen: (id: Long) -> Unit)`; Task 10 koppelt dit later aan de viewer met `Bron.Alles`. Tot dan doet de tik in `LtcApp` niets.
 - [ ] **Step 3: PR-build groen. Op de telefoon: snel scrollen door de hele telefoon, zonder haperen.** Commit en PR.
 
 ### Task 7 (Claude): Mappenboom-model
