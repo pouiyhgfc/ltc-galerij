@@ -40,6 +40,6 @@ Onderzoeksrapporten in `docs/onderzoek/`:
 4. `4-plan-aves-fork.md`: bouwen op Windows, waar alles in de code zit, stappenplan
 
 ## Stand
-- Fase 0 klaar: bouwstraat werkt, release LTC Galerij 0.5 ondertekend. Vaste downloadlink: https://github.com/pouiyhgfc/ltc-galerij/releases/latest/download/LTC-Galerij.apk
-- Fase 1: taakkaarten `docs/taken/T-01-thema.md` en `docs/taken/T-02-icoon-naam.md` klaar voor Gemini (Jules/Antigravity). Claude controleert de PR's.
-- Daarna: T-03 (Explorer als start) en T-04 (verbergregel), te schrijven door Claude.
+- Fase 0 klaar: bouwstraat werkt, ondertekende releases. Vaste downloadlink: https://github.com/pouiyhgfc/ltc-galerij/releases/latest/download/LTC-Galerij.apk
+- Taakkaarten T-01 t/m T-04 klaar en nagekeken (Opus heeft ze gecontroleerd en aangevuld, Claude heeft ze nagekeken). Prompts staan in `docs/taken/PROMPTS.md`.
+- Volgende: Gemini voert T-01 → T-02 → T-03 → T-04 uit, elk als een eigen PR. Claude kijkt elke PR na en merget.

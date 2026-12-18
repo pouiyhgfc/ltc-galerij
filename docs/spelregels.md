@@ -11,6 +11,6 @@
    - `android/key.properties`, sleutels of wachtwoorden in de repo zetten.
 5. **Geen gok-API's:** zoek in de echte code op hoe Aves iets doet (bestand en functie) voordat je iets schrijft.
 6. **Klein houden:** één taak is één PR. Geen formatteren of opruimen buiten je taak.
-7. **Controle:** `./flutterw analyze` zonder nieuwe fouten (als je lokaal kunt draaien). Anders controleert de PR-build het.
+7. **Controle:** `./flutterw analyze` zonder nieuwe fouten (als je lokaal kunt draaien). Anders controleert de PR-build het. De PR-build draait ook alle tests in `test/custom/`. Pure logica in `lib/custom/` krijgt daar een unit-test.
 8. **Commit en PR in het Nederlands:** `T-xx: wat er veranderd is`. Zet in de PR-tekst de checklist van de kaart met afvinkvakjes.
 9. **Terugmelding** (maximaal 10 regels): wat er gedaan is, welke bestanden, twijfels. Geen code terugplakken.
