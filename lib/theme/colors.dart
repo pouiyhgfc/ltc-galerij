@@ -1,3 +1,4 @@
+import 'package:aves/custom/ltc_kleuren.dart';
 import 'package:aves/image_providers/app_icon_image_provider.dart';
 import 'package:aves/model/covers.dart';
 import 'package:aves/model/settings/settings.dart';
@@ -54,7 +55,7 @@ class AvesColorsProvider extends StatelessWidget {
 }
 
 abstract class AvesColorsData {
-  static const defaultAccent = Colors.indigoAccent;
+  static const defaultAccent = LtcKleuren.accent; // CUSTOM: T-01
   static const _neutralOnDark = Colors.white;
   static const _neutralOnLight = Color(0xAA000000);
 
@@ -184,10 +185,10 @@ class _NeonOnDark extends AvesColorsData {
   Color get neutral => AvesColorsData._neutralOnDark;
 
   @override
-  Color fromHue(double hue) => HSLColor.fromAHSL(1.0, hue, .8, .6).toColor();
+  Color fromHue(double hue) => LtcKleuren.zachtVanTint(hue); // CUSTOM: T-01
 
   @override
-  Color? fromBrandColor(Color? color) => color;
+  Color? fromBrandColor(Color? color) => LtcKleuren.zachtVanMerk(color); // CUSTOM: T-01
 }
 
 class _PastelOnLight extends AvesColorsData {

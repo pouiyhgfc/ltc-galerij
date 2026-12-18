@@ -26,7 +26,7 @@ class SettingsDefaults {
 
   // display
   static const displayRefreshRateMode = DisplayRefreshRateMode.auto;
-  static const themeBrightness = AvesThemeBrightness.system;
+  static const themeBrightness = AvesThemeBrightness.black; // CUSTOM: T-01
   static const themeColorMode = AvesThemeColorMode.polychrome;
   static const enableDynamicColor = false;
   static const enableBlurEffect = true; // `enableBlurEffect` has a contextual default value
