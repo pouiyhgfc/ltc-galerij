@@ -1,6 +1,8 @@
 package nl.ltc.galerij.mappen
 
 import nl.ltc.galerij.index.MapInfo
+import nl.ltc.galerij.miniatuur.Miniatuur
+import nl.ltc.galerij.miniatuur.omslag
 
 /** Een map in de boom, met tellingen inclusief alle submappen. */
 data class Knoop(
@@ -9,7 +11,8 @@ data class Knoop(
     /** items in deze map plus alle submappen */
     val totaal: Int,
     val nieuwsteUtc: Long,
-    val omslagId: Long,
+    /** nieuwste item in deze map of eronder; `AsyncImage(model = knoop.omslag)` */
+    val omslag: Miniatuur,
 )
 
 /**
@@ -17,7 +20,7 @@ data class Knoop(
  * Paden worden exact vergeleken: `Japan` en `japan` zijn twee mappen.
  */
 class MappenBoom(mappen: List<MapInfo>) {
-    private class Telling(var totaal: Int, var nieuwsteUtc: Long, var omslagId: Long)
+    private class Telling(var totaal: Int, var nieuwsteUtc: Long, var omslag: Miniatuur)
 
     private val tellingen = HashMap<String, Telling>()
     private val kinderenVan = HashMap<String, MutableSet<String>>()
@@ -26,11 +29,11 @@ class MappenBoom(mappen: List<MapInfo>) {
         for (info in mappen) {
             var pad = info.pad
             while (true) {
-                val t = tellingen.getOrPut(pad) { Telling(0, Long.MIN_VALUE, -1) }
+                val t = tellingen.getOrPut(pad) { Telling(0, Long.MIN_VALUE, Miniatuur(-1, false, 0)) }
                 t.totaal += info.aantal
-                if (info.nieuwsteUtc > t.nieuwsteUtc || (info.nieuwsteUtc == t.nieuwsteUtc && info.omslagId > t.omslagId)) {
+                if (info.nieuwsteUtc > t.nieuwsteUtc || (info.nieuwsteUtc == t.nieuwsteUtc && info.omslagId > t.omslag.id)) {
                     t.nieuwsteUtc = info.nieuwsteUtc
-                    t.omslagId = info.omslagId
+                    t.omslag = info.omslag
                 }
                 val ouder = ouder(pad) ?: break
                 kinderenVan.getOrPut(ouder) { HashSet() } += pad
@@ -62,7 +65,7 @@ class MappenBoom(mappen: List<MapInfo>) {
 
     private fun knoop(pad: String): Knoop {
         val t = tellingen.getValue(pad)
-        return Knoop(pad, naam(pad), t.totaal, t.nieuwsteUtc, t.omslagId)
+        return Knoop(pad, naam(pad), t.totaal, t.nieuwsteUtc, t.omslag)
     }
 
     private companion object {

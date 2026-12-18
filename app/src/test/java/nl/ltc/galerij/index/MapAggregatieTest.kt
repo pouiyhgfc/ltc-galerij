@@ -16,8 +16,8 @@ class MapAggregatieTest {
             .associateBy { it.pad }
 
         assertEquals(2, mappen.size)
-        assertEquals(MapInfo(pad = a, naam = "Camera", aantal = 2, nieuwsteUtc = 300, omslagId = 2), mappen[a])
-        assertEquals(MapInfo(pad = b, naam = "2026", aantal = 1, nieuwsteUtc = 200, omslagId = 3), mappen[b])
+        assertEquals(MapInfo(pad = a, naam = "Camera", aantal = 2, nieuwsteUtc = 300, omslagId = 2, omslagIsVideo = false, omslagGeneratie = 1), mappen[a])
+        assertEquals(MapInfo(pad = b, naam = "2026", aantal = 1, nieuwsteUtc = 200, omslagId = 3, omslagIsVideo = false, omslagGeneratie = 1), mappen[b])
     }
 
     @Test fun gelijkeTijdKiestHoogsteId() {

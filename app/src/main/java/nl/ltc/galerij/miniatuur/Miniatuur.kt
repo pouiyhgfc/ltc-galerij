@@ -10,6 +10,7 @@ import coil3.fetch.Fetcher
 import coil3.fetch.ImageFetchResult
 import coil3.key.Keyer
 import coil3.request.Options
+import nl.ltc.galerij.index.MapInfo
 import nl.ltc.galerij.index.MediaItem
 import nl.ltc.galerij.index.mediaUri
 
@@ -20,6 +21,9 @@ import nl.ltc.galerij.index.mediaUri
 data class Miniatuur(val id: Long, val isVideo: Boolean, val generatie: Long) {
     constructor(item: MediaItem) : this(item.id, item.isVideo, item.generatie)
 }
+
+/** Omslag van een map (het nieuwste item). */
+val MapInfo.omslag: Miniatuur get() = Miniatuur(omslagId, omslagIsVideo, omslagGeneratie)
 
 const val MINIATUUR_PX = 256
 

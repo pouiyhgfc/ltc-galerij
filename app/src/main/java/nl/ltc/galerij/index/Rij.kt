@@ -45,5 +45,7 @@ fun aggregeerMappen(items: List<MediaItem>): List<MapInfo> =
             aantal = inMap.size,
             nieuwsteUtc = nieuwste.momentUtc,
             omslagId = nieuwste.id,
+            omslagIsVideo = nieuwste.isVideo,
+            omslagGeneratie = nieuwste.generatie,
         )
     }
