@@ -18,7 +18,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -35,7 +37,9 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
+import kotlinx.coroutines.launch
 import nl.ltc.galerij.R
+import nl.ltc.galerij.index.Indexeerder
 import nl.ltc.galerij.toegang.ToegangScherm
 import nl.ltc.galerij.toegang.ToegangStatus
 import nl.ltc.galerij.toegang.huidigeStatus
@@ -53,6 +57,15 @@ fun LtcApp() {
     if (toegang != ToegangStatus.VOLLEDIG) {
         ToegangScherm(status = toegang, onGewijzigd = { toegang = huidigeStatus(context) })
         return
+    }
+
+    // index bijwerken bij elke start/terugkeer, en volgen zolang de app open is
+    val indexeerder = remember { Indexeerder.van(context) }
+    val scope = rememberCoroutineScope()
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { scope.launch { indexeerder.bijwerken() } }
+    DisposableEffect(indexeerder) {
+        indexeerder.startVolgen()
+        onDispose { indexeerder.stopVolgen() }
     }
 
     val navController = rememberNavController()

@@ -1,0 +1,76 @@
+package nl.ltc.galerij.index
+
+import androidx.paging.PagingSource
+import androidx.room.Dao
+import androidx.room.Query
+import androidx.room.Transaction
+import androidx.room.Upsert
+import kotlinx.coroutines.flow.Flow
+
+private const val BLOK = 500 // ruim onder de SQLite-limiet voor parameters
+
+@Dao
+abstract class IndexDao {
+    // ---- lezen (schermen) ----
+
+    @Query("SELECT * FROM media ORDER BY momentUtc DESC, id DESC")
+    abstract fun alles(): PagingSource<Int, MediaItem>
+
+    /** alleen deze map zelf, zonder submappen */
+    @Query("SELECT * FROM media WHERE map = :map ORDER BY momentUtc DESC, id DESC")
+    abstract fun inMap(map: String): PagingSource<Int, MediaItem>
+
+    /** zelfde volgorde als [inMap]; voor de viewer */
+    @Query("SELECT id FROM media WHERE map = :map ORDER BY momentUtc DESC, id DESC")
+    abstract suspend fun idsInMap(map: String): List<Long>
+
+    @Query("SELECT * FROM mappen ORDER BY nieuwsteUtc DESC")
+    abstract fun mappen(): Flow<List<MapInfo>>
+
+    @Query("SELECT COUNT(*) FROM media")
+    abstract fun aantalItems(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM mappen")
+    abstract fun aantalMappen(): Flow<Int>
+
+    // ---- schrijven (alleen de Indexeerder) ----
+
+    @Query("SELECT id FROM media")
+    abstract suspend fun alleIds(): List<Long>
+
+    @Query("SELECT * FROM media WHERE map = :map")
+    abstract suspend fun itemsInMap(map: String): List<MediaItem>
+
+    @Query("SELECT DISTINCT map FROM media WHERE id IN (:ids)")
+    abstract suspend fun mappenVan(ids: List<Long>): List<String>
+
+    @Upsert abstract suspend fun zetItems(items: List<MediaItem>)
+    @Upsert abstract suspend fun zetMappen(mappen: List<MapInfo>)
+
+    @Query("DELETE FROM media WHERE id IN (:ids)")
+    abstract suspend fun verwijderItems(ids: List<Long>)
+
+    @Query("DELETE FROM mappen WHERE pad = :pad")
+    abstract suspend fun verwijderMap(pad: String)
+
+    @Query("DELETE FROM media") abstract suspend fun leegItems()
+    @Query("DELETE FROM mappen") abstract suspend fun leegMappen()
+
+    @Transaction
+    open suspend fun vervangAlles(items: List<MediaItem>) {
+        leegItems()
+        leegMappen()
+        items.chunked(BLOK).forEach { zetItems(it) }
+        aggregeerMappen(items).chunked(BLOK).forEach { zetMappen(it) }
+    }
+
+    @Transaction
+    open suspend fun werkBij(nieuw: List<MediaItem>, weg: List<Long>, geraakteMappen: Set<String>) {
+        weg.chunked(BLOK).forEach { verwijderItems(it) }
+        nieuw.chunked(BLOK).forEach { zetItems(it) }
+        for (pad in geraakteMappen) {
+            val info = aggregeerMappen(itemsInMap(pad)).firstOrNull()
+            if (info == null) verwijderMap(pad) else zetMappen(listOf(info))
+        }
+    }
+}
