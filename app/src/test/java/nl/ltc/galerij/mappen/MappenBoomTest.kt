@@ -1,6 +1,7 @@
 package nl.ltc.galerij.mappen
 
 import nl.ltc.galerij.index.MapInfo
+import nl.ltc.galerij.miniatuur.Miniatuur
 import nl.ltc.galerij.regels.Verbergregel.BIBLIOTHEEK
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -9,7 +10,10 @@ import org.junit.Test
 
 class MappenBoomTest {
     private fun map(pad: String, aantal: Int, nieuwste: Long, omslag: Long = nieuwste) =
-        MapInfo(pad = pad, naam = pad.substringAfterLast('/'), aantal = aantal, nieuwsteUtc = nieuwste, omslagId = omslag)
+        MapInfo(
+            pad = pad, naam = pad.substringAfterLast('/'), aantal = aantal, nieuwsteUtc = nieuwste,
+            omslagId = omslag, omslagIsVideo = omslag == 7L, omslagGeneratie = 3,
+        )
 
     @Test fun jarenAflopendDanTripsOpDatum() {
         val boom = MappenBoom(
@@ -36,7 +40,7 @@ class MappenBoomTest {
             ),
         )
         val jaar = boom.kinderen(BIBLIOTHEEK).single()
-        assertEquals(Knoop("$BIBLIOTHEEK/2026", "2026", totaal = 9, nieuwsteUtc = 9, omslagId = 7), jaar)
+        assertEquals(Knoop("$BIBLIOTHEEK/2026", "2026", totaal = 9, nieuwsteUtc = 9, omslag = Miniatuur(7, true, 3)), jaar)
         assertEquals(7, boom.kinderen("$BIBLIOTHEEK/2026").single().totaal)
     }
 

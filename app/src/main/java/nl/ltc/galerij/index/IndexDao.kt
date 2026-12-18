@@ -35,6 +35,9 @@ abstract class IndexDao {
 
     // ---- schrijven (alleen de Indexeerder) ----
 
+    @Query("SELECT COUNT(*) FROM media")
+    abstract suspend fun telItems(): Int
+
     @Query("SELECT id FROM media")
     abstract suspend fun alleIds(): List<Long>
 

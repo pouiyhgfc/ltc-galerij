@@ -46,7 +46,7 @@ class Indexeerder private constructor(context: Context) {
                 val versie = lezer.versie()
                 val generatie = lezer.generatie()
                 val laatste = stand.getLong(SLEUTEL_GENERATIE, -1)
-                val opnieuw = volledig || laatste < 0 || stand.getString(SLEUTEL_VERSIE, null) != versie
+                val opnieuw = volledig || laatste < 0 || dao.telItems() == 0 || stand.getString(SLEUTEL_VERSIE, null) != versie
 
                 if (opnieuw) {
                     dao.vervangAlles(lezer.lees().map { it.naarItem() }.filterNot { Verbergregel.isVerborgen(it.map) })

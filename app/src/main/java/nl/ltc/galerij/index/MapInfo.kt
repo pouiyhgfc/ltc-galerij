@@ -13,4 +13,6 @@ data class MapInfo(
     val nieuwsteUtc: Long,
     /** id van het nieuwste item, voor de omslag */
     val omslagId: Long,
+    val omslagIsVideo: Boolean,
+    val omslagGeneratie: Long,
 )
