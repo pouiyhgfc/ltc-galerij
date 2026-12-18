@@ -1,0 +1,57 @@
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+}
+
+val bouwNummer = (System.getenv("LTC_BUILD_NUMBER") ?: "1").toInt()
+val sleutelBestand: String? = System.getenv("LTC_STORE_FILE")
+
+android {
+    namespace = "nl.ltc.galerij"
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = "nl.ltc.galerij"
+        minSdk = 33
+        targetSdk = 36
+        versionCode = bouwNummer
+        versionName = "1.0.$bouwNummer"
+    }
+
+    signingConfigs {
+        if (sleutelBestand != null) {
+            create("release") {
+                storeFile = file(sleutelBestand)
+                storePassword = System.getenv("LTC_STORE_PASSWORD")
+                keyAlias = System.getenv("LTC_KEY_ALIAS")
+                keyPassword = System.getenv("LTC_KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            if (sleutelBestand != null) signingConfig = signingConfigs.getByName("release")
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    buildFeatures {
+        compose = true
+    }
+}
+
+dependencies {
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.activity.compose)
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.compose.ui)
+    implementation(libs.androidx.compose.ui.graphics)
+    implementation(libs.androidx.compose.material3)
+    testImplementation(libs.junit)
+}

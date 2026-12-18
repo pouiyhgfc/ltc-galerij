@@ -1,0 +1,12 @@
+.gradle/
+build/
+local.properties
+*.iml
+.idea/
+.DS_Store
+captures/
+.kotlin/
+# sleutels nooit in de repo
+*.jks
+*.keystore
+key.properties
