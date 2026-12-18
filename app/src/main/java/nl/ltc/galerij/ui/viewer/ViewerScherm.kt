@@ -51,11 +51,12 @@ import me.saket.telephoto.zoomable.coil3.ZoomableAsyncImage
 import me.saket.telephoto.zoomable.rememberZoomableImageState
 import nl.ltc.galerij.R
 import nl.ltc.galerij.index.MediaItem
+import nl.ltc.galerij.index.effectiefMomentUtc
+import nl.ltc.galerij.index.opnameZone
 import nl.ltc.galerij.index.uri
 import nl.ltc.galerij.miniatuur.Miniatuur
 import nl.ltc.galerij.ui.alles.korteDatumTijd
 import nl.ltc.galerij.ui.theme.LtcKleuren
-import java.time.ZoneId
 import androidx.media3.common.MediaItem as ExoMediaItem
 
 @OptIn(UnstableApi::class)
@@ -195,7 +196,7 @@ fun ViewerScherm(onTerug: () -> Unit) {
             val balkItem = huidigItem
             if (balkItem != null) {
                 Text(
-                    text = korteDatumTijd(balkItem.momentUtc, ZoneId.systemDefault()),
+                    text = korteDatumTijd(balkItem.effectiefMomentUtc, balkItem.opnameZone()),
                     style = MaterialTheme.typography.bodyMedium,
                     color = LtcKleuren.tekst,
                     maxLines = 1,

@@ -4,11 +4,12 @@ import androidx.paging.PagingData
 import androidx.paging.insertSeparators
 import androidx.paging.map
 import nl.ltc.galerij.index.MediaItem
+import nl.ltc.galerij.index.opnameZone
 import java.time.Instant
 import java.time.ZoneId
 
 sealed interface TijdlijnRij {
-    data class Kop(val jaar: Int, val maand: Int) : TijdlijnRij
+    data class Kop(val jaar: Int, val maand: Int, val eersteFotoId: Long = 0L) : TijdlijnRij
     data class Foto(val item: MediaItem) : TijdlijnRij
 }
 
@@ -61,14 +62,14 @@ fun korteDatumTijd(momentUtc: Long, zone: ZoneId): String {
 }
 
 fun PagingData<MediaItem>.metMaandKoppen(
-    zone: ZoneId = ZoneId.systemDefault(),
+    standaardZone: ZoneId = ZoneId.systemDefault(),
 ): PagingData<TijdlijnRij> =
     map { TijdlijnRij.Foto(it) }
         .insertSeparators<TijdlijnRij.Foto, TijdlijnRij> { voor, na ->
             if (na == null) return@insertSeparators null
-            val sleutelNa = maandSleutel(na.item.momentUtc, zone)
-            if (voor == null || maandSleutel(voor.item.momentUtc, zone) != sleutelNa) {
-                TijdlijnRij.Kop(sleutelNa.first, sleutelNa.second)
+            val sleutelNa = maandSleutel(na.item.momentUtc, na.item.opnameZone(standaardZone))
+            if (voor == null || maandSleutel(voor.item.momentUtc, voor.item.opnameZone(standaardZone)) != sleutelNa) {
+                TijdlijnRij.Kop(sleutelNa.first, sleutelNa.second, na.item.id)
             } else {
                 null
             }

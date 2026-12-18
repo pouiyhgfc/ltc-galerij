@@ -11,6 +11,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,6 +23,9 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import nl.ltc.galerij.regels.Verbergregel
+import nl.ltc.galerij.tijd.LuiTimeshapeZoeker
+import nl.ltc.galerij.tijd.MetadataLezer
+import nl.ltc.galerij.tijd.bepaalTijd
 
 /**
  * Houdt de index gelijk aan MediaStore. Leest alleen; verborgen mappen ([Verbergregel]) komen er niet in.
@@ -28,6 +35,8 @@ class Indexeerder private constructor(context: Context) {
     private val app = context.applicationContext
     private val dao = IndexDatabase.van(app).dao()
     private val lezer = MediaStoreLezer(app)
+    private val metadataLezer = MetadataLezer(app)
+    private val metadataDispatcher = Dispatchers.IO.limitedParallelism(4)
     private val stand = app.getSharedPreferences("index", Context.MODE_PRIVATE)
     private val slot = Mutex()
     private val scope = CoroutineScope(
@@ -36,6 +45,11 @@ class Indexeerder private constructor(context: Context) {
 
     private val _bezig = MutableStateFlow(false)
     val bezig: StateFlow<Boolean> = _bezig
+
+    private val _metadataBezig = MutableStateFlow(false)
+    val metadataBezig: StateFlow<Boolean> = _metadataBezig
+
+    private var metadataJob: Job? = null
 
     /** Volledig inlezen als de index leeg of verouderd is; anders alleen wat sinds de vorige keer veranderde. */
     suspend fun bijwerken(volledig: Boolean = false) = withContext(Dispatchers.IO) {
@@ -49,9 +63,11 @@ class Indexeerder private constructor(context: Context) {
                 val opnieuw = volledig || laatste < 0 || dao.telItems() == 0 || stand.getString(SLEUTEL_VERSIE, null) != versie
 
                 if (opnieuw) {
+                    metadataJob?.cancelAndJoin()
                     dao.vervangAlles(lezer.lees().map { it.naarItem() }.filterNot { Verbergregel.isVerborgen(it.map) })
                 } else {
                     stapsgewijs(laatste)
+                    dao.pasOpnameTijdenToe()
                 }
                 stand.edit {
                     putString(SLEUTEL_VERSIE, versie)
@@ -64,10 +80,57 @@ class Indexeerder private constructor(context: Context) {
                 _bezig.value = false
             }
         }
+        startMetadataRonde()
+    }
+
+    /** Past uitgerekende opnametijden toe op de sortering en mappen. */
+    suspend fun pasTijdenToe() = withContext(Dispatchers.IO) {
+        slot.withLock {
+            dao.pasOpnameTijdenToe()
+        }
     }
 
     /** Index leegmaken en alles opnieuw inlezen (knop in Instellingen). */
     suspend fun opnieuwInlezen() = bijwerken(volledig = true)
+
+    private fun startMetadataRonde() {
+        if (metadataJob?.isActive == true) return
+        metadataJob = scope.launch {
+            _metadataBezig.value = true
+            try {
+                val zoeker = LuiTimeshapeZoeker()
+                while (true) {
+                    val taken = dao.nogTeLezen(METADATA_BLOK)
+                    if (taken.isEmpty()) break
+                    val bijwerkingen = coroutineScope {
+                        taken.map { taak ->
+                            async(metadataDispatcher) {
+                                val ruw = metadataLezer.lees(taak.id, taak.isVideo, taak.mime)
+                                val resultaat = bepaalTijd(
+                                    isVideo = taak.isVideo,
+                                    huidigeMomentUtc = taak.momentUtc,
+                                    meta = ruw,
+                                    zoekTijdzone = zoeker::zoek,
+                                )
+                                MetadataBijwerking(
+                                    id = taak.id,
+                                    opnameMomentUtc = resultaat.momentUtc.takeIf { it != taak.momentUtc },
+                                    tijdzoneId = resultaat.tijdzoneId,
+                                    lat = resultaat.lat,
+                                    lon = resultaat.lon,
+                                )
+                            }
+                        }.awaitAll()
+                    }
+                    dao.zetMetadataBlok(bijwerkingen)
+                }
+            } catch (fout: SecurityException) {
+                Log.w(TAG, "geen toegang tijdens metadata-ronde", fout)
+            } finally {
+                _metadataBezig.value = false
+            }
+        }
+    }
 
     private suspend fun stapsgewijs(laatste: Long) {
         val (verborgen, nieuw) = lezer.lees(sinds = laatste).map { it.naarItem() }
@@ -114,6 +177,7 @@ class Indexeerder private constructor(context: Context) {
         private const val TAG = "LtcIndex"
         private const val SLEUTEL_VERSIE = "mediastore_versie"
         private const val SLEUTEL_GENERATIE = "mediastore_generatie"
+        private const val METADATA_BLOK = 200
 
         @Volatile private var instantie: Indexeerder? = null
 

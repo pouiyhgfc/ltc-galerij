@@ -45,6 +45,26 @@ android {
     buildFeatures {
         compose = true
     }
+
+    packaging {
+        resources {
+            excludes += setOf(
+                "META-INF/DEPENDENCIES",
+                "META-INF/LICENSE",
+                "META-INF/LICENSE.txt",
+                "META-INF/LICENSE.md",
+                "META-INF/NOTICE",
+                "META-INF/NOTICE.txt",
+                "META-INF/NOTICE.md",
+                "META-INF/FastDoubleParser-*",
+                "META-INF/ThirdPartyNoticeText.txt",
+            )
+        }
+    }
+
+    lint {
+        disable += "InvalidPackage"
+    }
 }
 
 dependencies {
@@ -64,5 +84,14 @@ dependencies {
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.androidx.media3.ui.compose)
     implementation(libs.telephoto.zoomable.image.coil3)
+    implementation(libs.androidx.exifinterface)
+    implementation(libs.timeshape) {
+        exclude(group = "com.github.luben", module = "zstd-jni")
+    }
+    implementation(libs.zstd.jni) {
+        artifact {
+            type = "aar"
+        }
+    }
     testImplementation(libs.junit)
 }
