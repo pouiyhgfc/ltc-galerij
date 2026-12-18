@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:aves/app_mode.dart';
+import 'package:aves/custom/ltc_explorer.dart';
 import 'package:aves/model/filters/filters.dart';
 import 'package:aves/model/settings/settings.dart';
 import 'package:aves/model/source/album.dart';
@@ -46,14 +47,15 @@ class _ExplorerPageState extends State<ExplorerPage> {
   @override
   void initState() {
     super.initState();
-    final path = widget.path;
-    if (path != null && androidFileUtils.getStorageVolume(path) != null) {
-      _goToPath(path);
-    } else {
-      final primaryVolume = _volumes.firstWhereOrNull((v) => v.isPrimary);
-      if (primaryVolume != null) {
-        _goToPath(primaryVolume.path);
-      }
+    // CUSTOM: T-03 — open op gekozen pad, anders Fotobibliotheek, met veilige terugval naar root
+    final primaryVolume = _volumes.firstWhereOrNull((v) => v.isPrimary);
+    final startPath = LtcExplorer.bepaalStartpad(
+      gevraagdPad: widget.path,
+      primaireRoot: primaryVolume?.path,
+      heeftVolume: (pad) => androidFileUtils.getStorageVolume(pad) != null,
+    );
+    if (startPath != null) {
+      _goToPath(startPath);
     }
     _contentsNotifier.addListener(() {
       final scrollController = PrimaryScrollController.of(context);
@@ -153,10 +155,24 @@ class _ExplorerPageState extends State<ExplorerPage> {
     final dirPath = directory?.dirPath;
     if (dirPath == null) return;
 
+    // CUSTOM: T-03 — voorkom crash als de map niet (meer) bestaat of onleesbaar is
+    final dir = Directory(dirPath);
+    bool exists;
+    try {
+      exists = dir.existsSync();
+    } catch (_) {
+      exists = false;
+    }
+    if (!exists) {
+      _contentsNotifier.value = const [];
+      _contentsDirectoryNotifier.value = directory;
+      return;
+    }
+
     final contents = <ExplorerContentItem>[];
     final source = context.read<CollectionSource>();
     final albums = source.rawAlbums.map((v) => androidFileUtils.ensureTrailingSeparator(v.toLowerCase())).toSet();
-    Directory(dirPath).list().listen(
+    dir.list().listen(
       (event) {
         final entity = event.absolute;
         if (entity is Directory) {
@@ -175,6 +191,11 @@ class _ExplorerPageState extends State<ExplorerPage> {
       },
       onDone: () {
         _contentsNotifier.value = contents..sort();
+        _contentsDirectoryNotifier.value = directory;
+      },
+      // CUSTOM: T-03
+      onError: (error) {
+        _contentsNotifier.value = const [];
         _contentsDirectoryNotifier.value = directory;
       },
     );
