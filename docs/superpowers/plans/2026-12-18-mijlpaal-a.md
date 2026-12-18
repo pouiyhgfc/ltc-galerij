@@ -195,8 +195,8 @@
 - Gedrag:
   - Een lijst van **alle** `MapInfo` op `nieuwsteUtc` aflopend: miniatuur, naam, aantal, en het pad grijs met `/storage/emulated/0/` weggelaten.
   - Tik op een map: `MapScherm`, een raster van alleen die map, binnen de tab.
-  - Tik op een foto: `StructuurScherm(pad, onMap: (pad) -> Unit, onKruimel: (pad) -> Unit, onOpen: (pad: String, id: Long) -> Unit)`; Task 10 koppelt `onOpen` aan de viewer met `Bron.Map(pad)`.
-  - Omslag van een submap: `AsyncImage(model = knoop.omslag)` (`Knoop.omslag` is een `Miniatuur`, A-07b).
+  - Tik op een foto: `MapScherm(pad, onOpen: (pad: String, id: Long) -> Unit)`; Task 10 koppelt `onOpen` aan de viewer met `Bron.Map(pad)`.
+  - Miniatuur van een map: `AsyncImage(model = mapInfo.omslag)` (`MapInfo.omslag` uit `nl.ltc.galerij.miniatuur`).
 
 - [ ] **Step 1: Bouwen. Step 2: PR-build groen. Step 3: Op de telefoon gecontroleerd. Commit en PR.**
 
