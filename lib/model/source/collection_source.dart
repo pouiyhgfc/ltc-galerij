@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:aves/custom/ltc_verbergregel.dart';
 import 'package:aves/model/covers.dart';
 import 'package:aves/model/entry/entry.dart';
 import 'package:aves/model/entry/extensions/catalog.dart';
@@ -154,6 +155,7 @@ abstract class CollectionSource with SourceBase, AlbumMixin, CountryMixin, Place
   Set<CollectionFilter> _getAppHiddenFilters() => {
     ...settings.hiddenFilters,
     ...vaults.vaultDirectories.where(vaults.isLocked).map((v) => StoredAlbumFilter(v, null)),
+    LtcVerbergRegel.filter, // CUSTOM: T-04
   };
 
   Iterable<AvesEntry> _applyHiddenFilters(Iterable<AvesEntry> entries) {
