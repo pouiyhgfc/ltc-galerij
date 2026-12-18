@@ -36,7 +36,7 @@ class SettingsDefaults {
   // navigation
   static const mustBackTwiceToExit = true;
   static const keepScreenOn = KeepScreenOn.viewerOnly;
-  static const homePage = HomePageSetting.collection;
+  static const homePage = HomePageSetting.explorer; // CUSTOM: T-03
   static const confirm = true;
   static const setMetadataDateBeforeFileOp = false;
   static final drawerTypeBookmarks = <CollectionFilter?>[
