@@ -8,7 +8,7 @@ val sleutelBestand: String? = System.getenv("LTC_STORE_FILE")
 
 android {
     namespace = "nl.ltc.galerij"
-    compileSdk = 36
+    compileSdk = 37 // nodig voor navigation 2.10 / lifecycle 2.11
 
     defaultConfig {
         applicationId = "nl.ltc.galerij"
