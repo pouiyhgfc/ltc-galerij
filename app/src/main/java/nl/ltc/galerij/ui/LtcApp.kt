@@ -19,6 +19,12 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -30,6 +36,9 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
 import nl.ltc.galerij.R
+import nl.ltc.galerij.toegang.ToegangScherm
+import nl.ltc.galerij.toegang.ToegangStatus
+import nl.ltc.galerij.toegang.huidigeStatus
 import nl.ltc.galerij.ui.instellingen.InstellingenScherm
 import nl.ltc.galerij.ui.theme.LtcKleuren
 
@@ -38,6 +47,14 @@ private const val ROUTE_INSTELLINGEN = "instellingen"
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LtcApp() {
+    val context = LocalContext.current
+    var toegang by remember { mutableStateOf(huidigeStatus(context)) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { toegang = huidigeStatus(context) }
+    if (toegang != ToegangStatus.VOLLEDIG) {
+        ToegangScherm(status = toegang, onGewijzigd = { toegang = huidigeStatus(context) })
+        return
+    }
+
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
