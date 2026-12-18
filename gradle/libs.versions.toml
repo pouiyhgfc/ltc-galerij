@@ -9,7 +9,7 @@ junit = "4.13.2"
 ksp = "2.3.16"
 room = "2.8.4"
 paging = "3.5.0"
-coil = "3.7.0"
+coil = "3.3.0" # 3.4+ trekt Compose 1.13 mee, dat compileSdk 37.1 eist
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
