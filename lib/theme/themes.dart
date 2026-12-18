@@ -1,3 +1,4 @@
+import 'package:aves/custom/ltc_kleuren.dart';
 import 'package:aves/theme/styles.dart';
 import 'package:aves/widgets/aves_app.dart';
 import 'package:aves/widgets/settings/language/locales.dart';
@@ -284,8 +285,16 @@ class Themes {
   // black
 
   static ThemeData blackTheme(Color accentColor, bool deviceInitialized, KnownLocale locale) {
+    // CUSTOM: T-01 — neutrale vlakken zonder kleurzweem
     final colors = _darkColorScheme(accentColor).copyWith(
-      surface: Colors.black,
+      surface: LtcKleuren.vlak0,
+      surfaceContainerLowest: LtcKleuren.vlak0,
+      surfaceContainerLow: LtcKleuren.vlak1,
+      surfaceContainer: LtcKleuren.vlak2,
+      surfaceContainerHigh: LtcKleuren.vlak3,
+      surfaceContainerHighest: LtcKleuren.vlak4,
+      surfaceTint: LtcKleuren.neutraal,
+      outlineVariant: LtcKleuren.lijn,
     );
     return _baseDarkTheme(colors, deviceInitialized, locale);
   }
