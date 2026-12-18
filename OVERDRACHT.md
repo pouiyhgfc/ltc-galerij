@@ -18,6 +18,6 @@
 ## Stand
 - 18 dec: ontwerp en plan goedgekeurd. De Aves-fork is opgeruimd (de oude releases `ltc-0.*` staan nog op GitHub, Idries verwijdert ze zelf).
 - **Task 1 klaar:** de bouwstraat werkt (AGP 9.5.3, Kotlin 2.5.0, Gradle 9.9.4, Compose BOM 2025.12.00), release LTC Galerij 1.0.1.
-- **Klaar:** Task 2 (tabbalk), 3 (toestemmingen), 4 (verbergregel), 5 (index: Room 2.8.4, Paging 3.5.0, KSP 2.3.16), 5b (miniaturen: Coil 3.3.0 + `loadThumbnail`), 7 (mappenboom). compileSdk 37.
-- **Let op versies:** Coil 3.7.0 en Compose 1.13 eisen compileSdk 37.1; daarom Coil 3.3.0.
-- **Volgende:** Task 6 (scherm Alles, Gemini), dan 8, 9, 10 (Gemini), 11 (eindcontrole, Claude).
+- **Klaar:** Task 1–9 (fundament, tabbalk, toestemmingen, verbergregel, index, Alles, mappenboom, Structuur, Mappen), plus A-05b miniaturen (Coil 3.3.0 + `loadThumbnail`), A-07b mapomslag en A-10a (Media3 1.9.0, Telephoto 0.19.0). compileSdk 37.
+- **Let op versies:** Coil 3.7.0 en Compose 1.13 eisen compileSdk 37.1. Daarom staat Coil op 3.3.0.
+- **Volgende:** Task 10 (viewer) en 11 (eindcontrole) **via Antigravity**: zie `docs/antigravity-vervolg.md`.
