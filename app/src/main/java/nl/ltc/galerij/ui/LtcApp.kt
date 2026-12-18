@@ -43,6 +43,7 @@ import nl.ltc.galerij.index.Indexeerder
 import nl.ltc.galerij.toegang.ToegangScherm
 import nl.ltc.galerij.toegang.ToegangStatus
 import nl.ltc.galerij.toegang.huidigeStatus
+import nl.ltc.galerij.ui.alles.AllesScherm
 import nl.ltc.galerij.ui.instellingen.InstellingenScherm
 import nl.ltc.galerij.ui.theme.LtcKleuren
 
@@ -178,7 +179,11 @@ fun LtcApp() {
                     route = tab.route,
                 ) {
                     composable("${tab.route}/start") {
-                        PlaceholderScherm(titel = tab.label)
+                        if (tab == Tab.ALLES) {
+                            AllesScherm(onOpen = { })
+                        } else {
+                            PlaceholderScherm(titel = tab.label)
+                        }
                     }
                 }
             }
