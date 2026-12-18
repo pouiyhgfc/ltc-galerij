@@ -40,6 +40,6 @@ Onderzoeksrapporten in `docs/onderzoek/`:
 4. `4-plan-aves-fork.md`: bouwen op Windows, waar alles in de code zit, stappenplan
 
 ## Stand
-- Fase 0 gebouwd door Claude: workflow `.github/workflows/ltc-build.yml`, app-ID `deckers.thibault.aves.ltc`, naam "LTC Galerij", Aves-workflows en Dependabot verwijderd, issue-sjablonen `fout` en `wens`.
-- Wacht op Idries: de 4 geheimen (`LTC_STORE_B64`, `LTC_STORE_PASSWORD`, `LTC_KEY_ALIAS`, `LTC_KEY_PASSWORD`) in GitHub zetten. Daarna geeft de volgende push de eerste ondertekende release.
-- Volgende: fase 1 (taakkaart T-01, thema), te schrijven door Claude.
+- Fase 0 klaar: bouwstraat werkt, release LTC Galerij 0.5 ondertekend. Vaste downloadlink: https://github.com/pouiyhgfc/ltc-galerij/releases/latest/download/LTC-Galerij.apk
+- Fase 1: taakkaarten `docs/taken/T-01-thema.md` en `docs/taken/T-02-icoon-naam.md` klaar voor Gemini (Jules/Antigravity). Claude controleert de PR's.
+- Daarna: T-03 (Explorer als start) en T-04 (verbergregel), te schrijven door Claude.

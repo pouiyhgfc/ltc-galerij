@@ -54,8 +54,8 @@ In de originele Aves-bestanden alleen kleine haakjes (een import en een aanroep)
 | Fase | Wat | Wie | Klaar wanneer |
 |---|---|---|---|
 | **0. Bouwstraat** | De workflow `ltc-build.yml` (bouwen, ondertekenen, release, foutmelding). Ondertekenen met eigen sleutel. Eigen app-ID (`…aves.ltc`) en de naam **LTC Galerij**, zodat hij naast Aves kan staan. De overbodige Aves-workflows en Dependabot uit. | Claude. **Idries:** 4 geheimen in GitHub zetten (10 min) | Versie 0.1 staat op je telefoon, naast de gewone Aves |
-| **1. Eigen look** | Thema zwart met zacht oranje en rustige kleuren, overal in de app. Eigen icoon | Claude: kaart T-01. Gemini: bouwen | De kleuren kloppen op alle schermen |
-| **2. Mappen eerst** | Explorer als startscherm op `Pictures/Fotobibliotheek`. Eén regel die `*/WhatsApp/*`, `*/LINE/*` en `*/Telegram/*` verbergt | Claude: kaarten T-02 en T-03. Gemini: T-02. Claude: T-03 | **Mijlpaal 1:** dagelijks bruikbaar |
+| **1. Eigen look** | Thema zwart met zacht oranje en rustige kleuren, overal in de app. Eigen icoon | Claude: kaarten T-01 (thema) en T-02 (icoon, naam). Gemini: bouwen | De kleuren kloppen op alle schermen |
+| **2. Mappen eerst** | Explorer als startscherm op `Pictures/Fotobibliotheek`. Eén regel die `*/WhatsApp/*`, `*/LINE/*` en `*/Telegram/*` verbergt | Claude: kaarten T-03 (Explorer) en T-04 (verbergregel). Gemini: T-03. Claude: T-04 | **Mijlpaal 1:** dagelijks bruikbaar |
 | *Reis* | De app elke dag gebruiken. Wensen en fouten als issue melden vanaf je telefoon. Een paar video's maken in Maleisië (UTC+8) en Thailand (UTC+7) | Idries | Er staat een lijst met issues |
 | **3. Opruimen** | Menu en layout naar je wensen: items verbergen en volgorde aanpassen, niets slopen | Claude: kaarten uit de issues. Gemini: bouwen | Het menu bevat alleen wat je gebruikt |
 | **4. Juiste tijden** | Video's (UTC) offline via GPS omrekenen naar de lokale tijd. Alleen de weergave en sortering, **de bestanden zelf blijven onaangeroerd** | Claude (regel van Idries: tijdzones doet Claude). Idries: screenshots van het infopaneel van 3–5 video's | Reisvideo's staan op de juiste tijd naast de foto's |
