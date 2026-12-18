@@ -18,6 +18,9 @@
 ## Stand
 - 18 dec: ontwerp en plan goedgekeurd. De Aves-fork is opgeruimd (de oude releases `ltc-0.*` staan nog op GitHub, Idries verwijdert ze zelf).
 - **Task 1 klaar:** de bouwstraat werkt (AGP 9.5.3, Kotlin 2.5.0, Gradle 9.9.4, Compose BOM 2025.12.00), release LTC Galerij 1.0.1.
-- **Klaar:** Task 1–9 (fundament, tabbalk, toestemmingen, verbergregel, index, Alles, mappenboom, Structuur, Mappen), plus A-05b miniaturen (Coil 3.3.0 + `loadThumbnail`), A-07b mapomslag en A-10a (Media3 1.9.0, Telephoto 0.19.0). compileSdk 37.
+- **Klaar:** **Mijlpaal A afgerond (Task 1–11):** fundament, tabbalk, toestemmingen, verbergregel, index, miniaturen (Coil 3.3.0 + `loadThumbnail`), Alles (maandkoppen + sleepbalk), mappenboom + mapomslag, Structuur, Mappen, Viewer (#26: Telephoto 0.19.0, Media3 1.9.0, info & delen) en eindcontrole. compileSdk 37.
 - **Let op versies:** Coil 3.7.0 en Compose 1.13 eisen compileSdk 37.1. Daarom staat Coil op 3.3.0.
-- **Volgende:** Task 10 (viewer) en 11 (eindcontrole) **via Antigravity**: zie `docs/antigravity-vervolg.md`.
+- **Volgende:**
+  1. Idries test de nieuwe release op de telefoon (via de vaste downloadlink) en meldt eventuele issues. Als alles bevalt mag de oude Aves-app (`deckers.thibault.aves.ltc`) van de telefoon verwijderd worden.
+  2. **Fase 4 — Juiste tijden:** EXIF/video-achtergrondronde en offline GPS-tijdzone.
+  3. **Fase 5 — Kaart-tab:** MapLibre + clustering (eerst online, daarna fase 6 offline).
