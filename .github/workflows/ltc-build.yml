@@ -74,7 +74,8 @@ jobs:
             scripts/apply_flavor_libre.sh
             ./flutterw gen-l10n
             if [ "${{ github.event_name }}" = "pull_request" ]; then
-              ./flutterw analyze
+              # alleen lib/ en test/: de libre-flavor haalt de Google-plugin weg, dus plugins/aves_services_google kan niet geanalyseerd worden
+              ./flutterw analyze lib test
               # eigen unit-tests (lib/custom), alleen als ze er zijn
               if [ -d test/custom ]; then ./flutterw test test/custom/; fi
             fi
