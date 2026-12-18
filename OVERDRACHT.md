@@ -17,4 +17,5 @@
 
 ## Stand
 - 18 dec: ontwerp en plan goedgekeurd. De Aves-fork is opgeruimd (de oude releases `ltc-0.*` staan nog op GitHub, Idries verwijdert ze zelf).
-- **Task 1 (fundament) is bezig.** Volgende: Task 2 (tabbalk, Gemini).
+- **Task 1 klaar:** de bouwstraat werkt (AGP 9.5.3, Kotlin 2.5.0, Gradle 9.9.4, Compose BOM 2025.12.00), release LTC Galerij 1.0.1.
+- **Volgende: Task 2** (tabbalk, Gemini). Daarna Task 3 en 4 (Claude).
