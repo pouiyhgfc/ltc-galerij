@@ -20,6 +20,8 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -34,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -50,7 +53,9 @@ import nl.ltc.galerij.R
 import nl.ltc.galerij.index.MediaItem
 import nl.ltc.galerij.index.uri
 import nl.ltc.galerij.miniatuur.Miniatuur
+import nl.ltc.galerij.ui.alles.korteDatumTijd
 import nl.ltc.galerij.ui.theme.LtcKleuren
+import java.time.ZoneId
 import androidx.media3.common.MediaItem as ExoMediaItem
 
 @OptIn(UnstableApi::class)
@@ -185,6 +190,19 @@ fun ViewerScherm(onTerug: () -> Unit) {
                     painter = painterResource(R.drawable.ic_terug),
                     contentDescription = "Terug",
                     tint = LtcKleuren.tekst,
+                )
+            }
+            val balkItem = huidigItem
+            if (balkItem != null) {
+                Text(
+                    text = korteDatumTijd(balkItem.momentUtc, ZoneId.systemDefault()),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = LtcKleuren.tekst,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 8.dp),
                 )
             }
             Row {

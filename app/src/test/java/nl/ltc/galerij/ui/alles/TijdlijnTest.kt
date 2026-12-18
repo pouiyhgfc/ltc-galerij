@@ -19,4 +19,15 @@ class TijdlijnTest {
         assertEquals("januari 2026", maandKopTekst(2026, 1))
         assertEquals("maart 2025", maandKopTekst(2025, 3))
     }
+
+    @Test
+    fun korteDatumTijdVolgtTijdzone() {
+        val moment = Instant.parse("2026-12-18T13:05:00Z").toEpochMilli()
+        assertEquals("18 dec 2026 · 14:05", korteDatumTijd(moment, ZoneId.of("Europe/Amsterdam")))
+        assertEquals("18 dec 2026 · 08:05", korteDatumTijd(moment, ZoneId.of("America/New_York")))
+        assertEquals(
+            "5 mrt 2025 · 09:00",
+            korteDatumTijd(Instant.parse("2025-03-05T08:00:00Z").toEpochMilli(), ZoneId.of("Europe/Amsterdam")),
+        )
+    }
 }

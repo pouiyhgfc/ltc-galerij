@@ -9,8 +9,10 @@ import androidx.paging.PagingConfig
 import androidx.paging.PagingData
 import androidx.paging.cachedIn
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import nl.ltc.galerij.index.IndexDatabase
-import nl.ltc.galerij.index.MediaItem
+import nl.ltc.galerij.ui.alles.TijdlijnRij
+import nl.ltc.galerij.ui.alles.metMaandKoppen
 
 class MapViewModel(
     app: Application,
@@ -20,8 +22,10 @@ class MapViewModel(
 
     val pad: String = savedStateHandle.get<String>("pad") ?: ""
 
-    val fotos: Flow<PagingData<MediaItem>> = Pager(
+    val rijen: Flow<PagingData<TijdlijnRij>> = Pager(
         config = PagingConfig(pageSize = 200),
         pagingSourceFactory = { dao.inMap(pad) },
-    ).flow.cachedIn(viewModelScope)
+    ).flow
+        .map { it.metMaandKoppen() }
+        .cachedIn(viewModelScope)
 }

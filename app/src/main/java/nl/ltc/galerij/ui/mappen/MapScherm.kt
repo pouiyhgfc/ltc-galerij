@@ -21,7 +21,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemContentType
 import androidx.paging.compose.itemKey
+import nl.ltc.galerij.ui.alles.MaandKop
 import nl.ltc.galerij.ui.alles.MiniatuurCel
+import nl.ltc.galerij.ui.alles.TijdlijnRij
 import nl.ltc.galerij.ui.theme.LtcKleuren
 
 @Composable
@@ -30,7 +32,7 @@ fun MapScherm(
     onOpen: (pad: String, id: Long) -> Unit,
 ) {
     val viewModel: MapViewModel = viewModel()
-    val fotos = viewModel.fotos.collectAsLazyPagingItems()
+    val rijen = viewModel.rijen.collectAsLazyPagingItems()
 
     LazyVerticalGrid(
         columns = GridCells.Fixed(4),
@@ -67,23 +69,43 @@ fun MapScherm(
         }
 
         items(
-            count = fotos.itemCount,
-            key = fotos.itemKey { "f${it.id}" },
-            contentType = fotos.itemContentType { "foto" },
+            count = rijen.itemCount,
+            key = rijen.itemKey { rij ->
+                when (rij) {
+                    is TijdlijnRij.Foto -> "f${rij.item.id}"
+                    is TijdlijnRij.Kop -> "k${rij.jaar}-${rij.maand}"
+                }
+            },
+            contentType = rijen.itemContentType { rij ->
+                when (rij) {
+                    is TijdlijnRij.Kop -> "maandkop"
+                    is TijdlijnRij.Foto -> "foto"
+                }
+            },
+            span = { index ->
+                if (rijen.peek(index) is TijdlijnRij.Kop) {
+                    GridItemSpan(maxLineSpan)
+                } else {
+                    GridItemSpan(1)
+                }
+            },
         ) { index ->
-            val item = fotos[index]
-            if (item != null) {
-                MiniatuurCel(
-                    item = item,
-                    onClick = { onOpen(pad, item.id) },
-                )
-            } else {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(1f)
-                        .background(LtcKleuren.vlak2),
-                )
+            when (val rij = rijen[index]) {
+                is TijdlijnRij.Kop -> MaandKop(rij.jaar, rij.maand)
+                is TijdlijnRij.Foto -> {
+                    MiniatuurCel(
+                        item = rij.item,
+                        onClick = { onOpen(pad, rij.item.id) },
+                    )
+                }
+                null -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(1f)
+                            .background(LtcKleuren.vlak2),
+                    )
+                }
             }
         }
     }
