@@ -1,5 +1,6 @@
 package nl.ltc.galerij.ui
 
+import android.net.Uri
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.layout.Box
@@ -32,19 +33,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import kotlinx.coroutines.launch
 import nl.ltc.galerij.R
 import nl.ltc.galerij.index.Indexeerder
+import nl.ltc.galerij.regels.Verbergregel
 import nl.ltc.galerij.toegang.ToegangScherm
 import nl.ltc.galerij.toegang.ToegangStatus
 import nl.ltc.galerij.toegang.huidigeStatus
 import nl.ltc.galerij.ui.alles.AllesScherm
 import nl.ltc.galerij.ui.instellingen.InstellingenScherm
+import nl.ltc.galerij.ui.structuur.StructuurScherm
 import nl.ltc.galerij.ui.theme.LtcKleuren
 
 private const val ROUTE_INSTELLINGEN = "instellingen"
@@ -179,10 +184,40 @@ fun LtcApp() {
                     route = tab.route,
                 ) {
                     composable("${tab.route}/start") {
-                        if (tab == Tab.ALLES) {
-                            AllesScherm(onOpen = { })
-                        } else {
-                            PlaceholderScherm(titel = tab.label)
+                        when (tab) {
+                            Tab.ALLES -> AllesScherm(onOpen = { })
+                            Tab.STRUCTUUR -> StructuurScherm(
+                                pad = Verbergregel.BIBLIOTHEEK,
+                                onMap = { doel ->
+                                    navController.navigate("structuur/map?pad=" + Uri.encode(doel))
+                                },
+                                onKruimel = { },
+                                onOpen = { _, _ -> },
+                            )
+                            else -> PlaceholderScherm(titel = tab.label)
+                        }
+                    }
+                    if (tab == Tab.STRUCTUUR) {
+                        composable(
+                            route = "structuur/map?pad={pad}",
+                            arguments = listOf(navArgument("pad") { type = NavType.StringType }),
+                        ) { entry ->
+                            val huidigPad = entry.arguments?.getString("pad") ?: Verbergregel.BIBLIOTHEEK
+                            StructuurScherm(
+                                pad = huidigPad,
+                                onMap = { doel ->
+                                    navController.navigate("structuur/map?pad=" + Uri.encode(doel))
+                                },
+                                onKruimel = { doel ->
+                                    if (doel == Verbergregel.BIBLIOTHEEK) {
+                                        navController.popBackStack("structuur/start", inclusive = false)
+                                    } else {
+                                        val stappen = (huidigPad.count { it == '/' } - doel.count { it == '/' }).coerceAtLeast(0)
+                                        repeat(stappen) { navController.popBackStack() }
+                                    }
+                                },
+                                onOpen = { _, _ -> },
+                            )
                         }
                     }
                 }
