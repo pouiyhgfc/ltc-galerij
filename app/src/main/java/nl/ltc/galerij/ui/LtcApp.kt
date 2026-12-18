@@ -49,6 +49,8 @@ import nl.ltc.galerij.toegang.ToegangStatus
 import nl.ltc.galerij.toegang.huidigeStatus
 import nl.ltc.galerij.ui.alles.AllesScherm
 import nl.ltc.galerij.ui.instellingen.InstellingenScherm
+import nl.ltc.galerij.ui.mappen.MapScherm
+import nl.ltc.galerij.ui.mappen.MappenScherm
 import nl.ltc.galerij.ui.structuur.StructuurScherm
 import nl.ltc.galerij.ui.theme.LtcKleuren
 
@@ -186,6 +188,11 @@ fun LtcApp() {
                     composable("${tab.route}/start") {
                         when (tab) {
                             Tab.ALLES -> AllesScherm(onOpen = { })
+                            Tab.MAPPEN -> MappenScherm(
+                                onMap = { doel ->
+                                    navController.navigate("mappen/map?pad=" + Uri.encode(doel))
+                                },
+                            )
                             Tab.STRUCTUUR -> StructuurScherm(
                                 pad = Verbergregel.BIBLIOTHEEK,
                                 onMap = { doel ->
@@ -195,6 +202,18 @@ fun LtcApp() {
                                 onOpen = { _, _ -> },
                             )
                             else -> PlaceholderScherm(titel = tab.label)
+                        }
+                    }
+                    if (tab == Tab.MAPPEN) {
+                        composable(
+                            route = "mappen/map?pad={pad}",
+                            arguments = listOf(navArgument("pad") { type = NavType.StringType }),
+                        ) { entry ->
+                            val huidigPad = entry.arguments?.getString("pad") ?: ""
+                            MapScherm(
+                                pad = huidigPad,
+                                onOpen = { _, _ -> },
+                            )
                         }
                     }
                     if (tab == Tab.STRUCTUUR) {
