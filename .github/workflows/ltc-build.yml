@@ -4,6 +4,7 @@ name: LTC build
 # - push naar my-gallery: ondertekende APK als GitHub Release "LTC Galerij 0.N"
 # - pull request naar my-gallery: alleen bouwen + analyze (controle)
 # - mislukt: de laatste logregels komen in een issue (Claude kan Actions-logs niet lezen)
+# - vaste downloadlink: https://github.com/pouiyhgfc/ltc-galerij/releases/latest/download/LTC-Galerij.apk
 
 on:
   push:
