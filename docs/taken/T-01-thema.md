@@ -9,9 +9,9 @@ De app is standaard **zwart**, met **zacht oranje** als accent (knoppen, selecti
 | Bestand | Wat te doen |
 |---|---|
 | `lib/custom/ltc_kleuren.dart` | **nieuw** (zie hieronder) |
-| `lib/theme/colors.dart` | `defaultAccent` (regel ~57) en `_NeonOnDark` (regel ~180) laten verwijzen naar `LtcKleuren` |
-| `lib/theme/themes.dart` | in `blackTheme` (regel ~286) de vlakken neutraal maken |
-| `lib/model/settings/defaults.dart` | standaard `themeBrightness` → `black` (regel ~29) |
+| `lib/theme/colors.dart` | `defaultAccent` (regel 57) en `_NeonOnDark` (regel 182; `fromHue` op regel 187, `fromBrandColor` op regel 190) laten verwijzen naar `LtcKleuren` |
+| `lib/theme/themes.dart` | in `blackTheme` (regels 286–291, `copyWith` op regels 287–289) de vlakken neutraal maken |
+| `lib/model/settings/defaults.dart` | standaard `themeBrightness` → `black` (regel 29) |
 
 ## Precies
 
@@ -41,16 +41,17 @@ class LtcKleuren {
 ```
 
 ### 2. `lib/theme/colors.dart`
-- Bovenaan: `import 'package:aves/custom/ltc_kleuren.dart';`
-- In `AvesColorsData`: `static const defaultAccent = Colors.indigoAccent;` wordt
+- Bovenaan (alfabetisch, regel 1): `import 'package:aves/custom/ltc_kleuren.dart';`
+- In `AvesColorsData` (regel 57): `static const defaultAccent = Colors.indigoAccent;` wordt
   `static const defaultAccent = LtcKleuren.accent; // CUSTOM: T-01`
-- In `class _NeonOnDark`:
-  - `fromHue` geeft terug: `LtcKleuren.zachtVanTint(hue); // CUSTOM: T-01`
-  - `fromBrandColor` geeft terug: `LtcKleuren.zachtVanMerk(color); // CUSTOM: T-01`
+- In `class _NeonOnDark` (regel 182):
+  - Regel 187: `Color fromHue(double hue) => LtcKleuren.zachtVanTint(hue); // CUSTOM: T-01`
+  - Regel 190: `Color? fromBrandColor(Color? color) => LtcKleuren.zachtVanMerk(color); // CUSTOM: T-01`
 - `_PastelOnLight` en `_Monochrome*` blijven zoals ze zijn.
 
 ### 3. `lib/theme/themes.dart`, `blackTheme`
-Vervang de `copyWith(surface: Colors.black)` door (met import van `ltc_kleuren.dart`):
+- Bovenaan (alfabetisch, regel 1): `import 'package:aves/custom/ltc_kleuren.dart';`
+- Vervang in `blackTheme` (regels 287–289) `final colors = _darkColorScheme(accentColor).copyWith(surface: Colors.black,);` door:
 ```dart
     // CUSTOM: T-01 — neutrale vlakken zonder kleurzweem
     final colors = _darkColorScheme(accentColor).copyWith(
@@ -64,11 +65,12 @@ Vervang de `copyWith(surface: Colors.black)` door (met import van `ltc_kleuren.d
       outlineVariant: LtcKleuren.lijn,
     );
 ```
-`lightTheme` en `darkTheme` blijven ongewijzigd.
+(`_isDarkTheme` op regel 25 blijft kloppen omdat `LtcKleuren.vlak0 == Colors.black`.) `lightTheme` en `darkTheme` blijven ongewijzigd.
 
 ### 4. `lib/model/settings/defaults.dart`
-`static const themeBrightness = AvesThemeBrightness.system;` wordt
-`static const themeBrightness = AvesThemeBrightness.black; // CUSTOM: T-01`
+- Regel 29: `static const themeBrightness = AvesThemeBrightness.system;` wordt
+  `static const themeBrightness = AvesThemeBrightness.black; // CUSTOM: T-01`
+- (`themeColorMode` op regel 30 is al `polychrome` en `enableDynamicColor` op regel 31 is al `false`.)
 
 ## Niet doen
 - Niets aan de licht-thema's, aan layouts of aan andere bestanden.
