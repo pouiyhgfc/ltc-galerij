@@ -53,6 +53,8 @@ import nl.ltc.galerij.ui.mappen.MapScherm
 import nl.ltc.galerij.ui.mappen.MappenScherm
 import nl.ltc.galerij.ui.structuur.StructuurScherm
 import nl.ltc.galerij.ui.theme.LtcKleuren
+import nl.ltc.galerij.ui.viewer.Bron
+import nl.ltc.galerij.ui.viewer.ViewerScherm
 
 private const val ROUTE_INSTELLINGEN = "instellingen"
 
@@ -80,6 +82,7 @@ fun LtcApp() {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
     val isInstellingen = currentDestination?.route == ROUTE_INSTELLINGEN
+    val isViewer = currentDestination?.route?.contains("/viewer") == true
     val actieveTab = Tab.entries.firstOrNull { tab ->
         currentDestination?.hierarchy?.any { it.route == tab.route } == true
     }
@@ -87,83 +90,87 @@ fun LtcApp() {
     Scaffold(
         containerColor = LtcKleuren.vlak0,
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(if (isInstellingen) "Instellingen" else actieveTab?.label ?: Tab.ALLES.label)
-                },
-                navigationIcon = {
-                    if (isInstellingen) {
-                        IconButton(onClick = { navController.popBackStack() }) {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_terug),
-                                contentDescription = "Terug",
-                            )
+            if (!isViewer) {
+                TopAppBar(
+                    title = {
+                        Text(if (isInstellingen) "Instellingen" else actieveTab?.label ?: Tab.ALLES.label)
+                    },
+                    navigationIcon = {
+                        if (isInstellingen) {
+                            IconButton(onClick = { navController.popBackStack() }) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_terug),
+                                    contentDescription = "Terug",
+                                )
+                            }
                         }
-                    }
-                },
-                actions = {
-                    if (!isInstellingen) {
-                        IconButton(
-                            onClick = {
-                                navController.navigate(ROUTE_INSTELLINGEN) {
-                                    launchSingleTop = true
-                                }
-                            },
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_instellingen),
-                                contentDescription = "Instellingen",
-                            )
+                    },
+                    actions = {
+                        if (!isInstellingen) {
+                            IconButton(
+                                onClick = {
+                                    navController.navigate(ROUTE_INSTELLINGEN) {
+                                        launchSingleTop = true
+                                    }
+                                },
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_instellingen),
+                                    contentDescription = "Instellingen",
+                                )
+                            }
                         }
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = LtcKleuren.vlak0,
-                    titleContentColor = LtcKleuren.tekst,
-                    navigationIconContentColor = LtcKleuren.tekst,
-                    actionIconContentColor = LtcKleuren.neutraal,
-                ),
-            )
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = LtcKleuren.vlak0,
+                        titleContentColor = LtcKleuren.tekst,
+                        navigationIconContentColor = LtcKleuren.tekst,
+                        actionIconContentColor = LtcKleuren.neutraal,
+                    ),
+                )
+            }
         },
         bottomBar = {
-            Column {
-                HorizontalDivider(color = LtcKleuren.lijn)
-                NavigationBar(containerColor = LtcKleuren.vlak1) {
-                    Tab.entries.forEach { tab ->
-                        val geselecteerd = actieveTab == tab
-                        NavigationBarItem(
-                            selected = geselecteerd,
-                            onClick = {
-                                navController.navigate(tab.route) {
-                                    popUpTo(navController.graph.findStartDestination().id) {
-                                        saveState = true
+            if (!isViewer) {
+                Column {
+                    HorizontalDivider(color = LtcKleuren.lijn)
+                    NavigationBar(containerColor = LtcKleuren.vlak1) {
+                        Tab.entries.forEach { tab ->
+                            val geselecteerd = actieveTab == tab
+                            NavigationBarItem(
+                                selected = geselecteerd,
+                                onClick = {
+                                    navController.navigate(tab.route) {
+                                        popUpTo(navController.graph.findStartDestination().id) {
+                                            saveState = true
+                                        }
+                                        launchSingleTop = true
+                                        restoreState = true
                                     }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
-                            icon = {
-                                val icoonId = when (tab) {
-                                    Tab.ALLES -> R.drawable.ic_tab_alles
-                                    Tab.MAPPEN -> R.drawable.ic_tab_mappen
-                                    Tab.STRUCTUUR -> R.drawable.ic_tab_structuur
-                                    Tab.KAART -> R.drawable.ic_tab_kaart
-                                }
-                                Icon(
-                                    painter = painterResource(icoonId),
-                                    contentDescription = tab.label,
-                                )
-                            },
-                            label = { Text(tab.label) },
-                            alwaysShowLabel = true,
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = LtcKleuren.accent,
-                                selectedTextColor = LtcKleuren.accent,
-                                indicatorColor = LtcKleuren.vlak3,
-                                unselectedIconColor = LtcKleuren.neutraal,
-                                unselectedTextColor = LtcKleuren.neutraal,
-                            ),
-                        )
+                                },
+                                icon = {
+                                    val icoonId = when (tab) {
+                                        Tab.ALLES -> R.drawable.ic_tab_alles
+                                        Tab.MAPPEN -> R.drawable.ic_tab_mappen
+                                        Tab.STRUCTUUR -> R.drawable.ic_tab_structuur
+                                        Tab.KAART -> R.drawable.ic_tab_kaart
+                                    }
+                                    Icon(
+                                        painter = painterResource(icoonId),
+                                        contentDescription = tab.label,
+                                    )
+                                },
+                                label = { Text(tab.label) },
+                                alwaysShowLabel = true,
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = LtcKleuren.accent,
+                                    selectedTextColor = LtcKleuren.accent,
+                                    indicatorColor = LtcKleuren.vlak3,
+                                    unselectedIconColor = LtcKleuren.neutraal,
+                                    unselectedTextColor = LtcKleuren.neutraal,
+                                ),
+                            )
+                        }
                     }
                 }
             }
@@ -172,9 +179,13 @@ fun LtcApp() {
         NavHost(
             navController = navController,
             startDestination = Tab.ALLES.route,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
+            modifier = if (isViewer) {
+                Modifier.fillMaxSize()
+            } else {
+                Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            },
             enterTransition = { EnterTransition.None },
             exitTransition = { ExitTransition.None },
             popEnterTransition = { EnterTransition.None },
@@ -187,7 +198,11 @@ fun LtcApp() {
                 ) {
                     composable("${tab.route}/start") {
                         when (tab) {
-                            Tab.ALLES -> AllesScherm(onOpen = { })
+                            Tab.ALLES -> AllesScherm(
+                                onOpen = { id ->
+                                    navController.navigate("alles/viewer?bron=${Bron.Alles.routeWaarde()}&id=$id")
+                                },
+                            )
                             Tab.MAPPEN -> MappenScherm(
                                 onMap = { doel ->
                                     navController.navigate("mappen/map?pad=" + Uri.encode(doel))
@@ -199,7 +214,9 @@ fun LtcApp() {
                                     navController.navigate("structuur/map?pad=" + Uri.encode(doel))
                                 },
                                 onKruimel = { },
-                                onOpen = { _, _ -> },
+                                onOpen = { pad, id ->
+                                    navController.navigate("structuur/viewer?bron=${Bron.Map(pad).routeWaarde()}&id=$id")
+                                },
                             )
                             else -> PlaceholderScherm(titel = tab.label)
                         }
@@ -212,7 +229,9 @@ fun LtcApp() {
                             val huidigPad = entry.arguments?.getString("pad") ?: ""
                             MapScherm(
                                 pad = huidigPad,
-                                onOpen = { _, _ -> },
+                                onOpen = { pad, id ->
+                                    navController.navigate("mappen/viewer?bron=${Bron.Map(pad).routeWaarde()}&id=$id")
+                                },
                             )
                         }
                     }
@@ -235,9 +254,20 @@ fun LtcApp() {
                                         repeat(stappen) { navController.popBackStack() }
                                     }
                                 },
-                                onOpen = { _, _ -> },
+                                onOpen = { pad, id ->
+                                    navController.navigate("structuur/viewer?bron=${Bron.Map(pad).routeWaarde()}&id=$id")
+                                },
                             )
                         }
+                    }
+                    composable(
+                        route = "${tab.route}/viewer?bron={bron}&id={id}",
+                        arguments = listOf(
+                            navArgument("bron") { type = NavType.StringType },
+                            navArgument("id") { type = NavType.LongType },
+                        ),
+                    ) {
+                        ViewerScherm(onTerug = { navController.popBackStack() })
                     }
                 }
             }

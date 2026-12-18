@@ -20,9 +20,16 @@ abstract class IndexDao {
     @Query("SELECT * FROM media WHERE map = :map ORDER BY momentUtc DESC, id DESC")
     abstract fun inMap(map: String): PagingSource<Int, MediaItem>
 
+    /** zelfde volgorde als [alles]; voor de viewer */
+    @Query("SELECT id FROM media ORDER BY momentUtc DESC, id DESC")
+    abstract suspend fun idsAlles(): List<Long>
+
     /** zelfde volgorde als [inMap]; voor de viewer */
     @Query("SELECT id FROM media WHERE map = :map ORDER BY momentUtc DESC, id DESC")
     abstract suspend fun idsInMap(map: String): List<Long>
+
+    @Query("SELECT * FROM media WHERE id = :id")
+    abstract suspend fun item(id: Long): MediaItem?
 
     @Query("SELECT * FROM mappen ORDER BY nieuwsteUtc DESC")
     abstract fun mappen(): Flow<List<MapInfo>>
