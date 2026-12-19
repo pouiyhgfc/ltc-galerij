@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -325,23 +324,16 @@ private fun VideoPagina(
                     modifier = Modifier.size(32.dp),
                 )
             }
-        } else {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .padding(bottom = 24.dp)
-                    .size(44.dp)
-                    .background(LtcKleuren.vlak0.copy(alpha = 0.65f), CircleShape),
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_pauze),
-                    contentDescription = "Pauzeren",
-                    tint = LtcKleuren.tekst,
-                    modifier = Modifier.size(24.dp),
-                )
-            }
+        }
+
+        if (isActieveVideo) {
+            VideoBalk(
+                player = player,
+                speeltAf = speeltAf,
+                reserveDuurMs = item.duurMs,
+                onAfspelenPauze = onTik,
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
         }
     }
 }
