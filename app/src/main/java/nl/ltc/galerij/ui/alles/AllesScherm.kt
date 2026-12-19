@@ -50,6 +50,7 @@ import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemContentType
 import androidx.paging.compose.itemKey
 import kotlinx.coroutines.launch
+import nl.ltc.galerij.index.opnameZone
 import nl.ltc.galerij.ui.theme.LtcKleuren
 import java.time.ZoneId
 import kotlin.math.roundToInt
@@ -101,7 +102,7 @@ fun AllesScherm(onOpen: (id: Long) -> Unit) {
                 key = items.itemKey { rij ->
                     when (rij) {
                         is TijdlijnRij.Foto -> "f${rij.item.id}"
-                        is TijdlijnRij.Kop -> "k${rij.jaar}-${rij.maand}"
+                        is TijdlijnRij.Kop -> "k${rij.jaar}-${rij.maand}-${rij.eersteFotoId}"
                     }
                 },
                 contentType = items.itemContentType { rij ->
@@ -350,7 +351,7 @@ private fun labelBijIndex(
 private fun labelVanRij(rij: TijdlijnRij?, zone: ZoneId): String? = when (rij) {
     is TijdlijnRij.Kop -> maandKopTekst(rij.jaar, rij.maand)
     is TijdlijnRij.Foto -> {
-        val (jaar, maand) = maandSleutel(rij.item.momentUtc, zone)
+        val (jaar, maand) = maandSleutel(rij.item.momentUtc, rij.item.opnameZone(zone))
         maandKopTekst(jaar, maand)
     }
     null -> null

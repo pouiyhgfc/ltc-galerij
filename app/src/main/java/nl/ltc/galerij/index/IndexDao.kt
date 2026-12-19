@@ -9,6 +9,28 @@ import kotlinx.coroutines.flow.Flow
 
 private const val BLOK = 500 // ruim onder de SQLite-limiet voor parameters
 
+data class MetadataTaak(
+    val id: Long,
+    val isVideo: Boolean,
+    val mime: String,
+    val momentUtc: Long,
+)
+
+data class MetadataBijwerking(
+    val id: Long,
+    val opnameMomentUtc: Long?,
+    val tijdzoneId: String?,
+    val lat: Double?,
+    val lon: Double?,
+)
+
+data class KaartPunt(
+    val id: Long,
+    val lat: Double,
+    val lon: Double,
+    val momentUtc: Long,
+)
+
 @Dao
 abstract class IndexDao {
     // ---- lezen (schermen) ----
@@ -31,6 +53,12 @@ abstract class IndexDao {
     @Query("SELECT * FROM media WHERE id = :id")
     abstract suspend fun item(id: Long): MediaItem?
 
+    @Query("SELECT id, lat, lon, momentUtc FROM media WHERE lat IS NOT NULL AND lon IS NOT NULL ORDER BY momentUtc DESC, id DESC")
+    abstract fun kaartPunten(): Flow<List<KaartPunt>>
+
+    @Query("SELECT * FROM media WHERE id IN (:ids) ORDER BY momentUtc DESC, id DESC")
+    abstract suspend fun itemsOpIds(ids: List<Long>): List<MediaItem>
+
     @Query("SELECT * FROM mappen ORDER BY nieuwsteUtc DESC")
     abstract fun mappen(): Flow<List<MapInfo>>
 
@@ -39,6 +67,12 @@ abstract class IndexDao {
 
     @Query("SELECT COUNT(*) FROM mappen")
     abstract fun aantalMappen(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM media WHERE metadataGelezen = 1")
+    abstract fun aantalVerrijkt(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM media WHERE opnameMomentUtc IS NOT NULL AND opnameMomentUtc != momentUtc")
+    abstract fun aantalWachtendeTijden(): Flow<Int>
 
     // ---- schrijven (alleen de Indexeerder) ----
 
@@ -53,6 +87,49 @@ abstract class IndexDao {
 
     @Query("SELECT DISTINCT map FROM media WHERE id IN (:ids)")
     abstract suspend fun mappenVan(ids: List<Long>): List<String>
+
+    @Query("SELECT id, isVideo, mime, momentUtc FROM media WHERE metadataGelezen = 0 ORDER BY momentUtc DESC, id DESC LIMIT :limiet")
+    abstract suspend fun nogTeLezen(limiet: Int): List<MetadataTaak>
+
+    @Query(
+        "UPDATE media SET opnameMomentUtc = :opnameMomentUtc, tijdzoneId = :tijdzoneId, " +
+            "lat = :lat, lon = :lon, metadataGelezen = 1 WHERE id = :id",
+    )
+    abstract suspend fun zetMetadata(
+        id: Long,
+        opnameMomentUtc: Long?,
+        tijdzoneId: String?,
+        lat: Double?,
+        lon: Double?,
+    )
+
+    @Transaction
+    open suspend fun zetMetadataBlok(bijwerkingen: List<MetadataBijwerking>) {
+        for (b in bijwerkingen) {
+            zetMetadata(b.id, b.opnameMomentUtc, b.tijdzoneId, b.lat, b.lon)
+        }
+    }
+
+    @Query("SELECT DISTINCT map FROM media WHERE opnameMomentUtc IS NOT NULL AND opnameMomentUtc != momentUtc")
+    abstract suspend fun mappenMetWachtendeTijden(): List<String>
+
+    @Query(
+        "UPDATE media SET momentUtc = COALESCE(opnameMomentUtc, momentUtc), opnameMomentUtc = NULL " +
+            "WHERE opnameMomentUtc IS NOT NULL AND opnameMomentUtc != momentUtc",
+    )
+    abstract suspend fun schrijfOpnameTijden()
+
+    @Transaction
+    open suspend fun pasOpnameTijdenToe(): Int {
+        val mappen = mappenMetWachtendeTijden()
+        if (mappen.isEmpty()) return 0
+        schrijfOpnameTijden()
+        for (pad in mappen) {
+            val info = aggregeerMappen(itemsInMap(pad)).firstOrNull()
+            if (info == null) verwijderMap(pad) else zetMappen(listOf(info))
+        }
+        return mappen.size
+    }
 
     @Upsert abstract suspend fun zetItems(items: List<MediaItem>)
     @Upsert abstract suspend fun zetMappen(mappen: List<MapInfo>)

@@ -73,7 +73,7 @@ fun MapScherm(
             key = rijen.itemKey { rij ->
                 when (rij) {
                     is TijdlijnRij.Foto -> "f${rij.item.id}"
-                    is TijdlijnRij.Kop -> "k${rij.jaar}-${rij.maand}"
+                    is TijdlijnRij.Kop -> "k${rij.jaar}-${rij.maand}-${rij.eersteFotoId}"
                 }
             },
             contentType = rijen.itemContentType { rij ->
