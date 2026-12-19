@@ -143,6 +143,8 @@ fun LtcApp() {
                             NavigationBarItem(
                                 selected = geselecteerd,
                                 onClick = {
+                                    // Instellingen eerst sluiten, anders wordt hij als deel van de tab bewaard en teruggezet
+                                    navController.popBackStack(ROUTE_INSTELLINGEN, inclusive = true)
                                     navController.navigate(tab.route) {
                                         popUpTo(navController.graph.findStartDestination().id) {
                                             saveState = true
