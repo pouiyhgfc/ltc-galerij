@@ -12,6 +12,8 @@
 | `androidx.exifinterface` | developer.android.com | Apache-2.0 | EXIF-tijden en GPS lezen |
 | Timeshape | github.com/RomanIakovlev/timeshape | MIT (code) / ODbL (OSM-data) | offline tijdzone via GPS |
 | `zstd-jni` | github.com/luben/zstd-jni | BSD-2-Clause | decompressie voor Timeshape |
+| MapLibre Native Android | github.com/maplibre/maplibre-native | BSD-2-Clause | kaart en clustering |
+| OpenFreeMap | openfreemap.org | ODbL (OpenStreetMap) | online kaarttegels |
 | JUnit 4 | junit.org | EPL-1.0 | alleen tests |
 
-Wordt aangevuld per taak (MapLibre in fase 5). Bij code die is overgenomen uit ReFra (Apache-2.0) of Aves (BSD-3) staat een bronregel in de code.
+Bij code die is overgenomen uit ReFra (Apache-2.0) of Aves (BSD-3) staat een bronregel in de code.

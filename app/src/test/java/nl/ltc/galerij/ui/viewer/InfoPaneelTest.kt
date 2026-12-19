@@ -63,5 +63,8 @@ class InfoPaneelTest {
             Bron.Map("/storage/emulated/0/Pictures/Japan & Bali"),
             Bron.vanRoute("map:/storage/emulated/0/Pictures/Japan & Bali"),
         )
+        val lijst = Bron.Lijst(listOf(42L, 17L, 9L))
+        assertEquals(lijst, Bron.vanRoute(lijst.routeWaarde()))
+        assertEquals(Bron.Alles, Bron.vanRoute("lijst:"))
     }
 }

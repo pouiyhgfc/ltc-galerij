@@ -49,6 +49,8 @@ import nl.ltc.galerij.toegang.ToegangStatus
 import nl.ltc.galerij.toegang.huidigeStatus
 import nl.ltc.galerij.ui.alles.AllesScherm
 import nl.ltc.galerij.ui.instellingen.InstellingenScherm
+import nl.ltc.galerij.ui.kaart.KaartDoel
+import nl.ltc.galerij.ui.kaart.KaartScherm
 import nl.ltc.galerij.ui.mappen.MapScherm
 import nl.ltc.galerij.ui.mappen.MappenScherm
 import nl.ltc.galerij.ui.structuur.StructuurScherm
@@ -79,6 +81,7 @@ fun LtcApp() {
     }
 
     val navController = rememberNavController()
+    var kaartDoel by remember { mutableStateOf<KaartDoel?>(null) }
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
     val isInstellingen = currentDestination?.route == ROUTE_INSTELLINGEN
@@ -218,7 +221,13 @@ fun LtcApp() {
                                     navController.navigate("structuur/viewer?bron=${Bron.Map(pad).routeWaarde()}&id=$id")
                                 },
                             )
-                            else -> PlaceholderScherm(titel = tab.label)
+                            Tab.KAART -> KaartScherm(
+                                doel = kaartDoel,
+                                onDoelVerwerkt = { kaartDoel = null },
+                                onOpen = { ids, id ->
+                                    navController.navigate("kaart/viewer?bron=${Bron.Lijst(ids).routeWaarde()}&id=$id")
+                                },
+                            )
                         }
                     }
                     if (tab == Tab.MAPPEN) {
@@ -267,7 +276,28 @@ fun LtcApp() {
                             navArgument("id") { type = NavType.LongType },
                         ),
                     ) {
-                        ViewerScherm(onTerug = { navController.popBackStack() })
+                        ViewerScherm(
+                            onTerug = { navController.popBackStack() },
+                            onToonOpKaart = { lat, lon ->
+                                kaartDoel = KaartDoel(lat, lon, (kaartDoel?.volgnummer ?: 0) + 1)
+                                if (tab == Tab.KAART) {
+                                    navController.popBackStack("kaart/start", inclusive = false)
+                                } else {
+                                    navController.navigate(Tab.KAART.route) {
+                                        popUpTo(navController.graph.findStartDestination().id) {
+                                            saveState = true
+                                        }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                    if (navController.currentDestination?.route?.startsWith("kaart/") == true &&
+                                        navController.currentDestination?.route != "kaart/start"
+                                    ) {
+                                        navController.popBackStack("kaart/start", inclusive = false)
+                                    }
+                                }
+                            },
+                        )
                     }
                 }
             }

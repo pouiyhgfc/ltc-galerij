@@ -61,7 +61,10 @@ import androidx.media3.common.MediaItem as ExoMediaItem
 
 @OptIn(UnstableApi::class)
 @Composable
-fun ViewerScherm(onTerug: () -> Unit) {
+fun ViewerScherm(
+    onTerug: () -> Unit,
+    onToonOpKaart: ((lat: Double, lon: Double) -> Unit)? = null,
+) {
     val viewModel: ViewerViewModel = viewModel()
     val ids by viewModel.ids.collectAsState()
     val lijst = ids
@@ -244,6 +247,7 @@ fun ViewerScherm(onTerug: () -> Unit) {
             InfoPaneel(
                 item = infoItem,
                 onSluit = { toonInfo = false },
+                onToonOpKaart = onToonOpKaart,
             )
         }
     }

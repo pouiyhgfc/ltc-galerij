@@ -93,5 +93,6 @@ dependencies {
             type = "aar"
         }
     }
+    implementation(libs.maplibre.android)
     testImplementation(libs.junit)
 }

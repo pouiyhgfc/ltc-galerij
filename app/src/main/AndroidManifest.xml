@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Alleen lezen: foto's, video's en de GPS in de EXIF. Geen internet, geen toegang tot alle bestanden. -->
+    <!-- Alleen lezen: foto's, video's en de GPS in de EXIF. Geen toegang tot alle bestanden. -->
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
     <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
     <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
+    <!-- Online kaarttegels (OpenFreeMap) voor de tab Kaart; verder geen netwerkverkeer. -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <application
         android:allowBackup="false"

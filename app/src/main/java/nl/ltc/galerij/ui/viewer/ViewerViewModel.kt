@@ -31,6 +31,7 @@ class ViewerViewModel(
             _ids.value = when (val b = bron) {
                 Bron.Alles -> dao.idsAlles()
                 is Bron.Map -> dao.idsInMap(b.pad)
+                is Bron.Lijst -> b.ids
             }
         }
     }

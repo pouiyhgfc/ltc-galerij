@@ -7,10 +7,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -110,6 +112,7 @@ fun formatteerAfmetingen(breedte: Int, hoogte: Int): String? =
 fun InfoPaneel(
     item: MediaItem,
     onSluit: () -> Unit,
+    onToonOpKaart: ((lat: Double, lon: Double) -> Unit)? = null,
 ) {
     val zone = item.opnameZone()
     val moment = item.effectiefMomentUtc
@@ -146,6 +149,19 @@ fun InfoPaneel(
             }
             formatteerCoordinaten(item.lat, item.lon)?.let {
                 InfoRij("Locatie", it)
+                val coord = geldigeCoordinaten(item.lat, item.lon)
+                if (coord != null && onToonOpKaart != null) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    OutlinedButton(
+                        onClick = {
+                            onSluit()
+                            onToonOpKaart(coord.first, coord.second)
+                        },
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = LtcKleuren.accent),
+                    ) {
+                        Text("Toon op kaart")
+                    }
+                }
             }
         }
     }

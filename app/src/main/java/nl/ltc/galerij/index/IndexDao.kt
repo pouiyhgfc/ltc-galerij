@@ -24,6 +24,13 @@ data class MetadataBijwerking(
     val lon: Double?,
 )
 
+data class KaartPunt(
+    val id: Long,
+    val lat: Double,
+    val lon: Double,
+    val momentUtc: Long,
+)
+
 @Dao
 abstract class IndexDao {
     // ---- lezen (schermen) ----
@@ -45,6 +52,12 @@ abstract class IndexDao {
 
     @Query("SELECT * FROM media WHERE id = :id")
     abstract suspend fun item(id: Long): MediaItem?
+
+    @Query("SELECT id, lat, lon, momentUtc FROM media WHERE lat IS NOT NULL AND lon IS NOT NULL ORDER BY momentUtc DESC, id DESC")
+    abstract fun kaartPunten(): Flow<List<KaartPunt>>
+
+    @Query("SELECT * FROM media WHERE id IN (:ids) ORDER BY momentUtc DESC, id DESC")
+    abstract suspend fun itemsOpIds(ids: List<Long>): List<MediaItem>
 
     @Query("SELECT * FROM mappen ORDER BY nieuwsteUtc DESC")
     abstract fun mappen(): Flow<List<MapInfo>>
