@@ -29,7 +29,11 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.C
-import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.SeekParameters
+import android.os.SystemClock
+import androidx.annotation.OptIn
 import kotlinx.coroutines.delay
 import nl.ltc.galerij.R
 import nl.ltc.galerij.ui.alles.formatteerDuur
@@ -44,11 +48,13 @@ internal fun naarPositieMs(fractie: Float, duurMs: Long): Long =
 
 /**
  * Bediening onderin: afspelen/pauze, verstreken tijd, schuifbalk om te spoelen, totale duur.
+ * Slepen spoelt live mee (beeld volgt de vinger, stilhouden = stilstaand beeld); loslaten speelt verder als hij al speelde.
  * [reserveDuurMs] (uit de index) geldt zolang de speler de duur nog niet kent.
  */
+@OptIn(UnstableApi::class)
 @Composable
 internal fun VideoBalk(
-    player: Player,
+    player: ExoPlayer,
     speeltAf: Boolean,
     reserveDuurMs: Long?,
     onAfspelenPauze: () -> Unit,
@@ -58,6 +64,8 @@ internal fun VideoBalk(
     var duurMs by remember { mutableLongStateOf(reserveDuurMs ?: 0L) }
     var slepen by remember { mutableStateOf(false) }
     var sleepFractie by remember { mutableFloatStateOf(0f) }
+    var speeldeVoorSlepen by remember { mutableStateOf(false) }
+    var laatsteSpoelMoment by remember { mutableLongStateOf(0L) }
 
     LaunchedEffect(player) {
         while (true) {
@@ -93,14 +101,27 @@ internal fun VideoBalk(
         Slider(
             value = fractie,
             onValueChange = {
-                slepen = true
+                if (!slepen) {
+                    // begin van het slepen: pauzeren en snel (op sleutelbeelden) spoelen
+                    slepen = true
+                    speeldeVoorSlepen = player.isPlaying
+                    player.pause()
+                    player.setSeekParameters(SeekParameters.CLOSEST_SYNC)
+                }
                 sleepFractie = it
+                val nu = SystemClock.uptimeMillis()
+                if (nu - laatsteSpoelMoment >= SPOEL_INTERVAL_MS) {
+                    laatsteSpoelMoment = nu
+                    player.seekTo(naarPositieMs(it, duurMs))
+                }
             },
             onValueChangeFinished = {
                 val doel = naarPositieMs(sleepFractie, duurMs)
+                player.setSeekParameters(SeekParameters.EXACT)
                 player.seekTo(doel)
                 positieMs = doel
                 slepen = false
+                if (speeldeVoorSlepen) player.play()
             },
             enabled = duurMs > 0,
             colors = SliderDefaults.colors(
@@ -115,6 +136,8 @@ internal fun VideoBalk(
         Tijd(formatteerDuur(duurMs))
     }
 }
+
+private const val SPOEL_INTERVAL_MS = 50L
 
 @Composable
 private fun Tijd(tekst: String) {
