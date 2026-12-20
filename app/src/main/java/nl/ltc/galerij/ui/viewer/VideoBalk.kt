@@ -16,12 +16,14 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,6 +60,7 @@ internal fun VideoBalk(
     speeltAf: Boolean,
     reserveDuurMs: Long?,
     onAfspelenPauze: () -> Unit,
+    onSlepenVeranderd: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var positieMs by remember { mutableLongStateOf(0L) }
@@ -66,6 +69,13 @@ internal fun VideoBalk(
     var sleepFractie by remember { mutableFloatStateOf(0f) }
     var speeldeVoorSlepen by remember { mutableStateOf(false) }
     var laatsteSpoelMoment by remember { mutableLongStateOf(0L) }
+    val actueleOnSlepenVeranderd by rememberUpdatedState(onSlepenVeranderd)
+
+    DisposableEffect(Unit) {
+        onDispose {
+            if (slepen) actueleOnSlepenVeranderd(false)
+        }
+    }
 
     LaunchedEffect(player) {
         while (true) {
@@ -104,6 +114,7 @@ internal fun VideoBalk(
                 if (!slepen) {
                     // begin van het slepen: pauzeren en snel (op sleutelbeelden) spoelen
                     slepen = true
+                    onSlepenVeranderd(true)
                     speeldeVoorSlepen = player.isPlaying
                     player.pause()
                     player.setSeekParameters(SeekParameters.CLOSEST_SYNC)
@@ -121,6 +132,7 @@ internal fun VideoBalk(
                 player.seekTo(doel)
                 positieMs = doel
                 slepen = false
+                onSlepenVeranderd(false)
                 if (speeldeVoorSlepen) player.play()
             },
             enabled = duurMs > 0,
