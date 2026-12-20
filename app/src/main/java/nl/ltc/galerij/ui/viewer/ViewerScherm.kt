@@ -284,6 +284,7 @@ private fun VideoPagina(
     onTik: () -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
+    var slepen by remember(item.id, isActieveVideo) { mutableStateOf(false) }
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -309,7 +310,7 @@ private fun VideoPagina(
             )
         }
 
-        if (!speeltAf) {
+        if (!speeltAf && !slepen) {
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
@@ -332,6 +333,7 @@ private fun VideoPagina(
                 speeltAf = speeltAf,
                 reserveDuurMs = item.duurMs,
                 onAfspelenPauze = onTik,
+                onSlepenVeranderd = { slepen = it },
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
