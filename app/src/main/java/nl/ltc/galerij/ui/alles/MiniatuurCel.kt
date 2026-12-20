@@ -11,6 +11,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
@@ -22,6 +23,11 @@ import nl.ltc.galerij.ui.theme.LtcKleuren
 
 @Composable
 fun MiniatuurCel(item: MediaItem, onClick: () -> Unit) {
+    val model = remember(item.id, item.isVideo, item.generatie) { Miniatuur(item) }
+    val duurMs = item.duurMs
+    val duurTekst = remember(item.isVideo, duurMs) {
+        if (item.isVideo && duurMs != null && duurMs >= 0L) formatteerDuur(duurMs) else null
+    }
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -30,15 +36,14 @@ fun MiniatuurCel(item: MediaItem, onClick: () -> Unit) {
             .clickable(onClick = onClick),
     ) {
         AsyncImage(
-            model = Miniatuur(item),
+            model = model,
             contentDescription = item.naam,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),
         )
-        val duurMs = item.duurMs
-        if (item.isVideo && duurMs != null && duurMs >= 0L) {
+        if (duurTekst != null) {
             Text(
-                text = formatteerDuur(duurMs),
+                text = duurTekst,
                 style = MaterialTheme.typography.labelSmall,
                 color = LtcKleuren.tekst,
                 modifier = Modifier

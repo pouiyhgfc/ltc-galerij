@@ -61,7 +61,6 @@ fun AllesScherm(onOpen: (id: Long) -> Unit) {
     val items = viewModel.rijen.collectAsLazyPagingItems()
     val gridState = rememberLazyGridState()
     val zone = remember { ZoneId.systemDefault() }
-    var laatsteBovenLabel by remember { mutableStateOf("") }
 
     if (items.itemCount == 0 && items.loadState.refresh is LoadState.NotLoading) {
         Box(
@@ -75,19 +74,6 @@ fun AllesScherm(onOpen: (id: Long) -> Unit) {
         }
         return
     }
-
-    val bovenGevonden = if (items.itemCount > 0) {
-        labelBijIndex(items, gridState.firstVisibleItemIndex, zone)
-    } else {
-        null
-    }
-    if (bovenGevonden != null) {
-        laatsteBovenLabel = bovenGevonden
-    }
-    val toonStickyKop = items.itemCount > 0 &&
-        gridState.firstVisibleItemIndex > 0 &&
-        items.peek(gridState.firstVisibleItemIndex) !is TijdlijnRij.Kop &&
-        laatsteBovenLabel.isNotEmpty()
 
     Box(modifier = Modifier.fillMaxSize()) {
         LazyVerticalGrid(
@@ -122,9 +108,10 @@ fun AllesScherm(onOpen: (id: Long) -> Unit) {
                 when (val rij = items[index]) {
                     is TijdlijnRij.Kop -> MaandKop(rij.jaar, rij.maand)
                     is TijdlijnRij.Foto -> {
+                        val onFotoClick = remember(rij.item.id, onOpen) { { onOpen(rij.item.id) } }
                         MiniatuurCel(
                             item = rij.item,
-                            onClick = { onOpen(rij.item.id) },
+                            onClick = onFotoClick,
                         )
                     }
                     null -> {
@@ -139,32 +126,64 @@ fun AllesScherm(onOpen: (id: Long) -> Unit) {
             }
         }
 
-        if (toonStickyKop) {
-            Column(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .background(LtcKleuren.vlak1),
-            ) {
-                Text(
-                    text = laatsteBovenLabel,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = LtcKleuren.accent,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                )
-                HorizontalDivider(color = LtcKleuren.lijn)
-            }
-        }
-
         if (items.itemCount > 0) {
+            BovenMaandBalk(
+                items = items,
+                gridState = gridState,
+                zone = zone,
+                modifier = Modifier.align(Alignment.TopCenter),
+            )
             SleepBalk(
                 items = items,
                 gridState = gridState,
                 zone = zone,
                 modifier = Modifier.align(Alignment.CenterEnd),
             )
+        }
+    }
+}
+
+@Composable
+private fun BovenMaandBalk(
+    items: LazyPagingItems<TijdlijnRij>,
+    gridState: LazyGridState,
+    zone: ZoneId,
+    modifier: Modifier = Modifier,
+) {
+    var laatsteBovenLabel by remember { mutableStateOf("") }
+    val bovenGevonden by remember(items, gridState, zone) {
+        derivedStateOf {
+            if (items.itemCount > 0) {
+                labelBijIndex(items, gridState.firstVisibleItemIndex, zone)
+            } else {
+                null
+            }
+        }
+    }
+    bovenGevonden?.let { laatsteBovenLabel = it }
+
+    val toonStickyKop by remember(items, gridState) {
+        derivedStateOf {
+            val aantal = items.itemCount
+            val eerste = gridState.firstVisibleItemIndex
+            aantal > 0 && eerste > 0 && items.peek(eerste) !is TijdlijnRij.Kop
+        }
+    }
+    if (toonStickyKop && laatsteBovenLabel.isNotEmpty()) {
+        Column(
+            modifier = modifier
+                .fillMaxWidth()
+                .background(LtcKleuren.vlak1),
+        ) {
+            Text(
+                text = laatsteBovenLabel,
+                style = MaterialTheme.typography.labelLarge,
+                color = LtcKleuren.accent,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+            )
+            HorizontalDivider(color = LtcKleuren.lijn)
         }
     }
 }
@@ -219,18 +238,20 @@ private fun SleepBalk(
     val maxY = (trackHoogtePx - duimHoogtePx).coerceAtLeast(0)
     val duimY = (actieveFractie * maxY).roundToInt().coerceIn(0, maxY)
 
-    val gevondenLabel = labelBijIndex(
-        items = items,
-        doelIndex = if (sleept && items.itemCount > 0) {
-            (sleepFractie * (items.itemCount - 1)).roundToInt().coerceIn(0, items.itemCount - 1)
-        } else {
-            gridState.firstVisibleItemIndex
-        },
-        zone = zone,
-    )
-    if (gevondenLabel != null) {
-        laatsteLabel = gevondenLabel
+    val gevondenLabel by remember(items, gridState, zone) {
+        derivedStateOf {
+            labelBijIndex(
+                items = items,
+                doelIndex = if (sleept && items.itemCount > 0) {
+                    (sleepFractie * (items.itemCount - 1)).roundToInt().coerceIn(0, items.itemCount - 1)
+                } else {
+                    gridState.firstVisibleItemIndex
+                },
+                zone = zone,
+            )
+        }
     }
+    gevondenLabel?.let { laatsteLabel = it }
 
     fun verwerkSleep(yPositie: Float) {
         val beschikbaar = (trackHoogtePx - duimHoogtePx).coerceAtLeast(1).toFloat()
@@ -245,7 +266,7 @@ private fun SleepBalk(
         }
     }
 
-    val greepVorm = RoundedCornerShape(topStart = 12.dp, bottomStart = 12.dp)
+    val greepVorm = remember { RoundedCornerShape(topStart = 12.dp, bottomStart = 12.dp) }
 
     Box(
         modifier = modifier
