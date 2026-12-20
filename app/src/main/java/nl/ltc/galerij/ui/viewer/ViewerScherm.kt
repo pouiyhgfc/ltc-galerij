@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.foundation.pager.PagerSnapDistance
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
@@ -22,6 +24,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -34,6 +37,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -86,7 +91,20 @@ fun ViewerScherm(
 
     var gestarteVideoId by remember { mutableStateOf<Long?>(null) }
     var speeltAf by remember { mutableStateOf(false) }
+    var sleeptOpVideoBalk by remember { mutableStateOf(false) }
     var toonInfo by remember { mutableStateOf(false) }
+
+    val origineleViewConfig = LocalViewConfiguration.current
+    val pagerViewConfig = remember(origineleViewConfig) {
+        object : ViewConfiguration by origineleViewConfig {
+            override val touchSlop: Float get() = origineleViewConfig.touchSlop * 2f
+        }
+    }
+    val flingBehavior = PagerDefaults.flingBehavior(
+        state = pagerState,
+        pagerSnapDistance = PagerSnapDistance.atMost(1),
+        snapPositionalThreshold = 0.35f,
+    )
 
     DisposableEffect(player) {
         val listener = object : Player.Listener {
@@ -125,6 +143,7 @@ fun ViewerScherm(
                 player.clearMediaItems()
                 gestarteVideoId = null
                 speeltAf = false
+                sleeptOpVideoBalk = false
             }
         }
     }
@@ -139,42 +158,49 @@ fun ViewerScherm(
             .fillMaxSize()
             .background(LtcKleuren.vlak0),
     ) {
-        HorizontalPager(
-            state = pagerState,
-            key = { lijst[it] },
-            modifier = Modifier.fillMaxSize(),
-        ) { pagina ->
-            val id = lijst[pagina]
-            val item by produceState<MediaItem?>(initialValue = null, key1 = id) {
-                value = viewModel.laadItem(id)
-            }
-            val geladen = item
-            if (geladen == null) {
-                Box(modifier = Modifier.fillMaxSize())
-            } else if (!geladen.isVideo) {
-                FotoPagina(item = geladen)
-            } else {
-                val isActieveVideo = pagina == pagerState.settledPage && gestarteVideoId == geladen.id
-                VideoPagina(
-                    item = geladen,
-                    player = player,
-                    isActieveVideo = isActieveVideo,
-                    speeltAf = isActieveVideo && speeltAf,
-                    onTik = {
-                        if (pagina == pagerState.settledPage) {
-                            if (gestarteVideoId != geladen.id) {
-                                player.setMediaItem(ExoMediaItem.fromUri(geladen.uri))
-                                player.prepare()
-                                player.playWhenReady = true
-                                gestarteVideoId = geladen.id
-                            } else if (player.isPlaying) {
-                                player.pause()
-                            } else {
-                                player.play()
-                            }
-                        }
-                    },
-                )
+        CompositionLocalProvider(LocalViewConfiguration provides pagerViewConfig) {
+            HorizontalPager(
+                state = pagerState,
+                key = { lijst[it] },
+                flingBehavior = flingBehavior,
+                userScrollEnabled = !sleeptOpVideoBalk,
+                modifier = Modifier.fillMaxSize(),
+            ) { pagina ->
+                CompositionLocalProvider(LocalViewConfiguration provides origineleViewConfig) {
+                    val id = lijst[pagina]
+                    val item by produceState<MediaItem?>(initialValue = null, key1 = id) {
+                        value = viewModel.laadItem(id)
+                    }
+                    val geladen = item
+                    if (geladen == null) {
+                        Box(modifier = Modifier.fillMaxSize())
+                    } else if (!geladen.isVideo) {
+                        FotoPagina(item = geladen)
+                    } else {
+                        val isActieveVideo = pagina == pagerState.settledPage && gestarteVideoId == geladen.id
+                        VideoPagina(
+                            item = geladen,
+                            player = player,
+                            isActieveVideo = isActieveVideo,
+                            speeltAf = isActieveVideo && speeltAf,
+                            onSlepenVeranderd = { sleeptOpVideoBalk = it },
+                            onTik = {
+                                if (pagina == pagerState.settledPage) {
+                                    if (gestarteVideoId != geladen.id) {
+                                        player.setMediaItem(ExoMediaItem.fromUri(geladen.uri))
+                                        player.prepare()
+                                        player.playWhenReady = true
+                                        gestarteVideoId = geladen.id
+                                    } else if (player.isPlaying) {
+                                        player.pause()
+                                    } else {
+                                        player.play()
+                                    }
+                                }
+                            },
+                        )
+                    }
+                }
             }
         }
 
@@ -281,9 +307,11 @@ private fun VideoPagina(
     player: ExoPlayer,
     isActieveVideo: Boolean,
     speeltAf: Boolean,
+    onSlepenVeranderd: (Boolean) -> Unit,
     onTik: () -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
+    var slepen by remember(item.id, isActieveVideo) { mutableStateOf(false) }
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -309,7 +337,7 @@ private fun VideoPagina(
             )
         }
 
-        if (!speeltAf) {
+        if (!speeltAf && !slepen) {
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
@@ -332,6 +360,10 @@ private fun VideoPagina(
                 speeltAf = speeltAf,
                 reserveDuurMs = item.duurMs,
                 onAfspelenPauze = onTik,
+                onSlepenVeranderd = {
+                    slepen = it
+                    onSlepenVeranderd(it)
+                },
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
         }

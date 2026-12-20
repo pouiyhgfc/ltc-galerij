@@ -203,16 +203,22 @@ fun LtcApp() {
                 ) {
                     composable("${tab.route}/start") {
                         when (tab) {
-                            Tab.ALLES -> AllesScherm(
-                                onOpen = { id ->
-                                    navController.navigate("alles/viewer?bron=${Bron.Alles.routeWaarde()}&id=$id")
-                                },
-                            )
-                            Tab.MAPPEN -> MappenScherm(
-                                onMap = { doel ->
-                                    navController.navigate("mappen/map?pad=" + Uri.encode(doel))
-                                },
-                            )
+                            Tab.ALLES -> {
+                                val onOpenAlles = remember(navController) {
+                                    { id: Long ->
+                                        navController.navigate("alles/viewer?bron=${Bron.Alles.routeWaarde()}&id=$id")
+                                    }
+                                }
+                                AllesScherm(onOpen = onOpenAlles)
+                            }
+                            Tab.MAPPEN -> {
+                                val onOpenMap = remember(navController) {
+                                    { doel: String ->
+                                        navController.navigate("mappen/map?pad=" + Uri.encode(doel))
+                                    }
+                                }
+                                MappenScherm(onMap = onOpenMap)
+                            }
                             Tab.STRUCTUUR -> StructuurScherm(
                                 pad = Verbergregel.BIBLIOTHEEK,
                                 onMap = { doel ->
@@ -238,11 +244,14 @@ fun LtcApp() {
                             arguments = listOf(navArgument("pad") { type = NavType.StringType }),
                         ) { entry ->
                             val huidigPad = entry.arguments?.getString("pad") ?: ""
+                            val onOpenInMap = remember(navController) {
+                                { pad: String, id: Long ->
+                                    navController.navigate("mappen/viewer?bron=${Bron.Map(pad).routeWaarde()}&id=$id")
+                                }
+                            }
                             MapScherm(
                                 pad = huidigPad,
-                                onOpen = { pad, id ->
-                                    navController.navigate("mappen/viewer?bron=${Bron.Map(pad).routeWaarde()}&id=$id")
-                                },
+                                onOpen = onOpenInMap,
                             )
                         }
                     }

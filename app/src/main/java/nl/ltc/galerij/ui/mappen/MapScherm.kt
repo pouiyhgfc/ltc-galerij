@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -33,6 +34,8 @@ fun MapScherm(
 ) {
     val viewModel: MapViewModel = viewModel()
     val rijen = viewModel.rijen.collectAsLazyPagingItems()
+    val mapNaam = remember(pad) { pad.substringAfterLast('/').ifEmpty { pad } }
+    val subpad = remember(pad) { pad.removePrefix("/storage/emulated/0/") }
 
     LazyVerticalGrid(
         columns = GridCells.Fixed(4),
@@ -52,14 +55,14 @@ fun MapScherm(
                     .padding(horizontal = 12.dp, vertical = 10.dp),
             ) {
                 Text(
-                    text = pad.substringAfterLast('/').ifEmpty { pad },
+                    text = mapNaam,
                     style = MaterialTheme.typography.titleSmall,
                     color = LtcKleuren.tekst,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = pad.removePrefix("/storage/emulated/0/"),
+                    text = subpad,
                     style = MaterialTheme.typography.bodySmall,
                     color = LtcKleuren.neutraal,
                     maxLines = 1,
@@ -93,9 +96,10 @@ fun MapScherm(
             when (val rij = rijen[index]) {
                 is TijdlijnRij.Kop -> MaandKop(rij.jaar, rij.maand)
                 is TijdlijnRij.Foto -> {
+                    val onFotoClick = remember(pad, rij.item.id, onOpen) { { onOpen(pad, rij.item.id) } }
                     MiniatuurCel(
                         item = rij.item,
-                        onClick = { onOpen(pad, rij.item.id) },
+                        onClick = onFotoClick,
                     )
                 }
                 null -> {

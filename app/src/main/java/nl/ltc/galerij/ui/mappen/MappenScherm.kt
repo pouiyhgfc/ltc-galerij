@@ -20,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
@@ -55,10 +56,12 @@ fun MappenScherm(onMap: (String) -> Unit) {
         items(
             items = lijst,
             key = { it.pad },
+            contentType = { "map" },
         ) { mapInfo ->
+            val onMapClick = remember(mapInfo.pad, onMap) { { onMap(mapInfo.pad) } }
             MapRij(
                 mapInfo = mapInfo,
-                onClick = { onMap(mapInfo.pad) },
+                onClick = onMapClick,
             )
         }
     }
@@ -69,6 +72,12 @@ private fun MapRij(
     mapInfo: MapInfo,
     onClick: () -> Unit,
 ) {
+    val omslag = remember(mapInfo.omslagId, mapInfo.omslagIsVideo, mapInfo.omslagGeneratie) {
+        mapInfo.omslag
+    }
+    val subpad = remember(mapInfo.pad) {
+        mapInfo.pad.removePrefix("/storage/emulated/0/")
+    }
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -83,7 +92,7 @@ private fun MapRij(
                     .background(LtcKleuren.vlak2),
             ) {
                 AsyncImage(
-                    model = mapInfo.omslag,
+                    model = omslag,
                     contentDescription = mapInfo.naam,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
@@ -110,7 +119,7 @@ private fun MapRij(
                 }
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = mapInfo.pad.removePrefix("/storage/emulated/0/"),
+                    text = subpad,
                     style = MaterialTheme.typography.bodySmall,
                     color = LtcKleuren.neutraal,
                     maxLines = 1,

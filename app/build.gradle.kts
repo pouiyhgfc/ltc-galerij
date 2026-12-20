@@ -17,6 +17,10 @@ android {
         targetSdk = 36
         versionCode = bouwNummer
         versionName = "1.0.$bouwNummer"
+
+        ndk {
+            abiFilters += "arm64-v8a"
+        }
     }
 
     signingConfigs {
