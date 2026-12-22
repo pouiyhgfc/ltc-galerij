@@ -54,6 +54,7 @@ import coil3.compose.AsyncImage
 import me.saket.telephoto.zoomable.coil3.ZoomableAsyncImage
 import me.saket.telephoto.zoomable.rememberZoomableImageState
 import nl.ltc.galerij.R
+import nl.ltc.galerij.bewerk.isBewerkbaarMime
 import nl.ltc.galerij.index.MediaItem
 import nl.ltc.galerij.index.effectiefMomentUtc
 import nl.ltc.galerij.index.opnameZone
@@ -67,6 +68,7 @@ import androidx.media3.common.MediaItem as ExoMediaItem
 @Composable
 fun ViewerScherm(
     onTerug: () -> Unit,
+    onBewerk: (Long) -> Unit,
     onToonOpKaart: ((lat: Double, lon: Double) -> Unit)? = null,
 ) {
     val viewModel: ViewerViewModel = viewModel()
@@ -235,7 +237,17 @@ fun ViewerScherm(
                 )
             }
             Row {
-                if (huidigItem != null) {
+                val actieItem = huidigItem
+                if (actieItem != null) {
+                    if (!actieItem.isVideo && isBewerkbaarMime(actieItem.mime)) {
+                        IconButton(onClick = { onBewerk(actieItem.id) }) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_bewerken),
+                                contentDescription = "Bewerken",
+                                tint = LtcKleuren.tekst,
+                            )
+                        }
+                    }
                     IconButton(onClick = { toonInfo = true }) {
                         Icon(
                             painter = painterResource(R.drawable.ic_info),

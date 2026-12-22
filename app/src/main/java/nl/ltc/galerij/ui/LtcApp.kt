@@ -48,6 +48,7 @@ import nl.ltc.galerij.toegang.ToegangScherm
 import nl.ltc.galerij.toegang.ToegangStatus
 import nl.ltc.galerij.toegang.huidigeStatus
 import nl.ltc.galerij.ui.alles.AllesScherm
+import nl.ltc.galerij.ui.bewerk.BewerkScherm
 import nl.ltc.galerij.ui.instellingen.InstellingenScherm
 import nl.ltc.galerij.ui.kaart.KaartDoel
 import nl.ltc.galerij.ui.kaart.KaartScherm
@@ -85,7 +86,8 @@ fun LtcApp() {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
     val isInstellingen = currentDestination?.route == ROUTE_INSTELLINGEN
-    val isViewer = currentDestination?.route?.contains("/viewer") == true
+    val huidigeRoute = currentDestination?.route
+    val isViewer = huidigeRoute?.contains("/viewer") == true || huidigeRoute?.contains("/bewerken") == true
     val actieveTab = Tab.entries.firstOrNull { tab ->
         currentDestination?.hierarchy?.any { it.route == tab.route } == true
     }
@@ -289,6 +291,11 @@ fun LtcApp() {
                     ) {
                         ViewerScherm(
                             onTerug = { navController.popBackStack() },
+                            onBewerk = { id ->
+                                navController.navigate("${tab.route}/bewerken?id=$id") {
+                                    launchSingleTop = true
+                                }
+                            },
                             onToonOpKaart = { lat, lon ->
                                 kaartDoel = KaartDoel(lat, lon, (kaartDoel?.volgnummer ?: 0) + 1)
                                 if (tab == Tab.KAART) {
@@ -308,6 +315,16 @@ fun LtcApp() {
                                     }
                                 }
                             },
+                        )
+                    }
+                    composable(
+                        route = "${tab.route}/bewerken?id={id}",
+                        arguments = listOf(
+                            navArgument("id") { type = NavType.LongType },
+                        ),
+                    ) {
+                        BewerkScherm(
+                            onTerug = { navController.popBackStack() },
                         )
                     }
                 }

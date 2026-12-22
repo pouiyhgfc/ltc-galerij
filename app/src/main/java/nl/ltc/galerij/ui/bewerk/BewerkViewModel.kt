@@ -1,0 +1,164 @@
+package nl.ltc.galerij.ui.bewerk
+
+import android.app.Application
+import android.graphics.Bitmap
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import nl.ltc.galerij.bewerk.Bewerking
+import nl.ltc.galerij.bewerk.Geschiedenis
+import nl.ltc.galerij.bewerk.doe
+import nl.ltc.galerij.bewerk.isBewerkbaarMime
+import nl.ltc.galerij.bewerk.laadFoto
+import nl.ltc.galerij.bewerk.ongedaan
+import nl.ltc.galerij.bewerk.teken
+import nl.ltc.galerij.bewerk.zonderKleur
+import nl.ltc.galerij.index.IndexDatabase
+import nl.ltc.galerij.index.uri
+
+data class BewerkStaat(
+    val geschiedenis: Geschiedenis = Geschiedenis(),
+    val live: Bewerking = Bewerking(),
+    val bevestigSluiten: Boolean = false,
+) {
+    val kanOngedaan: Boolean get() = geschiedenis.vorige.isNotEmpty()
+
+    val heeftWijzigingen: Boolean
+        get() = live != Bewerking() || geschiedenis.huidig != Bewerking()
+
+    fun pasLiveAan(aanpassing: (Bewerking) -> Bewerking): BewerkStaat =
+        copy(live = aanpassing(live), bevestigSluiten = false)
+
+    fun legVast(): BewerkStaat {
+        val nieuw = geschiedenis.doe(live)
+        return copy(geschiedenis = nieuw, live = nieuw.huidig, bevestigSluiten = false)
+    }
+
+    fun ongedaan(): BewerkStaat {
+        val nieuw = geschiedenis.ongedaan()
+        return copy(geschiedenis = nieuw, live = nieuw.huidig, bevestigSluiten = false)
+    }
+
+    fun probeerTerug(): Pair<BewerkStaat, Boolean> =
+        if (!heeftWijzigingen || bevestigSluiten) {
+            copy(bevestigSluiten = false) to true
+        } else {
+            copy(bevestigSluiten = true) to false
+        }
+}
+
+class BewerkViewModel(
+    app: Application,
+    savedStateHandle: SavedStateHandle,
+) : AndroidViewModel(app) {
+
+    private val mediaId: Long = savedStateHandle.get<Long>("id") ?: -1L
+
+    private val _staat = MutableStateFlow(BewerkStaat())
+    val staat: StateFlow<BewerkStaat> = _staat.asStateFlow()
+
+    private val _bronVoorbeeld = MutableStateFlow<Bitmap?>(null)
+    val bronVoorbeeld: StateFlow<Bitmap?> = _bronVoorbeeld.asStateFlow()
+
+    private val _voorbeeld = MutableStateFlow<Bitmap?>(null)
+    val voorbeeld: StateFlow<Bitmap?> = _voorbeeld.asStateFlow()
+
+    private val _bezig = MutableStateFlow(true)
+    val bezig: StateFlow<Boolean> = _bezig.asStateFlow()
+
+    private val _fout = MutableStateFlow<String?>(null)
+    val fout: StateFlow<String?> = _fout.asStateFlow()
+
+    private var getekendeGeometrie: Bewerking? = null
+    private var tekenTaak: Job? = null
+
+    init {
+        viewModelScope.launch {
+            val context = getApplication<Application>()
+            val item = IndexDatabase.van(context).dao().item(mediaId)
+            if (item == null || item.isVideo || !isBewerkbaarMime(item.mime)) {
+                _fout.value = "Foto kan niet worden geopend."
+                _bezig.value = false
+                return@launch
+            }
+            try {
+                val bron = laadFoto(context.contentResolver, item.uri, MAX_VOORBEELD_ZIJDE)
+                _bronVoorbeeld.value = bron
+                val geometrie = _staat.value.live.zonderKleur()
+                val getekend = withContext(Dispatchers.Default) { teken(bron, geometrie) }
+                getekendeGeometrie = geometrie
+                _voorbeeld.value = getekend
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _fout.value = "Foto kan niet worden geladen."
+            } finally {
+                _bezig.value = false
+            }
+        }
+    }
+
+    fun zetLicht(waarde: Float) {
+        val veilig = waarde.coerceIn(-1f, 1f)
+        _staat.update { it.pasLiveAan { b -> b.copy(licht = veilig) } }
+    }
+
+    fun zetContrast(waarde: Float) {
+        val veilig = waarde.coerceIn(-1f, 1f)
+        _staat.update { it.pasLiveAan { b -> b.copy(contrast = veilig) } }
+    }
+
+    fun zetKleur(waarde: Float) {
+        val veilig = waarde.coerceIn(-1f, 1f)
+        _staat.update { it.pasLiveAan { b -> b.copy(kleur = veilig) } }
+    }
+
+    fun zetWarmte(waarde: Float) {
+        val veilig = waarde.coerceIn(-1f, 1f)
+        _staat.update { it.pasLiveAan { b -> b.copy(warmte = veilig) } }
+    }
+
+    fun legVast() {
+        _staat.update { it.legVast() }
+    }
+
+    fun ongedaan() {
+        _staat.update { it.ongedaan() }
+        hertekenAlsGeometrieVeranderde(_staat.value.live)
+    }
+
+    fun probeerTerug(): Boolean {
+        var magSluiten = false
+        _staat.update { huidig ->
+            val (nieuw, sluiten) = huidig.probeerTerug()
+            magSluiten = sluiten
+            nieuw
+        }
+        return magSluiten
+    }
+
+    private fun hertekenAlsGeometrieVeranderde(bewerking: Bewerking) {
+        val bron = _bronVoorbeeld.value ?: return
+        val geometrie = bewerking.zonderKleur()
+        if (geometrie == getekendeGeometrie) return
+        tekenTaak?.cancel()
+        tekenTaak = viewModelScope.launch {
+            val nieuw = withContext(Dispatchers.Default) { teken(bron, geometrie) }
+            getekendeGeometrie = geometrie
+            _voorbeeld.value = nieuw
+        }
+    }
+
+    private companion object {
+        const val MAX_VOORBEELD_ZIJDE = 2048
+    }
+}
