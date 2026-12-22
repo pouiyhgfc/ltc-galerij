@@ -25,7 +25,7 @@ Die dingen zitten in de kern van Aves. Daarom bouwen we een **eigen, kleine app*
 6. **Rustig uiterlijk:** zwart met zacht oranje (#E8925A) en neutrale grijstinten, zoals de LTC-app. Geen felle kleuren.
 
 ## 4. Wat het niet doet
-- Geen bewerken, verwijderen, verplaatsen, hernoemen, tags, albums maken of metadata schrijven.
+- Bewerken alleen als nieuwe kopie (besluit 22 dec, zie `docs/superpowers/plans/2026-12-22-foto-editor.md`). Verder geen verwijderen, verplaatsen, hernoemen, tags, albums maken of metadata schrijven.
 - Geen cloud, geen account, geen AI-zoeken, geen gezichten.
 - Niet sorteren of trips maken: dat doet de LTC-app.
 
