@@ -4,7 +4,7 @@
 2. **Branch:** `feat/A-xx-korte-naam` vanaf de nieuwste `main` (`git checkout main && git pull`). Push de branch, Claude opent en merget de PR. Nooit direct op `main` pushen (behalve Claude bij het fundament).
 3. **Precies de namen uit het plan.** De Interfaces-blokken zijn bindend: dezelfde klasse-, functie- en bestandsnamen, en dezelfde parameters. Twijfel je, zet het dan als vraag in je terugmelding in plaats van te gokken.
 4. **Verboden zonder akkoord van Claude:**
-   - code die bestanden schrijft, wist, verplaatst of hernoemt, of metadata schrijft;
+   - code die bestanden schrijft, wist, verplaatst of hernoemt, of metadata schrijft (enige uitzondering: `bewerk/KopieBewaarder.kt`, precies zoals in `docs/superpowers/plans/2026-12-22-foto-editor.md`);
    - nieuwe permissies (zoals `INTERNET` of `MANAGE_EXTERNAL_STORAGE`);
    - nieuwe bibliotheken buiten het plan;
    - versies veranderen in `gradle/libs.versions.toml`;
