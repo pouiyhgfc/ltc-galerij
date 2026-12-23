@@ -1,6 +1,9 @@
 package nl.ltc.galerij.ui.kaart
 
 import nl.ltc.galerij.index.KaartPunt
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 const val KAART_STIJL_URL = "https://tiles.openfreemap.org/styles/dark"
 const val MAX_GROEP_ITEMS = 200
@@ -49,9 +52,18 @@ fun bouwGeoJson(punten: List<KaartPunt>): String {
     return sb.toString()
 }
 
-fun formatteerKaartTeller(aantal: Int, metadataBezig: Boolean): String {
-    val basis = if (aantal == 1) "1 foto met locatie" else "$aantal items met locatie"
-    return if (metadataBezig) "$basis (leest nog…)" else basis
+private val DAG_MAAND = DateTimeFormatter.ofPattern("d MMMM", Locale.forLanguageTag("nl-NL"))
+private val DAG_MAAND_JAAR = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.forLanguageTag("nl-NL"))
+
+/** "3 december 2026", "3 tot 18 december 2026" of "28 december 2025 tot 2 januari 2026". */
+fun formatteerPeriode(van: LocalDate, tot: LocalDate): String {
+    val eind = DAG_MAAND_JAAR.format(tot)
+    return when {
+        van == tot -> eind
+        van.year != tot.year -> "${DAG_MAAND_JAAR.format(van)} tot $eind"
+        van.month != tot.month -> "${DAG_MAAND.format(van)} tot $eind"
+        else -> "${van.dayOfMonth} tot $eind"
+    }
 }
 
 fun formatteerGroepTitel(getoond: Int, totaal: Int): String = when {

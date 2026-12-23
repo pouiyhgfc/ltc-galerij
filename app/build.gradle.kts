@@ -19,7 +19,8 @@ android {
         versionName = "1.0.$bouwNummer"
 
         ndk {
-            abiFilters += "arm64-v8a"
+            // LTC_ABI is alleen voor de schermtest op een emulator
+            abiFilters += System.getenv("LTC_ABI") ?: "arm64-v8a"
         }
     }
 
@@ -36,8 +37,10 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
-            if (sleutelBestand != null) signingConfig = signingConfigs.getByName("release")
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.getByName(if (sleutelBestand != null) "release" else "debug")
         }
     }
 

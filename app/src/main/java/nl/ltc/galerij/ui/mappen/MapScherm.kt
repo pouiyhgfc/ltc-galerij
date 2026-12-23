@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -16,9 +17,11 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemContentType
 import androidx.paging.compose.itemKey
+import nl.ltc.galerij.miniatuur.VooruitLaden
 import nl.ltc.galerij.ui.alles.FOTO_KOLOMMEN
 import nl.ltc.galerij.ui.alles.FOTO_RUIMTE
 import nl.ltc.galerij.ui.alles.MaandKop
+import nl.ltc.galerij.ui.alles.miniatuurOp
 import nl.ltc.galerij.ui.alles.MiniatuurCel
 import nl.ltc.galerij.ui.alles.TijdlijnRij
 import nl.ltc.galerij.ui.theme.LtcKleuren
@@ -31,8 +34,12 @@ fun MapScherm(
     val viewModel: MapViewModel = viewModel()
     val rijen = viewModel.rijen.collectAsLazyPagingItems()
 
+    val gridState = rememberLazyGridState()
+    VooruitLaden(gridState, rijen.itemCount) { index -> rijen.miniatuurOp(index) }
+
     LazyVerticalGrid(
         columns = GridCells.Fixed(FOTO_KOLOMMEN),
+        state = gridState,
         horizontalArrangement = Arrangement.spacedBy(FOTO_RUIMTE),
         verticalArrangement = Arrangement.spacedBy(FOTO_RUIMTE),
         modifier = Modifier.fillMaxSize(),

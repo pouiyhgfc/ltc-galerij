@@ -174,7 +174,8 @@ class Indexeerder private constructor(context: Context) {
         private const val TAG = "LtcIndex"
         private const val SLEUTEL_VERSIE = "mediastore_versie"
         private const val SLEUTEL_GENERATIE = "mediastore_generatie"
-        private const val METADATA_BLOK = 200
+        // elk blok ververst de open schermen, dus liever weinig grote blokken
+        private const val METADATA_BLOK = 500
 
         @Volatile private var instantie: Indexeerder? = null
 

@@ -2,6 +2,11 @@ package nl.ltc.galerij.ui.instellingen
 
 import android.content.pm.PackageManager
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -9,19 +14,27 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import nl.ltc.galerij.index.IndexDatabase
 import nl.ltc.galerij.index.Indexeerder
+import nl.ltc.galerij.regels.Voorkeuren
+import nl.ltc.galerij.ui.alles.korteDatumTijd
+import nl.ltc.galerij.ui.mappen.formatteerAantal
 import nl.ltc.galerij.ui.theme.LtcKleuren
+import java.time.ZoneId
 
 @Composable
 fun InstellingenScherm() {
@@ -45,11 +58,15 @@ fun InstellingenScherm() {
     val bezig by indexeerder.bezig.collectAsState()
     val metadataBezig by indexeerder.metadataBezig.collectAsState()
     val scope = rememberCoroutineScope()
+    val voorkeuren = remember(context) { Voorkeuren.van(context) }
+    val appsInAlles by voorkeuren.appsInAlles.collectAsState()
+    val vanApps by remember(dao) { dao.vanApps() }.collectAsState(initial = null)
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(16.dp),
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 18.dp, vertical = 12.dp),
     ) {
         Kop("Versie")
         Waarde(appVersie)
@@ -95,13 +112,47 @@ fun InstellingenScherm() {
         }
 
         Spacer(modifier = Modifier.height(24.dp))
-        Kop("Foto's van andere apps")
-        Text(
-            text = "WhatsApp, Telegram en LINE staan onder Mappen, in een eigen blok. " +
-                "In Alles en op de Kaart staan ze niet.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = LtcKleuren.tekst,
-        )
+        Kop("Foto's van WhatsApp, Telegram en LINE")
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .toggleable(value = appsInAlles, role = Role.Switch, onValueChange = voorkeuren::zetAppsInAlles)
+                .padding(vertical = 8.dp),
+        ) {
+            Text(
+                text = "Ook in Alles tonen",
+                style = MaterialTheme.typography.bodyLarge,
+                color = LtcKleuren.tekst,
+                modifier = Modifier.weight(1f),
+            )
+            Switch(
+                checked = appsInAlles,
+                onCheckedChange = null,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = LtcKleuren.vlak0,
+                    checkedTrackColor = LtcKleuren.accent,
+                    uncheckedThumbColor = LtcKleuren.neutraal,
+                    uncheckedTrackColor = LtcKleuren.vlak3,
+                    uncheckedBorderColor = LtcKleuren.lijn,
+                ),
+            )
+        }
+        val apps = vanApps
+        if (apps != null) {
+            val nieuwste = apps.nieuwsteUtc
+            Text(
+                text = if (apps.aantal == 0 || nieuwste == null) {
+                    "Android geeft geen foto's van deze apps door. Zet in WhatsApp bij Instellingen, Chats de " +
+                        "zichtbaarheid van media aan. Nieuwe foto's komen daarna vanzelf in de app."
+                } else {
+                    "${formatteerAantal(apps.aantal)} gevonden, de nieuwste van " +
+                        korteDatumTijd(nieuwste, ZoneId.systemDefault())
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = LtcKleuren.neutraal,
+            )
+        }
     }
 }
 

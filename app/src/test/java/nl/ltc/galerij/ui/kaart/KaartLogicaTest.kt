@@ -44,11 +44,26 @@ class KaartLogicaTest {
     }
 
     @Test
-    fun tekstenVoorTellerEnGroep() {
-        assertEquals("1 foto met locatie", formatteerKaartTeller(1, false))
-        assertEquals("142 items met locatie (leest nog…)", formatteerKaartTeller(142, true))
+    fun tekstVoorGroep() {
         assertEquals("1 item", formatteerGroepTitel(1, 1))
         assertEquals("25 items", formatteerGroepTitel(25, 25))
         assertEquals("200 van 412 items", formatteerGroepTitel(200, 412))
+    }
+
+    @Test
+    fun periodeIsZoKortAlsKan() {
+        val eind = java.time.LocalDate.of(2026, 12, 18)
+        assertEquals("18 december 2026", formatteerPeriode(eind, eind))
+        assertEquals("3 tot 18 december 2026", formatteerPeriode(eind.withDayOfMonth(3), eind))
+        assertEquals("26 november tot 18 december 2026", formatteerPeriode(java.time.LocalDate.of(2026, 11, 26), eind))
+        assertEquals("1 mei 2025 tot 18 december 2026", formatteerPeriode(java.time.LocalDate.of(2025, 5, 1), eind))
+    }
+
+    @Test
+    fun icoonNaamGeeftIdOokMetExponentOfKomma() {
+        assertEquals(1000012345L, idUitIcoonNaam("foto-1000012345"))
+        assertEquals(1000012345L, idUitIcoonNaam("foto-1.000012345e9"))
+        assertEquals(7L, idUitIcoonNaam("foto-7.0"))
+        assertEquals(null, idUitIcoonNaam("airport"))
     }
 }
