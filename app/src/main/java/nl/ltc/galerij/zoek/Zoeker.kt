@@ -3,6 +3,7 @@ package nl.ltc.galerij.zoek
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
+import android.util.LruCache
 import android.util.Size
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -22,7 +23,7 @@ import java.time.Instant
 
 private const val MEESTE_OP_FOTO = 300
 private const val MEESTE_VERGELIJKBAAR = 90
-private const val VERGELIJKBAAR = 0.7f
+private const val VERGELIJKBAAR = 0.75f
 private const val SCHERMAFBEELDING_MAP = "screenshot"
 
 /** Een foto om vergelijkbare foto's bij te zoeken. */
@@ -54,6 +55,9 @@ class Zoeker private constructor(context: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     private var tekstModel: TekstModel? = null
+
+    /** eerder gezochte woorden: het uitrekenen is het traagste stuk */
+    private val tekstVectoren = LruCache<String, FloatArray>(60)
     private var vectoren: Vectoren? = null
     private var vectorenVersie = -1
 
@@ -130,11 +134,15 @@ class Zoeker private constructor(context: Context) {
     private suspend fun opFoto(vraag: ZoekVraag, kandidaten: List<MediaItem>): List<MediaItem> {
         val alle = leesVectoren()
         if (alle.ids.isEmpty()) return emptyList()
-        val model = tekstModel ?: TekstModel(app).also { tekstModel = it }
-        val scores = alle.scores(model.vector(vraag.tekst))
-        val weg = if (vraag.zonder.isEmpty()) null else teVermijden(alle.scores(model.vector(vraag.zonder)))
+        val scores = alle.scores(tekstVector(vraag.tekst))
+        val weg = if (vraag.zonder.isEmpty()) null else teVermijden(alle.scores(tekstVector(vraag.zonder)))
         val opId = kandidaten.associateBy { it.id }
         return kiesBeste(scores) { alle.ids[it] in opId && weg?.get(it) != true }.take(MEESTE_OP_FOTO).mapNotNull { opId[alle.ids[it]] }
+    }
+
+    private fun tekstVector(tekst: String): FloatArray = tekstVectoren[tekst] ?: run {
+        val model = tekstModel ?: TekstModel(app).also { tekstModel = it }
+        model.vector(tekst).also { tekstVectoren.put(tekst, it) }
     }
 
     private suspend fun vergelijkbaar(voorbeeld: Voorbeeld, kandidaten: List<MediaItem>): List<MediaItem> {

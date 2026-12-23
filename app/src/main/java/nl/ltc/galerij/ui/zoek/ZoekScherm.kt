@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -37,6 +38,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -153,6 +155,18 @@ fun ZoekScherm(onTerug: () -> Unit, onOpen: (id: Long) -> Unit) {
 
         val resultaat = staat.resultaat
         val leeg = vraag.isLeeg && voorbeeld == null
+        // het resultaat hoort nog bij de vorige vraag
+        if (!leeg && (staat.vraag != vraag || staat.voorbeeld != voorbeeld)) {
+            LinearProgressIndicator(
+                color = LtcKleuren.accent,
+                trackColor = LtcKleuren.vlak3,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(2.dp),
+            )
+        } else {
+            Spacer(modifier = Modifier.height(2.dp))
+        }
         when {
             leeg -> Beginscherm(voortgang = voortgang, onVoorbeeld = viewModel::typ)
             staat.mislukt -> Uitleg("Zoeken lukte niet", "Probeer het nog een keer.")
