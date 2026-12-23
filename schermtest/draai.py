@@ -23,12 +23,14 @@ for land, la, lo, sp, aantal in plekken:
         d = f'dcim/IMG_{t:%Y%m%d_%H%M%S}.jpg'; piexif.insert(ex, f, d)
 for i, f in enumerate(fotos[:6]): shutil.copy(f, f'wa/IMG-20261223-WA000{i}.jpg')
 sh('shell','mkdir','-p','/sdcard/DCIM/Camera','/sdcard/Pictures/Fotobibliotheek/2026/Japan','/sdcard/Android/media/com.whatsapp/WhatsApp/Media')
-sh('push','dcim/.','/sdcard/DCIM/Camera/'); sh('push','wa','/sdcard/Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Images')
-for f in sorted(glob.glob('dcim/*'))[:40]: sh('push', f, '/sdcard/Pictures/Fotobibliotheek/2026/Japan/')
+time.sleep(20); W='"/sdcard/Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Images"'
+sh('push','dcim','/data/local/tmp/'); sh('push','wa','/data/local/tmp/')
+sh('shell',f'mkdir -p {W} "/sdcard/Pictures/Fotobibliotheek/2025/Marokko"; cp /data/local/tmp/wa/* {W}/; cd /data/local/tmp/dcim; ls | tail -90 | while read f; do cp $f /sdcard/Pictures/Fotobibliotheek/2026/Japan/; done; ls | head -30 | while read f; do cp $f /sdcard/Pictures/Fotobibliotheek/2025/Marokko/; done; ls | sed -n 30,360p | while read f; do cp $f /sdcard/DCIM/Camera/; done')
+print(sh('shell',f'ls /sdcard/DCIM/Camera | wc -l; ls {W} | wc -l'))
 sh('shell','content','call','--uri','content://media','--method','scan_volume','--arg','external_primary'); time.sleep(8)
 sh('install','-r','-g', glob.glob('app/build/outputs/apk/release/*.apk')[0])
 for p in ('READ_MEDIA_IMAGES','READ_MEDIA_VIDEO','ACCESS_MEDIA_LOCATION','READ_MEDIA_VISUAL_USER_SELECTED'): sh('shell','pm','grant','nl.ltc.galerij','android.permission.'+p, ok=False)
-sh('logcat','-c')
+sh('logcat','-c'); print(sh('shell','dumpsys package nl.ltc.galerij | grep -i "permission.*granted"'))
 b, h = map(int, re.search(r'(\d+)x(\d+)', sh('shell','wm','size')).groups()); beeld = 0
 def foto(naam):
     global beeld; beeld += 1; open(f'{UIT}/{beeld:02d}-{naam}.png','wb').write(sh('exec-out','screencap','-p',bytes_=True)); print(beeld, naam)
@@ -43,7 +45,7 @@ def op(tekst, w=1.5):
     if p: tik(*p, w)
     return p
 def veeg(x1,y1,x2,y2,ms=300,w=1): sh('shell','input','swipe',*(str(int(v)) for v in (x1*b,y1*h,x2*b,y2*h)),str(ms)); time.sleep(w)
-sh('shell','am','start','-W','-n','nl.ltc.galerij/.MainActivity'); time.sleep(25)
+sh('shell','am','start','-W','-n','nl.ltc.galerij/.MainActivity'); time.sleep(40)
 tabs = {t: zoek(t) for t in ('Mappen','Structuur','Kaart')}; print(tabs)
 foto('alles'); 
 for _ in range(3): veeg(.5,.8,.5,.2,150,.3)
@@ -62,5 +64,7 @@ if tabs['Kaart']:
     tik(.5,.17,8)
     for y in (.45,.5,.55,.4,.6):
         tik(.5,y,3)
-    foto('kaart-tik'); 
+    foto('kaart-tik')
+    sh('shell','input','keyevent','4'); time.sleep(2); tik(*tabs['Kaart'],4); foto('kaart-daarna')
+
 log = sh('logcat','-d','-v','brief'); open(f'{UIT}/log.txt','w').write('\n'.join(l for l in log.splitlines() if re.search(r'AndroidRuntime|LtcIndex|LtcKaart|LtcTijdzone|nl\.ltc|FATAL|Mbgl|zstd', l))[-60000:])

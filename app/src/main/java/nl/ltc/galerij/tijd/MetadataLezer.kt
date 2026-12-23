@@ -41,8 +41,9 @@ class MetadataLezer(private val context: Context) {
         if (mime.equals("image/gif", ignoreCase = true) || mime.equals("image/svg+xml", ignoreCase = true)) {
             return RuweMetadata()
         }
-        val exif = leesExifMetTerugval(origineelUri, basisUri) ?: return RuweMetadata()
+        val exif = leesExifMetTerugval(origineelUri, basisUri) ?: return RuweMetadata().also { android.util.Log.w("LtcIndex", "geen exif $origineelUri") }
         val latLong = exif.latLong
+        if (latLong == null) android.util.Log.w("LtcIndex", "geen gps: $origineelUri datum=${exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL)} lat=${exif.getAttribute(ExifInterface.TAG_GPS_LATITUDE)} make=${exif.getAttribute(ExifInterface.TAG_MAKE)}")
         return RuweMetadata(
             exifDatumOrigineel = exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL),
             exifSubSecOrigineel = exif.getAttribute(ExifInterface.TAG_SUBSEC_TIME_ORIGINAL),
@@ -57,7 +58,8 @@ class MetadataLezer(private val context: Context) {
     private fun leesExifMetTerugval(origineelUri: Uri, basisUri: Uri): ExifInterface? {
         return try {
             leesExif(origineelUri)
-        } catch (_: SecurityException) {
+        } catch (fout: SecurityException) {
+            android.util.Log.w("LtcIndex", "origineel geweigerd", fout)
             if (origineelUri == basisUri) {
                 null
             } else {
