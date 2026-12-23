@@ -111,6 +111,8 @@ class BewerkViewModel(
                 val getekend = withContext(Dispatchers.Default) { teken(bron, geometrie) }
                 getekendeGeometrie = geometrie
                 _voorbeeld.value = getekend
+                // Bijsnijden kan al gekozen zijn terwijl de foto nog laadde
+                hertekenAlsGeometrieVeranderde(_staat.value.live)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
