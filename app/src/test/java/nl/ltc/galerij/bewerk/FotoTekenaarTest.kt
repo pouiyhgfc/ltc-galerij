@@ -37,6 +37,9 @@ class FotoTekenaarTest {
             contrast = -0.3f,
             kleur = 0.6f,
             warmte = -0.5f,
+            schaduw = 0.2f,
+            hooglicht = -0.4f,
+            auto = 1f,
         )
 
         val resultaat = bewerking.zonderKleur()
