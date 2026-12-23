@@ -71,10 +71,11 @@ if tabs['Structuur']: tik(*tabs['Structuur'],3); foto('structuur')
 op('Instellingen',2); foto('instellingen'); sh('shell','input','keyevent','4'); time.sleep(1)
 if tabs['Kaart']:
     tik(*tabs['Kaart'],20); foto('kaart'); tik(.5,.17,8); foto('kaart-knop2'); tik(.09,.17,8); foto('kaart-alles')
-    tik(.5,.17,8)
-    for y in (.45,.5,.55,.4,.6):
-        tik(.5,y,3)
-    foto('kaart-tik')
-    sh('shell','input','keyevent','4'); time.sleep(2); tik(*tabs['Kaart'],4); foto('kaart-daarna')
+    tik(.5,.17,8); tik(.36,.48,8); foto('kaart-ingezoomd')
+    for y in (.51,.48,.54,.45):
+        if zoek1("40 foto's") or zoek1('Sluiten'): break
+        tik(.5,y,6)
+    foto('kaart-paneel')
+    sh('shell','input','keyevent','4'); time.sleep(2); tik(*tabs['Alles'] if 'Alles' in tabs else (.12,.94),3); tik(*tabs['Kaart'],3); foto('kaart-terug')
 
 log = sh('logcat','-d','-v','brief'); open(f'{UIT}/log.txt','w').write('\n'.join(l for l in log.splitlines() if re.search(r'AndroidRuntime|LtcProef|LtcKaart|LtcTijdzone|nl\.ltc|FATAL|Mbgl|zstd', l))[-60000:])
