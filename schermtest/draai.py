@@ -35,8 +35,13 @@ b, h = map(int, re.search(r'(\d+)x(\d+)', sh('shell','wm','size')).groups()); be
 def foto(naam):
     global beeld; beeld += 1; open(f'{UIT}/{beeld:02d}-{naam}.png','wb').write(sh('exec-out','screencap','-p',bytes_=True)); print(beeld, naam)
 def tik(x, y, w=1.5): sh('shell','input','tap',str(int(x*b if x<=1 else x)),str(int(y*h if y<=1 else y))); time.sleep(w)
-def zoek(tekst):
-    sh('shell','uiautomator','dump','/sdcard/u.xml', ok=False); x = sh('shell','cat','/sdcard/u.xml')
+def zoek(tekst, pogingen=4):
+    for _ in range(pogingen):
+        p = zoek1(tekst)
+        if p: return p
+        time.sleep(2)
+def zoek1(tekst):
+    sh('shell','rm','-f','/sdcard/u.xml', ok=False); sh('shell','uiautomator','dump','/sdcard/u.xml', ok=False); x = sh('shell','cat','/sdcard/u.xml', ok=False) or ''
     for m in re.finditer(r'<node [^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x):
         k = m.group(0)
         if f'text="{tekst}"' in k or f'content-desc="{tekst}"' in k: a,c,d,e = map(int, m.groups()); return (a+d)/2,(c+e)/2
@@ -47,7 +52,7 @@ def op(tekst, w=1.5):
 def veeg(x1,y1,x2,y2,ms=300,w=1): sh('shell','input','swipe',*(str(int(v)) for v in (x1*b,y1*h,x2*b,y2*h)),str(ms)); time.sleep(w)
 sh('pull','/sdcard/DCIM/Camera','terug'); e=sorted(glob.glob('terug/*.jpg'))[5]; print('teruggehaald', e, piexif.load(e)['GPS'])
 print('api', sh('shell','getprop','ro.build.version.release'), sh('shell','appops get nl.ltc.galerij | grep -i location'))
-sh('shell','am','start','-W','-n','nl.ltc.galerij/.MainActivity'); time.sleep(40)
+sh('shell','am','start','-W','-n','nl.ltc.galerij/.MainActivity'); time.sleep(25); print(sh('logcat','-d','-v','brief','-s','LtcProef')[:6000])
 tabs = {t: zoek(t) for t in ('Mappen','Structuur','Kaart')}; print(tabs)
 foto('alles'); 
 for _ in range(3): veeg(.5,.8,.5,.2,150,.3)
@@ -69,4 +74,4 @@ if tabs['Kaart']:
     foto('kaart-tik')
     sh('shell','input','keyevent','4'); time.sleep(2); tik(*tabs['Kaart'],4); foto('kaart-daarna')
 
-log = sh('logcat','-d','-v','brief'); open(f'{UIT}/log.txt','w').write('\n'.join(l for l in log.splitlines() if re.search(r'AndroidRuntime|LtcIndex|LtcKaart|LtcTijdzone|nl\.ltc|FATAL|Mbgl|zstd', l))[-60000:])
+log = sh('logcat','-d','-v','brief'); open(f'{UIT}/log.txt','w').write('\n'.join(l for l in log.splitlines() if re.search(r'AndroidRuntime|LtcProef|LtcKaart|LtcTijdzone|nl\.ltc|FATAL|Mbgl|zstd', l))[-60000:])
