@@ -48,6 +48,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.delay
 import nl.ltc.galerij.R
 import nl.ltc.galerij.bewerk.Bewerking
 import nl.ltc.galerij.bewerk.kleurMatrix
@@ -67,6 +68,9 @@ fun BewerkScherm(
     val rechtzetBasis by viewModel.rechtzetBasis.collectAsState()
     val bezig by viewModel.bezig.collectAsState()
     val fout by viewModel.fout.collectAsState()
+    val bewaarStatus by viewModel.bewaarStatus.collectAsState()
+    val getekendBijsnijden by viewModel.getekendBijsnijden.collectAsState()
+    val isBewaren = bewaarStatus == BewaarStatus.BEZIG || bewaarStatus == BewaarStatus.KLAAR
 
     var verhouding by remember { mutableStateOf(Verhouding.VRIJ) }
     var isRechtzettenBezig by remember { mutableStateOf(false) }
@@ -96,12 +100,26 @@ fun BewerkScherm(
     }
 
     val verwerkTerug: () -> Unit = {
-        if (viewModel.probeerTerug()) {
+        if (!isBewaren && viewModel.probeerTerug()) {
             onTerug()
         }
     }
 
-    BackHandler(enabled = staat.heeftWijzigingen) {
+    LaunchedEffect(bewaarStatus) {
+        if (bewaarStatus == BewaarStatus.KLAAR) {
+            delay(1200)
+            onTerug()
+        }
+    }
+
+    // Na loslaten van Rechtzetten het draaiende voorbeeld laten staan tot de nieuwe foto getekend is
+    val wachtOpRechtzetten = getekendBijsnijden?.let {
+        it.hoek != staat.live.hoek &&
+            it.kwartslagen == staat.live.kwartslagen &&
+            it.gespiegeld == staat.live.gespiegeld
+    } ?: false
+
+    BackHandler(enabled = staat.heeftWijzigingen || isBewaren) {
         verwerkTerug()
     }
 
@@ -132,7 +150,7 @@ fun BewerkScherm(
             ) {
                 IconButton(
                     onClick = { viewModel.ongedaan() },
-                    enabled = staat.kanOngedaan,
+                    enabled = staat.kanOngedaan && !isBewaren,
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_ongedaan),
@@ -145,21 +163,28 @@ fun BewerkScherm(
                     )
                 }
                 TextButton(
-                    onClick = {},
-                    enabled = false,
+                    onClick = viewModel::bewaar,
+                    enabled = staat.heeftWijzigingen && !bezig && fout == null && !isBewaren,
                     colors = ButtonDefaults.textButtonColors(
+                        contentColor = LtcKleuren.accent,
                         disabledContentColor = LtcKleuren.neutraal.copy(alpha = 0.5f),
                     ),
                 ) {
-                    Text(text = "Bewaren")
+                    Text(text = if (bewaarStatus == BewaarStatus.BEZIG) "Bewaren…" else "Bewaren")
                 }
             }
         }
         HorizontalDivider(color = LtcKleuren.lijn)
 
-        if (staat.bevestigSluiten) {
+        val melding = when {
+            bewaarStatus == BewaarStatus.KLAAR -> "Kopie bewaard in LTC Bewerkt"
+            staat.bevestigSluiten -> "Niet bewaard. Tik nog eens op Terug om te sluiten."
+            bewaarStatus == BewaarStatus.MISLUKT -> "Bewaren is mislukt. Je bewerking staat er nog."
+            else -> null
+        }
+        if (melding != null) {
             Text(
-                text = "Niet bewaard. Tik nog eens op Terug om te sluiten.",
+                text = melding,
                 style = MaterialTheme.typography.bodyMedium,
                 color = LtcKleuren.accent,
                 modifier = Modifier
@@ -170,7 +195,7 @@ fun BewerkScherm(
             HorizontalDivider(color = LtcKleuren.lijn)
         }
 
-        val schuivenActief = !bezig && fout == null
+        val schuivenActief = !bezig && fout == null && !isBewaren
         val actieveBijsnijdBitmap = bijsnijdVoorbeeld ?: voorbeeld
         val isStaand = actieveBijsnijdBitmap != null && actieveBijsnijdBitmap.height > actieveBijsnijdBitmap.width
         BoxWithConstraints(
@@ -212,7 +237,7 @@ fun BewerkScherm(
                             bijsnijdVoorbeeld = bijsnijdVoorbeeld,
                             rechtzetBasis = rechtzetBasis,
                             bewerking = staat.live,
-                            isRechtzettenBezig = isRechtzettenBezig,
+                            isRechtzettenBezig = isRechtzettenBezig || wachtOpRechtzetten,
                             verhouding = verhouding,
                             bezig = bezig,
                             fout = fout,
@@ -277,7 +302,7 @@ fun BewerkScherm(
                             bijsnijdVoorbeeld = bijsnijdVoorbeeld,
                             rechtzetBasis = rechtzetBasis,
                             bewerking = staat.live,
-                            isRechtzettenBezig = isRechtzettenBezig,
+                            isRechtzettenBezig = isRechtzettenBezig || wachtOpRechtzetten,
                             verhouding = verhouding,
                             bezig = bezig,
                             fout = fout,
