@@ -32,7 +32,7 @@ def vierkant(im):
     b, h = im.size; l, t = (b-224)//2, (h-224)//2; return np.asarray(im.crop((l,t,l+224,t+224)), dtype=np.uint8)
 
 def zet_om(naam, hf):
-    m = CLIPModel.from_pretrained(hf, attn_implementation='eager').eval(); tok = CLIPTokenizer.from_pretrained(hf)
+    m = CLIPModel.from_pretrained(hf, attn_implementation='eager').eval(); tok = CLIPTokenizer.from_pretrained('laion/CLIP-ViT-B-32-laion2B-s34B-b79K')
     x = torch.randint(0,255,(2,224,224,3),dtype=torch.uint8); ids = torch.zeros((1,77),dtype=torch.long); ids[0,0]=49406; ids[0,1]=2368; ids[0,2]=49407; e = torch.tensor([2])
     B, T = Beeld(m), Tekst(m)
     with torch.no_grad():
@@ -47,9 +47,7 @@ def zet_om(naam, hf):
 # ---- woordenlijst ----
 def woorden():
     eigen = dict((l.rstrip('\n').split('\t')+[''])[:2] for l in open('zoekmodel/eigen_woorden.tsv', encoding='utf8') if l.strip())
-    ruw = urllib.request.urlopen('https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/nl/nl_50k.txt').read().decode()
-    lijst = [r.split()[0] for r in ruw.splitlines()]; lijst = [w for w in lijst if re.fullmatch(r"[a-zà-ÿ][a-zà-ÿ\-]{2,}", w) and w not in eigen][:40000]
-    json.dump(lijst, open('lijst.json','w')); import subprocess; subprocess.run(['venv/bin/python','zoekmodel/vertaal.py'], check=True); uit = json.load(open('vertaald.json'))
+    uit = {w: v for w, v in (l.rstrip('\n').split('\t') for l in open('zoekmodel/vertaald.tsv', encoding='utf8')) if w not in eigen}  # eerder gemaakt met vertaal.py
     print('vertaald', len(uit), 'eigen', len(eigen)); print({w: uit.get(w) for w in ('giraf','vork','klok','teddybeer','olifant','schaar','wandelstok','bergtop','brandweer','gitaar','schaduw','zebra','surfplank')})
     return eigen, uit
 
