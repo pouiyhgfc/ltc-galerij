@@ -39,9 +39,13 @@ def zet_om(naam, hf):
         ref = m.get_text_features(input_ids=ids[:, :3]); ref = getattr(ref,'pooler_output',ref); ref = ref/ref.norm(dim=-1,keepdim=True); print(naam, 'tekstcontrole', float((ref*T(ids,e)).sum()))
     torch.onnx.export(B, (x,), f'{naam}-beeld.onnx', input_names=['beeld'], output_names=['vector'], dynamic_axes={'beeld':{0:'n'},'vector':{0:'n'}}, opset_version=17, dynamo=False)
     torch.onnx.export(T, (ids,e), f'{naam}-tekst.onnx', input_names=['ids','eind'], output_names=['vector'], opset_version=17, dynamo=False)
+    import shutil
     for d in ('beeld','tekst'):
-        quantize_dynamic(f'{naam}-{d}.onnx', f'{UIT}/{naam}-{d}.int8.onnx', weight_type=QuantType.QInt8, per_channel=True, op_types_to_quantize=['MatMul','Gather'] if d=='tekst' else ['MatMul'])
-        print(naam, d, os.path.getsize(f'{naam}-{d}.onnx')//1e6, '->', os.path.getsize(f'{UIT}/{naam}-{d}.int8.onnx')//1e6, 'MB')
+        shutil.copy(f'{naam}-{d}.onnx', f'{naam}-{d}.f32.onnx')
+        quantize_dynamic(f'{naam}-{d}.onnx', f'{naam}-{d}.u8.onnx', weight_type=QuantType.QUInt8, op_types_to_quantize=['MatMul','Gather'])
+        quantize_dynamic(f'{naam}-{d}.onnx', f'{naam}-{d}.u8k.onnx', weight_type=QuantType.QUInt8, per_channel=True, op_types_to_quantize=['MatMul','Gather'])
+        quantize_dynamic(f'{naam}-{d}.onnx', f'{naam}-{d}.s8r.onnx', weight_type=QuantType.QInt8, per_channel=True, reduce_range=True, op_types_to_quantize=['MatMul','Gather'])
+        print(naam, d, {k: round(os.path.getsize(f'{naam}-{d}.{k}.onnx')/1e6) for k in ('f32','u8','u8k','s8r')}, 'MB')
     return tok
 
 # ---- woordenlijst ----
@@ -63,7 +67,7 @@ def vertaal(q, eigen, mt):
 
 COCO_NL = {'person':'mensen','bicycle':'fiets','car':'auto','motorcycle':'motor','airplane':'vliegtuig','bus':'bus','train':'trein','truck':'vrachtwagen','boat':'boot','traffic light':'stoplicht','fire hydrant':'brandkraan','stop sign':'stopbord','bench':'bankje','bird':'vogel','cat':'kat','dog':'hond','horse':'paard','sheep':'schaap','cow':'koe','elephant':'olifant','bear':'beer','zebra':'zebra','giraffe':'giraf','umbrella':'paraplu','tie':'stropdas','suitcase':'koffer','frisbee':'frisbee','skis':'skiën','snowboard':'snowboard','kite':'vlieger','skateboard':'skateboard','surfboard':'surfplank','tennis racket':'tennis','bottle':'fles','wine glass':'wijn','cup':'koffie','fork':'vork','banana':'banaan','apple':'appel','sandwich':'broodje','orange':'sinaasappel','broccoli':'broccoli','carrot':'wortel','hot dog':'hotdog','pizza':'pizza','donut':'donut','cake':'taart','couch':'bank','potted plant':'plant','bed':'bed','dining table':'eettafel','toilet':'wc','tv':'tv','laptop':'laptop','keyboard':'toetsenbord','cell phone':'telefoon','microwave':'magnetron','oven':'oven','sink':'wastafel','refrigerator':'koelkast','book':'boek','clock':'klok','vase':'vaas','scissors':'schaar','teddy bear':'teddybeer','toothbrush':'tandenborstel'}
 
-def coco(n=2500):
+def coco(n=1500):
     os.makedirs('coco', exist_ok=True)
     for u in ('http://images.cocodataset.org/annotations/annotations_trainval2017.zip','http://images.cocodataset.org/zips/val2017.zip'):
         p = 'coco/'+u.split('/')[-1]
@@ -75,11 +79,11 @@ def coco(n=2500):
     z = zipfile.ZipFile('coco/val2017.zip'); beelden = [vierkant(Image.open(io.BytesIO(z.read('val2017/'+f['file_name'])))) for f in foto]
     return np.stack(beelden), [waar[f['id']] for f in foto]
 
-def meet(naam, tok, beelden, waar, eigen, mt):
+def meet(naam, tok, beelden, waar, eigen, mt, vb, vt, uitgebreid):
     import time
     o = ort.SessionOptions(); o.intra_op_num_threads = 2
-    b = ort.InferenceSession(f'{UIT}/{naam}-beeld.int8.onnx', o); f = ort.InferenceSession(f'{naam}-beeld.onnx', o); t = ort.InferenceSession(f'{UIT}/{naam}-tekst.int8.onnx', o)
-    t0 = time.time(); V = np.concatenate([b.run(None, {'beeld': beelden[i:i+1]})[0] for i in range(len(beelden))]); print(naam, 'ms/foto', (time.time()-t0)/len(beelden)*1000)
+    b = ort.InferenceSession(f'{naam}-beeld.{vb}.onnx', o); f = ort.InferenceSession(f'{naam}-beeld.onnx', o); t = ort.InferenceSession(f'{naam}-tekst.{vt}.onnx', o)
+    t0 = time.time(); V = np.concatenate([b.run(None, {'beeld': beelden[i:i+1]})[0] for i in range(len(beelden))]); print(naam, vb, vt, 'ms/foto', (time.time()-t0)/len(beelden)*1000)
     Vf = f.run(None, {'beeld': beelden[:64]})[0]; print(naam, 'int8 tegen float', float((V[:64]*Vf).sum(1).mean()))
     def vec(zin):
         ids = tok(zin)['input_ids'][:77]; a = np.zeros((1,77),np.int64); a[0,:len(ids)] = ids; return t.run(None, {'ids': a, 'eind': np.array([len(ids)-1])})[0][0]
@@ -90,8 +94,9 @@ def meet(naam, tok, beelden, waar, eigen, mt):
         ja = np.array([w.get(en,0) > .03 for w in waar]); misschien = np.array([en in w for w in waar]) & ~ja  # klein in beeld: niet meetellen
         if ja.sum() < 5: continue
         s2, j2 = s[~misschien], ja[~misschien]; orde = np.argsort(-s2); r = j2[orde]; p = (np.cumsum(r)/np.arange(1,len(r)+1))[r].mean(); ap.append(p); S[nl] = (s2, j2, (s-leeg)[~misschien]); 
-        print(f'{nl:15} {zin:40} n={ja.sum():4} AP={p:.2f} top10={r[:10].mean():.1f} max={s2.max():.3f}')
-    print(naam, 'GEMIDDELD AP', np.mean(ap))
+        if uitgebreid: print(f'{nl:15} {zin:40} n={ja.sum():4} AP={p:.2f} top10={r[:10].mean():.1f} max={s2.max():.3f}')
+    print(naam, vb, vt, 'GEMIDDELD AP', np.mean(ap), flush=True)
+    if not uitgebreid: return np.mean(ap)
     def regel(oms, kies):
         P, R = [], []
         for s, j, v in S.values():
@@ -113,7 +118,10 @@ if __name__ == '__main__':
     with open(f'{UIT}/woorden.tsv','w',encoding='utf8') as f:
         for w, v in {**mt, **eigen}.items(): f.write(f'{w}\t{v}\n')
     for naam, hf in MODELLEN.items():
-        tok = zet_om(naam, hf); meet(naam, tok, beelden, waar, eigen, mt)
+        tok = zet_om(naam, hf)
+        for paar in (('f32','f32'),('f32','u8'),('f32','u8k'),('f32','s8r'),('u8','f32'),('u8k','f32'),('s8r','f32')): meet(naam, tok, beelden, waar, eigen, mt, *paar, False)
+        meet(naam, tok, beelden, waar, eigen, mt, 'u8k', 'u8k', naam == 'tiny40')
+        import shutil; [shutil.copy(f'{naam}-{d}.u8k.onnx', UIT) for d in ('beeld','tekst') if naam == 'tiny40']
     zinnen = ['a photo of a cat','a photo of a night market with food stalls','a photo of ramen',"a photo of a child's drawing",'a photo of taipei 101','a photo of xinyi district','a photo of a qr code','a photo of hello, world!!','a photo of café','a photo of a woman with red dress on a high-speed train','a photo of 1234 euro','a photo of supercalifragilistic']
     json.dump([{'zin': z, 'ids': tok(z)['input_ids']} for z in zinnen], open(f'{UIT}/token-proef.json','w'), ensure_ascii=False, indent=0)
     mrg = urllib.request.urlopen('https://huggingface.co/openai/clip-vit-base-patch32/resolve/main/merges.txt').read(); open(f'{UIT}/merges.txt','wb').write(mrg)
