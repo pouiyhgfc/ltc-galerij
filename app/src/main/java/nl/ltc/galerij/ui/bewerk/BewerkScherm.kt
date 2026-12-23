@@ -1,11 +1,13 @@
 package nl.ltc.galerij.ui.bewerk
 
 import android.graphics.Bitmap
+import android.graphics.RuntimeShader
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -24,6 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -46,9 +49,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.RenderEffect
+import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -60,7 +67,11 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import nl.ltc.galerij.R
 import nl.ltc.galerij.bewerk.Bewerking
+import nl.ltc.galerij.bewerk.TOON_SHADER
+import nl.ltc.galerij.bewerk.heeftToon
+import nl.ltc.galerij.bewerk.hooglichtKracht
 import nl.ltc.galerij.bewerk.kleurMatrix
+import nl.ltc.galerij.bewerk.schaduwKracht
 import nl.ltc.galerij.ui.theme.LtcKleuren
 
 @Composable
@@ -184,8 +195,11 @@ fun BewerkScherm(
                     onWaarde = { nieuw ->
                         val fractie = nieuw / 100f
                         when (knop) {
+                            KleurKnop.AUTO -> viewModel.zetAuto(fractie)
                             KleurKnop.LICHT -> viewModel.zetLicht(fractie)
                             KleurKnop.CONTRAST -> viewModel.zetContrast(fractie)
+                            KleurKnop.SCHADUW -> viewModel.zetSchaduw(fractie)
+                            KleurKnop.HOOGLICHT -> viewModel.zetHooglicht(fractie)
                             KleurKnop.KLEUR -> viewModel.zetKleur(fractie)
                             KleurKnop.WARMTE -> viewModel.zetWarmte(fractie)
                         }
@@ -195,7 +209,11 @@ fun BewerkScherm(
                 KleurKnoppen(
                     gekozen = knop,
                     bewerking = staat.live,
-                    onKies = { knop = it },
+                    onKies = {
+                        // Auto werkt meteen; nog een keer tikken zet hem uit
+                        if (it == KleurKnop.AUTO && actief && (knop == it || staat.live.auto == 0f)) viewModel.wisselAuto()
+                        knop = it
+                    },
                     modifier = Modifier.height(KNOPPEN_HOOGTE),
                 )
             } else {
@@ -289,15 +307,21 @@ fun BewerkScherm(
 private val KNOPPEN_HOOGTE = 88.dp
 
 enum class KleurKnop(val label: String, @param:DrawableRes val icoon: Int) {
+    AUTO("Auto", R.drawable.ic_auto),
     LICHT("Licht", R.drawable.ic_licht),
     CONTRAST("Contrast", R.drawable.ic_contrast),
+    SCHADUW("Schaduw", R.drawable.ic_schaduw),
+    HOOGLICHT("Hooglicht", R.drawable.ic_hooglicht),
     KLEUR("Kleur", R.drawable.ic_kleur),
     WARMTE("Warmte", R.drawable.ic_warmte),
 }
 
 private fun Bewerking.waardeVan(knop: KleurKnop): Float = when (knop) {
+    KleurKnop.AUTO -> auto
     KleurKnop.LICHT -> licht
     KleurKnop.CONTRAST -> contrast
+    KleurKnop.SCHADUW -> schaduw
+    KleurKnop.HOOGLICHT -> hooglicht
     KleurKnop.KLEUR -> kleur
     KleurKnop.WARMTE -> warmte
 }
@@ -381,7 +405,8 @@ private fun KleurKnoppen(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp),
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 10.dp),
     ) {
         KleurKnop.entries.forEach { knop ->
             val isGekozen = knop == gekozen
@@ -390,7 +415,7 @@ private fun KleurKnoppen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
                 modifier = Modifier
-                    .weight(1f)
+                    .width(74.dp)
                     .fillMaxHeight()
                     .clip(RoundedCornerShape(16.dp))
                     .selectable(selected = isGekozen, role = Role.Tab, onClick = { onKies(knop) }),
@@ -492,6 +517,14 @@ private fun SluitVraag(onWeggooien: () -> Unit, onVerder: () -> Unit) {
     }
 }
 
+/** Schaduw en hooglicht voor het voorbeeld; de bewaarde kopie rekent hetzelfde uit in pasToonToe. */
+private fun maakToonEffect(bewerking: Bewerking): RenderEffect {
+    val shader = RuntimeShader(TOON_SHADER)
+    shader.setFloatUniform("schaduw", schaduwKracht(bewerking.schaduw))
+    shader.setFloatUniform("hooglicht", hooglichtKracht(bewerking.hooglicht))
+    return android.graphics.RenderEffect.createRuntimeShaderEffect(shader, "beeld").asComposeRenderEffect()
+}
+
 @Composable
 private fun FotoVlak(
     bronVoorbeeld: Bitmap?,
@@ -530,6 +563,9 @@ private fun FotoVlak(
                         ColorFilter.colorMatrix(ColorMatrix(bewerking.kleurMatrix()))
                     }
                 }
+                val toonEffect = remember(toonOrigineel, bewerking.schaduw, bewerking.hooglicht) {
+                    if (toonOrigineel || !bewerking.heeftToon) null else maakToonEffect(bewerking)
+                }
                 Image(
                     bitmap = imageBitmap,
                     contentDescription = "Voorbeeld van foto",
@@ -537,6 +573,9 @@ private fun FotoVlak(
                     colorFilter = kleurFilter,
                     modifier = Modifier
                         .fillMaxSize()
+                        // het effect trekt anders de rand van de foto door tot buiten het vlak
+                        .clipToBounds()
+                        .graphicsLayer { renderEffect = toonEffect }
                         .pointerInput(Unit) {
                             detectTapGestures(
                                 onPress = {

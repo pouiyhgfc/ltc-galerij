@@ -9,7 +9,7 @@ import kotlin.math.sin
 /** Fracties 0..1 van het gedraaide, gespiegelde en rechtgezette beeld. */
 data class Uitsnede(val links: Float = 0f, val boven: Float = 0f, val rechts: Float = 1f, val onder: Float = 1f)
 
-/** Volgorde: kwartslagen → spiegelen → rechtzetten (met zoom) → uitsnede → kleur. */
+/** Volgorde: kwartslagen → spiegelen → rechtzetten (met zoom) → uitsnede → kleur → schaduw en hooglicht. */
 data class Bewerking(
     val kwartslagen: Int = 0,        // 0..3, met de klok mee
     val gespiegeld: Boolean = false, // links-rechts
@@ -19,6 +19,10 @@ data class Bewerking(
     val contrast: Float = 0f,
     val kleur: Float = 0f,
     val warmte: Float = 0f,          // -1..1
+    val schaduw: Float = 0f,         // -1..1, boven 0 maakt donkere delen lichter
+    val hooglicht: Float = 0f,       // -1..1, onder 0 haalt tekening terug in lichte delen
+    /** hoe sterk de automatische verbetering is toegepast, 0..1 */
+    val auto: Float = 0f,
 )
 
 fun Bewerking.draaiRechts(): Bewerking {

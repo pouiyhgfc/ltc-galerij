@@ -26,7 +26,7 @@ fun isBewerkbaarMime(mime: String): Boolean =
     mime.trim().lowercase(Locale.ROOT) in BEWERKBARE_MIMES
 
 fun Bewerking.zonderKleur(): Bewerking =
-    copy(licht = 0f, contrast = 0f, kleur = 0f, warmte = 0f)
+    copy(licht = 0f, contrast = 0f, kleur = 0f, warmte = 0f, schaduw = 0f, hooglicht = 0f, auto = 0f)
 
 suspend fun laadFoto(resolver: ContentResolver, uri: Uri, maxZijde: Int): Bitmap =
     withContext(Dispatchers.IO) {
@@ -42,7 +42,7 @@ suspend fun laadFoto(resolver: ContentResolver, uri: Uri, maxZijde: Int): Bitmap
 
 /**
  * Tekent [bron] volgens [bewerking] in de volgorde:
- * kwartslagen → spiegelen → rechtzetten (met zoomVoorHoek) → uitsnede → kleur.
+ * kwartslagen → spiegelen → rechtzetten (met zoomVoorHoek) → uitsnede → kleur → schaduw en hooglicht.
  * Wijzigt [bron] niet en schrijft geen bestanden.
  */
 fun teken(bron: Bitmap, bewerking: Bewerking): Bitmap {
@@ -94,5 +94,6 @@ fun teken(bron: Bitmap, bewerking: Bewerking): Bitmap {
     }
 
     Canvas(doel).drawBitmap(bron, matrix, paint)
+    if (bewerking.heeftToon) pasToonToe(doel, bewerking)
     return doel
 }

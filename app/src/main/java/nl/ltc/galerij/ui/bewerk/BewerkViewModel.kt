@@ -14,14 +14,19 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import nl.ltc.galerij.bewerk.AUTO_ZIJDE
+import nl.ltc.galerij.bewerk.AutoWaarden
 import nl.ltc.galerij.bewerk.Bewerking
 import nl.ltc.galerij.bewerk.Geschiedenis
 import nl.ltc.galerij.bewerk.Uitsnede
 import nl.ltc.galerij.bewerk.bewaarKopie
+import nl.ltc.galerij.bewerk.bepaalAuto
 import nl.ltc.galerij.bewerk.doe
+import nl.ltc.galerij.bewerk.doelmaat
 import nl.ltc.galerij.bewerk.draaiRechts
 import nl.ltc.galerij.bewerk.isBewerkbaarMime
 import nl.ltc.galerij.bewerk.laadFoto
+import nl.ltc.galerij.bewerk.metAuto
 import nl.ltc.galerij.bewerk.ongedaan
 import nl.ltc.galerij.bewerk.spiegel
 import nl.ltc.galerij.bewerk.teken
@@ -105,6 +110,7 @@ class BewerkViewModel(
     private var getekendeGeometrie: Bewerking? = null
     private var getekendeRechtzetBasis: Bewerking? = null
     private var tekenTaak: Job? = null
+    private var autoWaarden: AutoWaarden? = null
 
     init {
         viewModelScope.launch {
@@ -153,6 +159,47 @@ class BewerkViewModel(
     fun zetWarmte(waarde: Float) {
         val veilig = waarde.coerceIn(-1f, 1f)
         _staat.update { it.pasLiveAan { b -> b.copy(warmte = veilig) } }
+    }
+
+    fun zetSchaduw(waarde: Float) {
+        val veilig = waarde.coerceIn(-1f, 1f)
+        _staat.update { it.pasLiveAan { b -> b.copy(schaduw = veilig) } }
+    }
+
+    fun zetHooglicht(waarde: Float) {
+        val veilig = waarde.coerceIn(-1f, 1f)
+        _staat.update { it.pasLiveAan { b -> b.copy(hooglicht = veilig) } }
+    }
+
+    /** Sterkte van de automatische verbetering; zet alle kleurschuiven tegelijk. */
+    fun zetAuto(sterkte: Float) {
+        val waarden = autoWaarden ?: return
+        val veilig = sterkte.coerceIn(0f, 1f)
+        _staat.update { it.pasLiveAan { b -> b.metAuto(waarden, veilig) } }
+    }
+
+    /** Eén tik op Auto: aan, of weer uit. */
+    fun wisselAuto() {
+        val foto = _voorbeeld.value ?: return
+        viewModelScope.launch {
+            if (_staat.value.live.auto > 0f) {
+                zetAuto(0f)
+            } else {
+                // opnieuw kijken: na bijsnijden telt alleen wat er nog op staat
+                autoWaarden = withContext(Dispatchers.Default) { bekijk(foto) }
+                zetAuto(1f)
+            }
+            _staat.update { it.legVast() }
+        }
+    }
+
+    private fun bekijk(foto: Bitmap): AutoWaarden {
+        val (breedte, hoogte) = doelmaat(foto.width, foto.height, AUTO_ZIJDE)
+        val klein = Bitmap.createScaledBitmap(foto, breedte, hoogte, true)
+        val pixels = IntArray(breedte * hoogte)
+        klein.getPixels(pixels, 0, breedte, 0, 0, breedte, hoogte)
+        if (klein !== foto) klein.recycle()
+        return bepaalAuto(pixels)
     }
 
     fun zetModus(nieuw: BewerkModus) {
