@@ -30,6 +30,7 @@ Tijden verschillen per GitHub-machine; vergelijk alleen binnen dezelfde ronde.
 - Woordenlijst Nederlands naar Engels helpt, ook bij een meertalig model.
 - Google ML Kit: geen Arabisch, en R8 knipt het stuk (NullPointerException in TextRecognition.getClient). Keuze: PaddleOCR PP-OCRv5 via ONNX Runtime.
 - Arabische PP-OCRv5 geeft letters in schermvolgorde: omdraaien (`inLeesvolgorde`). De gewone lezer slaat Arabisch soms zeker van zijn zaak over; daarom ook kijken of er te weinig letters zijn.
+- Videobeelden met OPTION_CLOSEST: met OPTION_CLOSEST_SYNC krijg je bij korte filmpjes steeds hetzelfde beeld.
 - GitHub weigert bestanden boven 100 MB in git: modellen in een prerelease zetten (telt niet mee voor de vaste downloadlink).
 - Geen nieuwe permissies, dus geen voorgronddienst: inlezen met de app open of via JobScheduler aan de lader.
 - opus-mt-nl-en alleen als ONNX (Xenova); het originele bestand is een onveilige pickle.
@@ -37,3 +38,11 @@ Tijden verschillen per GitHub-machine; vergelijk alleen binnen dezelfde ronde.
 
 ## Besluiten van Idries
 - Het grote model mag (app ongeveer 250 MB) als het beter werkt. TinyCLIP blijft de terugval.
+
+## Hoe het nu werkt
+`hulp/zoekbestanden.sh` haalt de modellen uit prerelease `modellen-1` (sha256 gecontroleerd). `ZoekIndexeerder` bekijkt foto's met de app open
+of aan de lader (`ZoekTaak`), eerst beeld, dan tekst, en bewaart in `zoek.db` (los van `index.db`). `leesZoekVraag` haalt datum, land, plaats,
+soort en "zonder" uit de tekst; `Zoeker` geeft twee groepen: "In naam, map of tekst" en "Op de foto".
+
+## Nog niet
+Gezichten, tellen, wijken binnen een stad, tekst in video's.
