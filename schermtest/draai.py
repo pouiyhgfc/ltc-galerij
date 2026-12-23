@@ -22,6 +22,7 @@ for land, la, lo, sp, aantal in plekken:
         ex.get_ifd(34853).update({1:'N' if a>=0 else 'S',2:graden(a),3:'E' if o>=0 else 'W',4:graden(o)})
         d = f'dcim/IMG_{t:%Y%m%d_%H%M%S}.jpg'; Image.open(f).save(d, exif=ex, quality='keep')
 for i, f in enumerate(fotos[:6]): shutil.copy(f, f'wa/IMG-20261223-WA000{i}.jpg')
+sh('shell','settings','put','global','hide_error_dialogs','1')
 sh('shell','mkdir','-p','/sdcard/DCIM/Camera','/sdcard/Pictures/Fotobibliotheek/2026/Japan','/sdcard/Android/media/com.whatsapp/WhatsApp/Media')
 time.sleep(20); W='"/sdcard/Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Images"'
 sh('push','dcim','/data/local/tmp/'); sh('push','wa','/data/local/tmp/')
@@ -37,6 +38,8 @@ def foto(naam):
 def tik(x, y, w=1.5): sh('shell','input','tap',str(int(x*b if x<=1 else x)),str(int(y*h if y<=1 else y))); time.sleep(w)
 def zoek(tekst, pogingen=4):
     for _ in range(pogingen):
+        w = zoek1('Wait')
+        if w: print('systeemvenster weg'); tik(*w, 6)
         p = zoek1(tekst)
         if p: return p
         time.sleep(2)
@@ -50,9 +53,9 @@ def op(tekst, w=1.5):
     if p: tik(*p, w)
     return p
 def veeg(x1,y1,x2,y2,ms=300,w=1): sh('shell','input','swipe',*(str(int(v)) for v in (x1*b,y1*h,x2*b,y2*h)),str(ms)); time.sleep(w)
-sh('shell','settings','put','global','hide_error_dialogs','1')
 print('api', sh('shell','getprop','ro.build.version.release'), sh('shell','appops get nl.ltc.galerij | grep -i location'))
 sh('shell','am','start','-W','-n','nl.ltc.galerij/.MainActivity'); time.sleep(25); print(sh('logcat','-d','-v','brief','-s','LtcProef')[:6000])
+time.sleep(10); zoek('Mappen', 8)
 tabs = {t: zoek(t) for t in ('Mappen','Structuur','Kaart')}; print(tabs)
 foto('alles'); 
 for _ in range(3): veeg(.5,.8,.5,.2,150,.3)
