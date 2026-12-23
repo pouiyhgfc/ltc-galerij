@@ -70,6 +70,9 @@ class TekstModel(context: Context) : AutoCloseable {
         return FloatArray(som.size) { som[it] / lengte }
     }
 
+    /** Een gewoon woord, dus waarschijnlijk geen naam. */
+    fun kent(woord: String): Boolean = vertaler.kent(woord)
+
     private fun reken(tekst: String): FloatArray {
         val omgeving = OrtEnvironment.getEnvironment()
         val vorm = longArrayOf(1, TEKST_LENGTE.toLong())

@@ -36,6 +36,21 @@ Tijden verschillen per GitHub-machine; vergelijk alleen binnen dezelfde ronde.
 - opus-mt-nl-en alleen als ONNX (Xenova); het originele bestand is een onveilige pickle.
 - Schermtest: testfoto's met Pillow taggen, niet met piexif (dan leest Android de GPS niet).
 
+- Op zijn kop of een kwartslag rechtsom gefotografeerde tekst gaf 0%: elke regel onder 0,9 zekerheid ook gekeerd lezen.
+- Lezen pas na het bekijken van alle foto's is te laat: iemand zoekt meteen. Documenten direct lezen (`tekstachtig.bin`).
+
+## Meting namen op pasjes (24-12-2026)
+55 nagemaakte foto's van verzonnen pasjes (recht, scheef, gekeerd, klein, wazig, glans); deel van de naamwoorden goed gelezen.
+| Instelling | Gemiddeld | Zwakste |
+|---|---|---|
+| eerst (foto 1600, zoeken 1280) | 76% | gekeerd en op zijn kop 0%, 35 graden scheef 38% |
+| + omgekeerde regels | 94% | 35 graden scheef 38% |
+| + foto 2400, zoeken 1600 (alleen documenten) | 99% | 35 graden scheef 93% |
+
+`tekstachtig.bin`: gemiddelde tekstvector van 10 zinnen als "a photo of a passport" min 10 als "a photo of a landscape", 768 getallen.
+Pasjes, brieven en bonnen halen 0,12 tot 0,22; gewone foto's blijven onder 0,02. Grens 0,08.
+Namen (niet in de woordenlijst, 6+ letters) worden ook met een leesfout gevonden: `lijktErop`.
+
 ## Besluiten van Idries
 - Het grote model mag (app ongeveer 250 MB) als het beter werkt. TinyCLIP blijft de terugval.
 
