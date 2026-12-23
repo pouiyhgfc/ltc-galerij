@@ -91,7 +91,7 @@ fun LtcApp() {
         onDispose { indexeerder.stopVolgen() }
     }
 
-    // foto's bekijken voor het zoeken: zolang de app open is, en anders aan de lader
+    // foto's bekijken voor het zoeken: zolang de app open is, en anders op de achtergrond
     val zoekIndexeerder = remember { ZoekIndexeerder.van(context) }
     LifecycleStartEffect(zoekIndexeerder) {
         ZoekTaak.annuleer(context)
