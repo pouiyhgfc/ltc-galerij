@@ -5,36 +5,47 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.io.File
 
-/** Met de echte lijsten uit de app; de uitkomsten komen van het originele model (CLIPTokenizer in Python). */
+/** Met de echte lijsten uit de app; de uitkomsten komen van het originele model (in Python). */
 class ZoekWoordenTest {
     private fun <T> lees(naam: String, wat: (Sequence<String>) -> T): T = File("src/main/assets/zoek/$naam").useLines { wat(it) }
-    private val woorden by lazy { lees("merges.txt") { ClipWoorden(it) } }
+    private val stukjes by lazy {
+        lees("stukjes.txt") { Woordstukjes(it, File("src/main/assets/zoek/samen.bin").readBytes()) }
+    }
     private val vertaler by lazy { lees("woorden.tsv") { Vertaler.lees(it) } }
 
     @Test
-    fun knipsGelijkAanHetOrigineel() {
+    fun kniptGelijkAanHetOrigineel() {
         val verwacht = mapOf(
-            "a photo of a cat" to intArrayOf(49406, 320, 1125, 539, 320, 2368, 49407),
-            "a photo of a night market with food stalls" to intArrayOf(49406, 320, 1125, 539, 320, 930, 2196, 593, 1559, 25427, 49407),
-            "a photo of ramen" to intArrayOf(49406, 320, 1125, 539, 18892, 49407),
-            "a photo of a child's drawing" to intArrayOf(49406, 320, 1125, 539, 320, 2913, 568, 3610, 49407),
-            "a photo of taipei 101" to intArrayOf(49406, 320, 1125, 539, 24356, 272, 271, 272, 49407),
-            "a photo of xinyi district" to intArrayOf(49406, 320, 1125, 539, 27053, 14762, 3506, 49407),
-            "a photo of a qr code" to intArrayOf(49406, 320, 1125, 539, 320, 18193, 3217, 49407),
-            "a photo of hello, world!!" to intArrayOf(49406, 320, 1125, 539, 3306, 267, 1002, 748, 49407),
-            "a photo of café" to intArrayOf(49406, 320, 1125, 539, 15304, 49407),
-            "a photo of a woman with red dress on a high-speed train" to intArrayOf(49406, 320, 1125, 539, 320, 2308, 593, 736, 2595, 525, 320, 1400, 268, 4163, 3231, 49407),
-            "a photo of 1234 euro" to intArrayOf(49406, 320, 1125, 539, 272, 273, 274, 275, 8463, 49407),
-            "a photo of supercalifragilistic" to intArrayOf(49406, 320, 1125, 539, 1642, 2857, 13093, 2076, 1561, 49407),
+            "strand" to longArrayOf(24209, 1),
+            "kat op bed" to longArrayOf(5018, 864, 2616, 1),
+            "vrouw met rode jurk" to longArrayOf(42155, 1625, 15801, 50596, 1),
+            "nachtmarkt" to longArrayOf(30639, 17828, 1),
+            "a night market with food stalls" to longArrayOf(52513, 2424, 2843, 434, 2154, 30768, 1),
+            "مطعم" to longArrayOf(39763, 13343, 1),
+            "海灘" to longArrayOf(52983, 54946, 1),
+            "ラーメン" to longArrayOf(21506, 1),
+            "bubble tea 50%" to longArrayOf(24912, 1286, 52511, 52571, 52539, 52615, 1),
+            "café" to longArrayOf(31035, 1),
+            "schermafbeelding" to longArrayOf(31688, 41001, 23488, 1),
+            "kersenbloesem in kyoto" to longArrayOf(8512, 267, 5664, 272, 353, 362, 407, 23704, 1),
+            "excavator" to longArrayOf(51314, 21780, 1),
+            "寿司" to longArrayOf(234, 180, 196, 53178, 1),
+            "rotterdam centraal" to longArrayOf(52482, 6349, 33945, 280, 1),
+            "2 honden" to longArrayOf(52547, 49116, 1),
+            "100% 🙂" to longArrayOf(52537, 52539, 52539, 52615, 52511, 245, 164, 158, 135, 1),
         )
-        verwacht.forEach { (zin, nummers) -> assertArrayEquals(zin, nummers, woorden.codeer(zin)) }
+        verwacht.forEach { (zin, nummers) ->
+            val uit = stukjes.codeer(zin)
+            assertEquals(TEKST_LENGTE, uit.size)
+            assertArrayEquals(zin, nummers, uit.copyOf(nummers.size))
+        }
     }
 
     @Test
     fun langeTekstWordtAfgekapt() {
-        val nummers = woorden.codeer("kat ".repeat(200))
-        assertEquals(TEKST_LENGTE, nummers.size)
-        assertEquals(49407, nummers.last())
+        val uit = stukjes.codeer("kat ".repeat(200))
+        assertEquals(TEKST_LENGTE, uit.size)
+        assertEquals(stukjes.codeer("")[0], uit.last())
     }
 
     @Test

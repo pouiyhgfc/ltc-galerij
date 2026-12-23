@@ -13,11 +13,12 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.LongBuffer
 import java.nio.channels.FileChannel
+import kotlin.math.sqrt
 
 private const val ZIJDE = 224
 
 /**
- * TinyCLIP (Microsoft, MIT): zet een foto of een Engelse zin om in 512 getallen. Horen ze bij elkaar,
+ * SigLIP 2 B/16 (Google, Apache-2.0): zet een foto of een zin om in 768 getallen. Horen ze bij elkaar,
  * dan lijken die op elkaar. Draait helemaal op de telefoon.
  */
 class BeeldModel(context: Context) : AutoCloseable {
@@ -29,13 +30,10 @@ class BeeldModel(context: Context) : AutoCloseable {
 
     /** Niet vanaf twee threads tegelijk. */
     fun vector(foto: Bitmap): FloatArray {
-        val schaal = maxOf(ZIJDE / foto.width.toFloat(), ZIJDE / foto.height.toFloat())
-        val midden = Matrix().apply {
-            setScale(schaal, schaal)
-            postTranslate((ZIJDE - foto.width * schaal) / 2, (ZIJDE - foto.height * schaal) / 2)
-        }
+        // het model is getraind op platgedrukte foto's, dus niet bijsnijden
+        val pas = Matrix().apply { setScale(ZIJDE / foto.width.toFloat(), ZIJDE / foto.height.toFloat()) }
         vierkant.eraseColor(android.graphics.Color.WHITE)
-        Canvas(vierkant).drawBitmap(foto, midden, verf)
+        Canvas(vierkant).drawBitmap(foto, pas, verf)
         vierkant.getPixels(pixels, 0, ZIJDE, 0, 0, ZIJDE, ZIJDE)
         invoer.clear()
         for (p in pixels) {
@@ -58,17 +56,25 @@ class BeeldModel(context: Context) : AutoCloseable {
 
 class TekstModel(context: Context) : AutoCloseable {
     private val sessie = opent(context, "zoek/tekst.onnx")
-    private val woorden = context.assets.open("zoek/merges.txt").bufferedReader().useLines { ClipWoorden(it) }
+    private val stukjes = context.assets.open("zoek/stukjes.txt").bufferedReader().useLines { regels ->
+        Woordstukjes(regels, context.assets.open("zoek/samen.bin").use { it.readBytes() })
+    }
     private val vertaler = context.assets.open("zoek/woorden.tsv").bufferedReader().useLines { Vertaler.lees(it) }
 
+    /** Nederlands en Engels samen: dat zoekt gemeten beter dan een van de twee. */
     fun vector(vraag: String): FloatArray {
-        val nummers = woorden.codeer("a photo of " + vertaler.naarEngels(vraag))
-        val rij = LongArray(TEKST_LENGTE) { nummers.getOrElse(it) { 0 }.toLong() }
+        val zelf = reken(vraag)
+        val engels = reken("a photo of " + vertaler.naarEngels(vraag))
+        val som = FloatArray(zelf.size) { zelf[it] + engels[it] }
+        val lengte = sqrt(som.sumOf { (it * it).toDouble() }).toFloat()
+        return FloatArray(som.size) { som[it] / lengte }
+    }
+
+    private fun reken(tekst: String): FloatArray {
         val omgeving = OrtEnvironment.getEnvironment()
-        return OnnxTensor.createTensor(omgeving, LongBuffer.wrap(rij), longArrayOf(1, TEKST_LENGTE.toLong())).use { ids ->
-            OnnxTensor.createTensor(omgeving, longArrayOf(nummers.size - 1L)).use { eind ->
-                sessie.run(mapOf("ids" to ids, "eind" to eind)).use { it.eersteRij() }
-            }
+        val vorm = longArrayOf(1, TEKST_LENGTE.toLong())
+        return OnnxTensor.createTensor(omgeving, LongBuffer.wrap(stukjes.codeer(tekst)), vorm).use { ids ->
+            sessie.run(mapOf("ids" to ids)).use { it.eersteRij() }
         }
     }
 
@@ -79,7 +85,7 @@ class TekstModel(context: Context) : AutoCloseable {
 private fun OrtSession.Result.eersteRij(): FloatArray = (get(0).value as Array<FloatArray>)[0]
 
 /** Leest het model rechtstreeks uit de app (daarom staat onnx op noCompress), zonder kopie in het Java-geheugen. */
-private fun opent(context: Context, pad: String): OrtSession {
+internal fun opent(context: Context, pad: String): OrtSession {
     val model = context.assets.openFd(pad).use { bestand ->
         bestand.createInputStream().channel.use { it.map(FileChannel.MapMode.READ_ONLY, bestand.startOffset, bestand.length) }
     }

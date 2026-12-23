@@ -60,7 +60,7 @@ enum class Filter(val label: String) {
     fun waarde(vraag: ZoekVraag): String? = when (this) {
         DATUM -> vraag.periode?.let(::periodeTekst)
             ?: vraag.maand?.let { Month.of(it).getDisplayName(TextStyle.FULL, NEDERLANDS) }
-        LAND -> landOfNiets(vraag.land)
+        LAND -> vraag.plaats?.naam ?: landOfNiets(vraag.land)
         SOORT -> vraag.soort?.label
         MAP -> vraag.map?.substringAfterLast('/')
     }

@@ -36,8 +36,13 @@ data class ZoekResultaat(
     val gevonden: List<MediaItem> = emptyList(),
     /** wat er op de foto te zien is, beste eerst */
     val opFoto: List<MediaItem> = emptyList(),
+    /** bij een los jaartal: foto's waar dat getal op staat */
+    val jaarOpFoto: List<MediaItem> = emptyList(),
 ) {
-    val ids: List<Long> get() = gevonden.map { it.id } + opFoto.map { it.id }
+    val isLeeg: Boolean get() = gevonden.isEmpty() && opFoto.isEmpty() && jaarOpFoto.isEmpty()
+
+    /** op de volgorde van het scherm */
+    val ids: List<Long> get() = (jaarOpFoto + gevonden + opFoto).map { it.id }
 }
 
 class Zoeker private constructor(context: Context) {
@@ -62,11 +67,16 @@ class Zoeker private constructor(context: Context) {
             val resultaat = when {
                 voorbeeld != null -> ZoekResultaat(opFoto = vergelijkbaar(voorbeeld, kandidaten))
                 vraag.isLeeg -> ZoekResultaat()
-                vraag.tekst.isBlank() -> ZoekResultaat(gevonden = kandidaten)
+                vraag.tekst.isBlank() -> {
+                    val opFoto = vraag.jaarOpFoto?.let { opTekst(it, index.alleItems(), alleenOpFoto = true) }.orEmpty()
+                    val al = opFoto.mapTo(HashSet()) { it.id }
+                    ZoekResultaat(gevonden = kandidaten.filter { it.id !in al }, jaarOpFoto = opFoto)
+                }
                 else -> {
                     val gevonden = opTekst(vraag.tekst, kandidaten)
                     val al = gevonden.mapTo(HashSet()) { it.id }
-                    ZoekResultaat(gevonden, opFoto(vraag.tekst, kandidaten.filter { it.id !in al }))
+                    val teZien = if (vraag.alleenCijfers) emptyList() else opFoto(vraag, kandidaten.filter { it.id !in al })
+                    ZoekResultaat(gevonden, teZien)
                 }
             }
             laatsteIds = resultaat.ids
@@ -91,6 +101,11 @@ class Zoeker private constructor(context: Context) {
             if (vraag.maand != null && dag.monthValue != vraag.maand) return false
             if (vraag.periode != null && (dag < vraag.periode.van || dag > vraag.periode.tot)) return false
         }
+        if (vraag.plaats != null) {
+            val lat = item.lat ?: return false
+            val lon = item.lon ?: return false
+            if (!vraag.plaats.dichtbij(lat, lon)) return false
+        }
         if (vraag.land != null) {
             val lat = item.lat ?: return false
             val lon = item.lon ?: return false
@@ -100,10 +115,11 @@ class Zoeker private constructor(context: Context) {
     }
 
     /** In de naam, de mapnaam of als tekst op de foto. */
-    private suspend fun opTekst(tekst: String, kandidaten: List<MediaItem>): List<MediaItem> {
+    private suspend fun opTekst(tekst: String, kandidaten: List<MediaItem>, alleenOpFoto: Boolean = false): List<MediaItem> {
         val woorden = normaliseer(tekst).split(' ').filter { it.isNotEmpty() }
         val langste = woorden.maxByOrNull { it.length }?.replace("%", "")?.replace("_", "").orEmpty()
         val opFoto = if (langste.isEmpty()) emptyMap() else dao.metTekst(langste).associate { it.id to it.tekst }
+        if (alleenOpFoto) return kandidaten.filter { bevatAlles(opFoto[it.id].orEmpty(), woorden) }
         val mapNamen = HashMap<String, String>()
         return kandidaten.filter { item ->
             val map = mapNamen.getOrPut(item.map) { normaliseer(item.map.removePrefix("/storage/emulated/0/").replace('/', ' ')) }
@@ -111,13 +127,14 @@ class Zoeker private constructor(context: Context) {
         }
     }
 
-    private suspend fun opFoto(tekst: String, kandidaten: List<MediaItem>): List<MediaItem> {
+    private suspend fun opFoto(vraag: ZoekVraag, kandidaten: List<MediaItem>): List<MediaItem> {
         val alle = leesVectoren()
         if (alle.ids.isEmpty()) return emptyList()
         val model = tekstModel ?: TekstModel(app).also { tekstModel = it }
-        val scores = alle.scores(model.vector(tekst))
+        val scores = alle.scores(model.vector(vraag.tekst))
+        val weg = if (vraag.zonder.isEmpty()) null else teVermijden(alle.scores(model.vector(vraag.zonder)))
         val opId = kandidaten.associateBy { it.id }
-        return kiesBeste(scores) { alle.ids[it] in opId }.take(MEESTE_OP_FOTO).mapNotNull { opId[alle.ids[it]] }
+        return kiesBeste(scores) { alle.ids[it] in opId && weg?.get(it) != true }.take(MEESTE_OP_FOTO).mapNotNull { opId[alle.ids[it]] }
     }
 
     private suspend fun vergelijkbaar(voorbeeld: Voorbeeld, kandidaten: List<MediaItem>): List<MediaItem> {
@@ -152,7 +169,7 @@ class Zoeker private constructor(context: Context) {
             rijen += blok
             if (blok.size < 2000) break
         }
-        return Vectoren(LongArray(rijen.size) { rijen[it].id }, Array(rijen.size) { rijen[it].vector }).also {
+        return Vectoren(LongArray(rijen.size) { rijen[it].id }, rijen.map { losseBeelden(it.vector) }).also {
             vectoren = it
             vectorenVersie = versie
         }

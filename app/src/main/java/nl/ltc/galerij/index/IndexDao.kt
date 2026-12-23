@@ -36,6 +36,7 @@ data class ZoekTaakItem(
     val naam: String,
     val grootte: Long,
     val isVideo: Boolean,
+    val duurMs: Long?,
 ) {
     /** verandert als er een andere foto onder hetzelfde nummer staat */
     val kenmerk: String get() = "$naam|$grootte"
@@ -80,7 +81,7 @@ abstract class IndexDao {
     @Query("SELECT * FROM media ORDER BY momentUtc DESC, id DESC")
     abstract suspend fun alleItems(): List<MediaItem>
 
-    @Query("SELECT id, naam, grootte, isVideo FROM media ORDER BY momentUtc DESC, id DESC")
+    @Query("SELECT id, naam, grootte, isVideo, duurMs FROM media ORDER BY momentUtc DESC, id DESC")
     abstract suspend fun zoekTaken(): List<ZoekTaakItem>
 
     @Query("SELECT * FROM mappen ORDER BY nieuwsteUtc DESC")
