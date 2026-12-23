@@ -17,6 +17,7 @@ import kotlinx.coroutines.withContext
 import nl.ltc.galerij.bewerk.Bewerking
 import nl.ltc.galerij.bewerk.Geschiedenis
 import nl.ltc.galerij.bewerk.Uitsnede
+import nl.ltc.galerij.bewerk.bewaarKopie
 import nl.ltc.galerij.bewerk.doe
 import nl.ltc.galerij.bewerk.draaiRechts
 import nl.ltc.galerij.bewerk.isBewerkbaarMime
@@ -26,6 +27,7 @@ import nl.ltc.galerij.bewerk.spiegel
 import nl.ltc.galerij.bewerk.teken
 import nl.ltc.galerij.bewerk.zonderKleur
 import nl.ltc.galerij.index.IndexDatabase
+import nl.ltc.galerij.index.MediaItem
 import nl.ltc.galerij.index.uri
 
 data class BewerkStaat(
@@ -59,6 +61,8 @@ data class BewerkStaat(
         }
 }
 
+enum class BewaarStatus { NIET, BEZIG, KLAAR, MISLUKT }
+
 class BewerkViewModel(
     app: Application,
     savedStateHandle: SavedStateHandle,
@@ -90,8 +94,15 @@ class BewerkViewModel(
     private val _fout = MutableStateFlow<String?>(null)
     val fout: StateFlow<String?> = _fout.asStateFlow()
 
+    private val _bewaarStatus = MutableStateFlow(BewaarStatus.NIET)
+    val bewaarStatus: StateFlow<BewaarStatus> = _bewaarStatus.asStateFlow()
+
+    /** de bewerking die nu in [bijsnijdVoorbeeld] getekend is */
+    private val _getekendBijsnijden = MutableStateFlow<Bewerking?>(null)
+    val getekendBijsnijden: StateFlow<Bewerking?> = _getekendBijsnijden.asStateFlow()
+
+    private var mediaItem: MediaItem? = null
     private var getekendeGeometrie: Bewerking? = null
-    private var getekendeBijsnijdBewerking: Bewerking? = null
     private var getekendeRechtzetBasis: Bewerking? = null
     private var tekenTaak: Job? = null
 
@@ -104,6 +115,7 @@ class BewerkViewModel(
                 _bezig.value = false
                 return@launch
             }
+            mediaItem = item
             try {
                 val bron = laadFoto(context.contentResolver, item.uri, MAX_VOORBEELD_ZIJDE)
                 _bronVoorbeeld.value = bron
@@ -182,6 +194,26 @@ class BewerkViewModel(
         hertekenAlsGeometrieVeranderde(_staat.value.live)
     }
 
+    fun bewaar() {
+        val item = mediaItem ?: return
+        val huidig = _staat.value
+        if (!huidig.heeftWijzigingen || _bewaarStatus.value == BewaarStatus.BEZIG || _bewaarStatus.value == BewaarStatus.KLAAR) return
+        _staat.update { it.copy(bevestigSluiten = false) }
+        _bewaarStatus.value = BewaarStatus.BEZIG
+        viewModelScope.launch {
+            _bewaarStatus.value = try {
+                bewaarKopie(getApplication(), item, huidig.live)
+                BewaarStatus.KLAAR
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                BewaarStatus.MISLUKT
+            } catch (_: OutOfMemoryError) {
+                BewaarStatus.MISLUKT
+            }
+        }
+    }
+
     fun probeerTerug(): Boolean {
         var magSluiten = false
         _staat.update { huidig ->
@@ -200,7 +232,7 @@ class BewerkViewModel(
         val basisBewerking = bewerking.copy(hoek = 0f, uitsnede = Uitsnede())
 
         val tekenVoorbeeld = geometrie != getekendeGeometrie
-        val tekenBijsnijd = wilBijsnijd && bijsnijdBewerking != getekendeBijsnijdBewerking
+        val tekenBijsnijd = wilBijsnijd && bijsnijdBewerking != _getekendBijsnijden.value
         val tekenBasis = wilBijsnijd &&
             basisBewerking != bijsnijdBewerking &&
             basisBewerking != getekendeRechtzetBasis
@@ -219,7 +251,7 @@ class BewerkViewModel(
             }
             if (tekenBijsnijd) {
                 val nieuwBijsnijd = withContext(Dispatchers.Default) { teken(bron, bijsnijdBewerking) }
-                getekendeBijsnijdBewerking = bijsnijdBewerking
+                _getekendBijsnijden.value = bijsnijdBewerking
                 _bijsnijdVoorbeeld.value = nieuwBijsnijd
                 if (basisBewerking == bijsnijdBewerking) {
                     getekendeRechtzetBasis = basisBewerking

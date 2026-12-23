@@ -6,7 +6,7 @@ import androidx.room.PrimaryKey
 import nl.ltc.galerij.tijd.parseZoneId
 import java.time.ZoneId
 
-/** Eén foto of video uit MediaStore, zoals de app hem toont. Alleen lezen: de app wijzigt nooit bestanden. */
+/** Eén foto of video uit MediaStore, zoals de app hem toont. De app wijzigt nooit bestaande bestanden. */
 @Entity(
     tableName = "media",
     indices = [

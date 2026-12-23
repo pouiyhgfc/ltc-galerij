@@ -23,6 +23,12 @@ class MetadataLezer(private val context: Context) {
         }
     }
 
+    /** Volledige EXIF van een foto, inclusief locatie. Alleen om te lezen; niet op opslaan. */
+    fun leesFotoExif(id: Long): ExifInterface? {
+        val basisUri = mediaUri(id, false)
+        return leesExifMetTerugval(probeerOrigineleUri(basisUri), basisUri)
+    }
+
     private fun probeerOrigineleUri(uri: Uri): Uri = try {
         MediaStore.setRequireOriginal(uri)
     } catch (_: UnsupportedOperationException) {
