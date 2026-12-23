@@ -71,8 +71,9 @@ print(sh('logcat','-d','-s','LtcZoek:V','AndroidRuntime:E','MlKitContext:V','Tex
 op('Zoeken',3); foto('zoek-begin')
 def zoek_op(tekst):
     sh('shell','input','text',tekst.replace(' ','%s').replace("'", "\\'")); time.sleep(4); sh('shell','input','keyevent','66'); time.sleep(2); foto('zoek-'+tekst.replace(' ','-'))
-for t in ('koffie','raket zonder mensen','tempel japan','mens zonder raket'):
-    zoek_op(t); op('Wissen',1.5)
+for t in ('koffie','raket','eten taipei'):
+    zoek_op(t); time.sleep(6); foto('later-'+t.replace(' ','-')); op('Wissen',1.5)
+sh('shell','input','keyevent','4'); time.sleep(1); sh('shell','input','keyevent','4'); time.sleep(1); op('Kaart',12); foto('kaart'); op('Mappen',3); foto('mappen')
 print(sh('logcat','-d','-s','LtcZoek:V')[:9000])
 print(sh('shell','content','query','--uri','content://media/external/video/media','--projection','_id:_display_name:duration'))
 
