@@ -27,6 +27,7 @@ sh('shell','mkdir','-p','/sdcard/DCIM/Camera','/sdcard/Pictures/Fotobibliotheek/
 time.sleep(20); W='"/sdcard/Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Images"'
 sh('push','dcim','/data/local/tmp/'); sh('push','wa','/data/local/tmp/')
 sh('shell',f'mkdir -p {W} "/sdcard/Pictures/Fotobibliotheek/2025/Marokko"; cp /data/local/tmp/wa/* {W}/; cd /data/local/tmp/dcim; ls | tail -90 | while read f; do cp $f /sdcard/Pictures/Fotobibliotheek/2026/Japan/; done; ls | head -30 | while read f; do cp $f /sdcard/Pictures/Fotobibliotheek/2025/Marokko/; done; ls | sed -n 30,360p | while read f; do cp $f /sdcard/DCIM/Camera/; done')
+sh('push','schermtest/echt','/data/local/tmp/'); sh('shell','cd /data/local/tmp/echt; for f in $(ls); do sleep 1.2; cp $f /sdcard/DCIM/Camera/IMG_$f; done')
 print(sh('shell',f'ls /sdcard/DCIM/Camera | wc -l; ls {W} | wc -l'))
 sh('shell','content','call','--uri','content://media','--method','scan_volume','--arg','external_primary'); time.sleep(8)
 sh('install','-r','-g', glob.glob('app/build/outputs/apk/release/*.apk')[0])
@@ -60,9 +61,9 @@ tabs = {t: zoek(t) for t in ('Mappen','Structuur','Kaart')}; print(tabs)
 foto('alles'); 
 for _ in range(3): veeg(.5,.8,.5,.2,150,.3)
 time.sleep(1); foto('alles-gescrold')
-tik(.5,.5,3); foto('foto'); op('Info',2); foto('info'); sh('shell','input','keyevent','4'); time.sleep(1)
+veeg(.5,.3,.5,.95,120,.4); veeg(.5,.3,.5,.95,120,.4); veeg(.5,.3,.5,.95,120,1); foto('alles-boven'); tik(.17,.27,3); foto('foto'); op('Info',2); foto('info'); sh('shell','input','keyevent','4'); time.sleep(1)
 if op('Bewerken',5):
-    foto('bewerken'); veeg(.7,.735,.5,.735,400); foto('bewerken-licht'); op('Bijsnijden',3); foto('bijsnijden'); op('1:1',2); op('Kwartslag draaien',2); foto('bijsnijden-1op1')
+    foto('bewerken'); op('Auto',3); foto('auto-aan'); veeg(.4,.735,.55,.735,400); foto('auto-minder'); op('Auto',2); op('Auto',2); foto('auto-weer-aan'); veeg(.9,.86,.2,.86,300); op('Schaduw',1); veeg(.7,.735,.4,.735,400); foto('schaduw'); op('Bijsnijden',3); foto('bijsnijden'); op('1:1',2); op('Kwartslag draaien',2); foto('bijsnijden-1op1')
     op('Bewaren',6); foto('na-bewaren')
 sh('shell','input','keyevent','4'); time.sleep(1)
 if tabs['Mappen']:
@@ -77,7 +78,5 @@ if tabs['Kaart']:
         tik(.5,y,6)
     foto('kaart-paneel')
     sh('shell','input','keyevent','4'); time.sleep(2); tik(*tabs['Alles'] if 'Alles' in tabs else (.12,.94),3); tik(*tabs['Kaart'],3); foto('kaart-terug')
-    for k in range(3):
-        tik(.12,.94,3); tik(*tabs['Kaart'],4); foto(f'kaart-terug{k}')
 
 log = sh('logcat','-d','-v','brief'); open(f'{UIT}/log.txt','w').write('\n'.join(l for l in log.splitlines() if re.search(r'AndroidRuntime|LtcProef|LtcKaart|LtcTijdzone|nl\.ltc|FATAL|Mbgl|zstd', l))[-60000:])
