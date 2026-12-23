@@ -52,4 +52,10 @@ class RijNaarItemTest {
         assertEquals(12L, item.generatie)
         assertEquals(4000, item.breedte)
     }
+
+    @Test fun whatsappBuitenAllesMaarBibliotheekErin() {
+        assertTrue(rij(relativePath = "Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Images/").naarItem().verborgen)
+        assertFalse(rij(relativePath = "DCIM/Camera/").naarItem().verborgen)
+        assertFalse(rij(relativePath = "Pictures/Fotobibliotheek/WhatsApp/").naarItem().verborgen)
+    }
 }

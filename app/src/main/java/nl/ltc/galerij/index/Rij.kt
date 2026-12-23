@@ -1,5 +1,7 @@
 package nl.ltc.galerij.index
 
+import nl.ltc.galerij.regels.Verbergregel
+
 /** Ruwe regel uit MediaStore, nog niet omgezet. */
 data class Rij(
     val id: Long,
@@ -19,9 +21,10 @@ const val HOOFDVOLUME = "/storage/emulated/0"
 
 fun Rij.naarItem(volume: String = HOOFDVOLUME): MediaItem {
     val deel = relativePath.trim('/')
+    val map = if (deel.isEmpty()) volume else "$volume/$deel"
     return MediaItem(
         id = id,
-        map = if (deel.isEmpty()) volume else "$volume/$deel",
+        map = map,
         naam = displayName,
         mime = mime,
         isVideo = mime.startsWith("video/"),
@@ -32,6 +35,7 @@ fun Rij.naarItem(volume: String = HOOFDVOLUME): MediaItem {
         hoogte = height,
         duurMs = durationMs,
         generatie = generation,
+        verborgen = Verbergregel.isVerborgen(map),
     )
 }
 

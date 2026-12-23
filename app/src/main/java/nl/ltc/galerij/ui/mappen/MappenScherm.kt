@@ -30,6 +30,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import nl.ltc.galerij.index.MapInfo
 import nl.ltc.galerij.miniatuur.omslag
+import nl.ltc.galerij.regels.Verbergregel
 import nl.ltc.galerij.ui.theme.LtcKleuren
 
 @Composable
@@ -52,9 +53,11 @@ fun MappenScherm(onMap: (String) -> Unit) {
         return
     }
 
+    val (vanApps, eigen) = remember(lijst) { lijst.partition { Verbergregel.isVerborgen(it.pad) } }
+
     LazyColumn(modifier = Modifier.fillMaxSize()) {
         items(
-            items = lijst,
+            items = eigen,
             key = { it.pad },
             contentType = { "map" },
         ) { mapInfo ->
@@ -63,6 +66,37 @@ fun MappenScherm(onMap: (String) -> Unit) {
                 mapInfo = mapInfo,
                 onClick = onMapClick,
             )
+        }
+        if (vanApps.isNotEmpty()) {
+            item(key = "kop-van-apps", contentType = "kop") {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 12.dp, end = 12.dp, top = 24.dp, bottom = 8.dp),
+                ) {
+                    Text(
+                        text = "Van andere apps",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = LtcKleuren.accent,
+                    )
+                    Text(
+                        text = "Staan niet in Alles en Kaart",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = LtcKleuren.neutraal,
+                    )
+                }
+            }
+            items(
+                items = vanApps,
+                key = { it.pad },
+                contentType = { "map" },
+            ) { mapInfo ->
+                val onMapClick = remember(mapInfo.pad, onMap) { { onMap(mapInfo.pad) } }
+                MapRij(
+                    mapInfo = mapInfo,
+                    onClick = onMapClick,
+                )
+            }
         }
     }
 }
