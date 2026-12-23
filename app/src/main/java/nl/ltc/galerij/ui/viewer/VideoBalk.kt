@@ -6,7 +6,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -109,7 +108,6 @@ internal fun VideoBalk(
             .background(LtcKleuren.vlak0.copy(alpha = 0.6f))
             // tikken op de balk zelf mag de video niet pauzeren
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
-            .navigationBarsPadding()
             .padding(horizontal = 4.dp, vertical = 4.dp),
     ) {
         IconButton(onClick = onAfspelenPauze) {

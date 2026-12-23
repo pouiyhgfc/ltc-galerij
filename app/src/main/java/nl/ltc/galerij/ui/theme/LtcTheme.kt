@@ -28,5 +28,5 @@ private val ltcKleurSchema = darkColorScheme(
 /** Altijd donker: de app heeft bewust geen licht thema. */
 @Composable
 fun LtcTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = ltcKleurSchema, content = content)
+    MaterialTheme(colorScheme = ltcKleurSchema, typography = ltcLetters, content = content)
 }

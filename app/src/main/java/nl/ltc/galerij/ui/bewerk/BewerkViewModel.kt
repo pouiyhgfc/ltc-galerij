@@ -214,6 +214,10 @@ class BewerkViewModel(
         }
     }
 
+    fun blijfBewerken() {
+        _staat.update { it.copy(bevestigSluiten = false) }
+    }
+
     fun probeerTerug(): Boolean {
         var magSluiten = false
         _staat.update { huidig ->

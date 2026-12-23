@@ -2,27 +2,26 @@ package nl.ltc.galerij.ui.bewerk
 
 import android.graphics.Bitmap
 import android.graphics.Rect
-import androidx.compose.foundation.BorderStroke
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -30,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -38,11 +38,14 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.canhub.cropper.CropImageOptions
 import com.canhub.cropper.CropImageView
+import nl.ltc.galerij.R
 import nl.ltc.galerij.bewerk.Bewerking
 import nl.ltc.galerij.bewerk.Uitsnede
 import nl.ltc.galerij.bewerk.zoomVoorHoek
@@ -102,7 +105,7 @@ internal fun BijsnijdVlak(
                     val zoom = zoomVoorHoek(basis.width, basis.height, bewerking.hoek)
                     val kaderNorm = normaliseerUitsnede(bewerking.uitsnede)
                     val dimKleur = LtcKleuren.vlak0.copy(alpha = 0.55f)
-                    val kaderKleur = LtcKleuren.accent
+                    val kaderKleur = LtcKleuren.tekst
                     Box(
                         modifier = Modifier
                             .aspectRatio(basis.width.toFloat() / basis.height.toFloat())
@@ -147,6 +150,7 @@ internal fun BijsnijdVlak(
                 AndroidView(
                     modifier = Modifier.fillMaxSize(),
                     factory = { context ->
+                        val dichtheid = context.resources.displayMetrics.density
                         CropImageView(context).apply {
                             setImageCropOptions(
                                 CropImageOptions(
@@ -154,6 +158,11 @@ internal fun BijsnijdVlak(
                                     autoZoomEnabled = false,
                                     showProgressBar = false,
                                     initialCropWindowPaddingRatio = 0f,
+                                    borderLineThickness = 1f * dichtheid,
+                                    borderCornerThickness = 4f * dichtheid,
+                                    borderCornerOffset = 0f,
+                                    borderCornerLength = 22f * dichtheid,
+                                    guidelinesThickness = 1f * dichtheid,
                                     borderLineColor = randKleur,
                                     borderCornerColor = hoekKleur,
                                     guidelinesColor = lijnKleur,
@@ -223,112 +232,69 @@ internal fun BijsnijdVlak(
     }
 }
 
+/** Verhoudingen links, draaien en spiegelen rechts. */
 @Composable
-internal fun BijsnijdBediening(
-    hoek: Float,
+internal fun BijsnijdKnoppen(
     isStaand: Boolean,
     verhouding: Verhouding,
     actief: Boolean,
-    onHoek: (Float) -> Unit,
-    onRechtzettenKlaar: () -> Unit,
     onDraaiRechts: () -> Unit,
     onSpiegel: () -> Unit,
     onVerhouding: (Verhouding) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(
-                text = "Rechtzetten",
-                style = MaterialTheme.typography.bodyMedium,
-                color = LtcKleuren.tekst,
-                modifier = Modifier.width(88.dp),
-            )
-            Slider(
-                value = hoek,
-                onValueChange = onHoek,
-                onValueChangeFinished = onRechtzettenKlaar,
-                valueRange = -45f..45f,
-                steps = 179,
-                enabled = actief,
-                colors = SliderDefaults.colors(
-                    thumbColor = LtcKleuren.accent,
-                    activeTrackColor = LtcKleuren.accent,
-                    inactiveTrackColor = LtcKleuren.lijn,
-                    disabledThumbColor = LtcKleuren.neutraal.copy(alpha = 0.4f),
-                    disabledActiveTrackColor = LtcKleuren.neutraal.copy(alpha = 0.4f),
-                    disabledInactiveTrackColor = LtcKleuren.lijn.copy(alpha = 0.5f),
-                ),
+        Verhouding.entries.forEach { keuze ->
+            val geselecteerd = keuze == verhouding
+            Box(
+                contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .weight(1f)
-                    .padding(horizontal = 4.dp),
-            )
-            Text(
-                text = formatteerHoek(hoek),
-                style = MaterialTheme.typography.labelMedium,
-                color = LtcKleuren.neutraal,
-                textAlign = TextAlign.End,
-                modifier = Modifier.width(46.dp),
-            )
-        }
-
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            OutlinedButton(
-                onClick = onDraaiRechts,
-                enabled = actief,
-                border = BorderStroke(1.dp, LtcKleuren.lijn),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    contentColor = LtcKleuren.tekst,
-                    disabledContentColor = LtcKleuren.neutraal.copy(alpha = 0.4f),
-                ),
-                modifier = Modifier.weight(1f),
-            ) {
-                Text("Draaien")
-            }
-            OutlinedButton(
-                onClick = onSpiegel,
-                enabled = actief,
-                border = BorderStroke(1.dp, LtcKleuren.lijn),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    contentColor = LtcKleuren.tekst,
-                    disabledContentColor = LtcKleuren.neutraal.copy(alpha = 0.4f),
-                ),
-                modifier = Modifier.weight(1f),
-            ) {
-                Text("Spiegelen")
-            }
-        }
-
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-        ) {
-            Verhouding.entries.forEach { keuze ->
-                val geselecteerd = keuze == verhouding
-                OutlinedButton(
-                    onClick = { onVerhouding(keuze) },
-                    enabled = actief,
-                    border = BorderStroke(1.dp, if (geselecteerd) LtcKleuren.accent else LtcKleuren.lijn),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = if (geselecteerd) LtcKleuren.vlak3 else LtcKleuren.vlak1,
-                        contentColor = if (geselecteerd) LtcKleuren.accent else LtcKleuren.neutraal,
-                        disabledContentColor = LtcKleuren.neutraal.copy(alpha = 0.4f),
+                    .height(44.dp)
+                    .clip(CircleShape)
+                    .background(if (geselecteerd) LtcKleuren.lijn else LtcKleuren.vlak0)
+                    .selectable(
+                        selected = geselecteerd,
+                        enabled = actief,
+                        role = Role.RadioButton,
+                        onClick = { onVerhouding(keuze) },
                     ),
-                ) {
-                    Text(keuze.label(isStaand))
-                }
+            ) {
+                Text(
+                    text = keuze.label(isStaand),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (geselecteerd) LtcKleuren.accent else LtcKleuren.tekst,
+                    maxLines = 1,
+                )
             }
         }
+        Spacer(modifier = Modifier.width(8.dp))
+        RondeKnop("Kwartslag draaien", R.drawable.ic_draaien, actief, onDraaiRechts)
+        Spacer(modifier = Modifier.width(6.dp))
+        RondeKnop("Spiegelen", R.drawable.ic_spiegelen, actief, onSpiegel)
+    }
+}
+
+@Composable
+private fun RondeKnop(naam: String, @DrawableRes icoon: Int, actief: Boolean, onClick: () -> Unit) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .background(LtcKleuren.vlak3)
+            .clickable(enabled = actief, role = Role.Button, onClick = onClick),
+    ) {
+        Icon(
+            painter = painterResource(icoon),
+            contentDescription = naam,
+            tint = LtcKleuren.tekst,
+            modifier = Modifier.size(24.dp),
+        )
     }
 }

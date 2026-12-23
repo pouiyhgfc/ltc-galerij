@@ -1,13 +1,11 @@
 package nl.ltc.galerij.ui.alles
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,7 +21,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.systemGestureExclusion
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,6 +38,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -54,6 +56,10 @@ import nl.ltc.galerij.index.opnameZone
 import nl.ltc.galerij.ui.theme.LtcKleuren
 import java.time.ZoneId
 import kotlin.math.roundToInt
+
+/** foto's naast elkaar in Alles, een map en Structuur */
+const val FOTO_KOLOMMEN = 3
+val FOTO_RUIMTE = 3.dp
 
 @Composable
 fun AllesScherm(onOpen: (id: Long) -> Unit) {
@@ -77,10 +83,10 @@ fun AllesScherm(onOpen: (id: Long) -> Unit) {
 
     Box(modifier = Modifier.fillMaxSize()) {
         LazyVerticalGrid(
-            columns = GridCells.Fixed(4),
+            columns = GridCells.Fixed(FOTO_KOLOMMEN),
             state = gridState,
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            horizontalArrangement = Arrangement.spacedBy(FOTO_RUIMTE),
+            verticalArrangement = Arrangement.spacedBy(FOTO_RUIMTE),
             modifier = Modifier.fillMaxSize(),
         ) {
             items(
@@ -170,38 +176,39 @@ private fun BovenMaandBalk(
         }
     }
     if (toonStickyKop && laatsteBovenLabel.isNotEmpty()) {
-        Column(
+        Text(
+            text = maandOpgemaakt(laatsteBovenLabel),
+            style = MaterialTheme.typography.titleLarge,
+            color = LtcKleuren.tekst,
             modifier = modifier
                 .fillMaxWidth()
-                .background(LtcKleuren.vlak1),
-        ) {
-            Text(
-                text = laatsteBovenLabel,
-                style = MaterialTheme.typography.labelLarge,
-                color = LtcKleuren.accent,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-            )
-            HorizontalDivider(color = LtcKleuren.lijn)
-        }
+                .background(LtcKleuren.vlak0)
+                .padding(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 10.dp),
+        )
     }
 }
 
 @Composable
 fun MaandKop(jaar: Int, maand: Int) {
-    Column(
+    Text(
+        text = maandOpgemaakt(maandKopTekst(jaar, maand)),
+        style = MaterialTheme.typography.titleLarge,
+        color = LtcKleuren.tekst,
         modifier = Modifier
             .fillMaxWidth()
-            .background(LtcKleuren.vlak0),
-    ) {
-        HorizontalDivider(color = LtcKleuren.lijn)
-        Text(
-            text = maandKopTekst(jaar, maand),
-            style = MaterialTheme.typography.titleMedium,
-            color = LtcKleuren.tekst,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-        )
+            .background(LtcKleuren.vlak0)
+            .padding(start = 18.dp, end = 18.dp, top = 20.dp, bottom = 10.dp),
+    )
+}
+
+/** "december 2026" met het jaar in grijs. */
+private fun maandOpgemaakt(tekst: String): AnnotatedString = buildAnnotatedString {
+    append(tekst.substringBeforeLast(' '))
+    if (' ' in tekst) {
+        append(' ')
+        withStyle(SpanStyle(color = LtcKleuren.neutraal, fontWeight = FontWeight.Medium)) {
+            append(tekst.substringAfterLast(' '))
+        }
     }
 }
 
@@ -266,8 +273,6 @@ private fun SleepBalk(
         }
     }
 
-    val greepVorm = remember { RoundedCornerShape(topStart = 12.dp, bottomStart = 12.dp) }
-
     Box(
         modifier = modifier
             .fillMaxHeight()
@@ -279,8 +284,7 @@ private fun SleepBalk(
                     .align(Alignment.TopEnd)
                     .padding(end = 52.dp)
                     .offset { IntOffset(0, duimY) }
-                    .background(LtcKleuren.vlak3, RoundedCornerShape(8.dp))
-                    .border(1.dp, LtcKleuren.accent, RoundedCornerShape(8.dp))
+                    .background(LtcKleuren.vlak3, RoundedCornerShape(18.dp))
                     .padding(horizontal = 14.dp, vertical = 8.dp),
             ) {
                 Text(
@@ -320,25 +324,18 @@ private fun SleepBalk(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .offset { IntOffset(0, duimY) }
-                    .width(22.dp)
-                    .height(duimHoogteDp)
-                    .background(
-                        color = if (sleept) LtcKleuren.accent else LtcKleuren.vlak3,
-                        shape = greepVorm,
-                    )
-                    .border(
-                        width = 1.dp,
-                        color = if (sleept) LtcKleuren.accent else LtcKleuren.lijn,
-                        shape = greepVorm,
-                    ),
+                    .width(16.dp)
+                    .height(duimHoogteDp),
             ) {
                 Box(
                     modifier = Modifier
-                        .width(3.dp)
-                        .height(20.dp)
+                        .width(7.dp)
+                        .height(duimHoogteDp)
+                        .background(LtcKleuren.vlak0.copy(alpha = 0.5f), RoundedCornerShape(4.dp))
+                        .padding(1.dp)
                         .background(
-                            color = if (sleept) LtcKleuren.vlak0 else LtcKleuren.accent,
-                            shape = RoundedCornerShape(2.dp),
+                            color = if (sleept) LtcKleuren.accent else LtcKleuren.tekst,
+                            shape = RoundedCornerShape(3.dp),
                         ),
                 )
             }

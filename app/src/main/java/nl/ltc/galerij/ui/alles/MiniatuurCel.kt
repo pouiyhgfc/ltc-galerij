@@ -48,12 +48,12 @@ fun MiniatuurCel(item: MediaItem, onClick: () -> Unit) {
                 color = LtcKleuren.tekst,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(4.dp)
+                    .padding(6.dp)
                     .background(
                         color = LtcKleuren.vlak0.copy(alpha = 0.72f),
-                        shape = RoundedCornerShape(4.dp),
+                        shape = RoundedCornerShape(9.dp),
                     )
-                    .padding(horizontal = 5.dp, vertical = 2.dp),
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
             )
         }
     }
