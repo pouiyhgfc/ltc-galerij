@@ -53,6 +53,8 @@ import androidx.paging.compose.itemContentType
 import androidx.paging.compose.itemKey
 import kotlinx.coroutines.launch
 import nl.ltc.galerij.index.opnameZone
+import nl.ltc.galerij.miniatuur.Miniatuur
+import nl.ltc.galerij.miniatuur.VooruitLaden
 import nl.ltc.galerij.ui.theme.LtcKleuren
 import java.time.ZoneId
 import kotlin.math.roundToInt
@@ -80,6 +82,8 @@ fun AllesScherm(onOpen: (id: Long) -> Unit) {
         }
         return
     }
+
+    VooruitLaden(gridState, items.itemCount) { index -> items.miniatuurOp(index) }
 
     Box(modifier = Modifier.fillMaxSize()) {
         LazyVerticalGrid(
@@ -148,6 +152,10 @@ fun AllesScherm(onOpen: (id: Long) -> Unit) {
         }
     }
 }
+
+/** De miniatuur op deze plek, of null bij een kop of als de rij nog niet geladen is. */
+fun LazyPagingItems<TijdlijnRij>.miniatuurOp(index: Int): Miniatuur? =
+    if (index < itemCount) (peek(index) as? TijdlijnRij.Foto)?.let { Miniatuur(it.item) } else null
 
 @Composable
 private fun BovenMaandBalk(

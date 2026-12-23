@@ -24,6 +24,12 @@ data class MetadataBijwerking(
     val lon: Double?,
 )
 
+/** Wat Android aan foto's van WhatsApp, Telegram en LINE doorgeeft. */
+data class AppFotos(
+    val aantal: Int,
+    val nieuwsteUtc: Long?,
+)
+
 data class KaartPunt(
     val id: Long,
     val lat: Double,
@@ -35,16 +41,17 @@ data class KaartPunt(
 abstract class IndexDao {
     // ---- lezen (schermen) ----
 
-    @Query("SELECT * FROM media WHERE verborgen = 0 ORDER BY momentUtc DESC, id DESC")
-    abstract fun alles(): PagingSource<Int, MediaItem>
+    /** [metApps]: ook WhatsApp, Telegram en LINE */
+    @Query("SELECT * FROM media WHERE (:metApps OR verborgen = 0) ORDER BY momentUtc DESC, id DESC")
+    abstract fun alles(metApps: Boolean): PagingSource<Int, MediaItem>
 
     /** alleen deze map zelf, zonder submappen */
     @Query("SELECT * FROM media WHERE map = :map ORDER BY momentUtc DESC, id DESC")
     abstract fun inMap(map: String): PagingSource<Int, MediaItem>
 
     /** zelfde volgorde als [alles]; voor de viewer */
-    @Query("SELECT id FROM media WHERE verborgen = 0 ORDER BY momentUtc DESC, id DESC")
-    abstract suspend fun idsAlles(): List<Long>
+    @Query("SELECT id FROM media WHERE (:metApps OR verborgen = 0) ORDER BY momentUtc DESC, id DESC")
+    abstract suspend fun idsAlles(metApps: Boolean): List<Long>
 
     /** zelfde volgorde als [inMap]; voor de viewer */
     @Query("SELECT id FROM media WHERE map = :map ORDER BY momentUtc DESC, id DESC")
@@ -64,6 +71,9 @@ abstract class IndexDao {
 
     @Query("SELECT COUNT(*) FROM media")
     abstract fun aantalItems(): Flow<Int>
+
+    @Query("SELECT COUNT(*) AS aantal, MAX(momentUtc) AS nieuwsteUtc FROM media WHERE verborgen = 1")
+    abstract fun vanApps(): Flow<AppFotos>
 
     @Query("SELECT COUNT(*) FROM mappen")
     abstract fun aantalMappen(): Flow<Int>

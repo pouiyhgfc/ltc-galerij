@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import nl.ltc.galerij.index.IndexDatabase
 import nl.ltc.galerij.index.MediaItem
+import nl.ltc.galerij.regels.Voorkeuren
 
 class ViewerViewModel(
     app: Application,
@@ -29,7 +30,7 @@ class ViewerViewModel(
     init {
         viewModelScope.launch {
             _ids.value = when (val b = bron) {
-                Bron.Alles -> dao.idsAlles()
+                Bron.Alles -> dao.idsAlles(Voorkeuren.van(app).appsInAlles.value)
                 is Bron.Map -> dao.idsInMap(b.pad)
                 is Bron.Lijst -> b.ids
             }

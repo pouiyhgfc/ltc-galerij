@@ -38,7 +38,7 @@ data class MediaItem(
     val lat: Double? = null,
     val lon: Double? = null,
     val metadataGelezen: Boolean = false,
-    /** map van WhatsApp, Telegram of LINE: wel onder Mappen, niet in Alles en Kaart */
+    /** map van WhatsApp, Telegram of LINE: niet op de Kaart, en in Alles alleen als dat aanstaat */
     val verborgen: Boolean = false,
 )
 

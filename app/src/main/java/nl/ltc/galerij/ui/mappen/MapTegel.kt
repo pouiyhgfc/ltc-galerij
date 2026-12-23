@@ -18,7 +18,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
-import nl.ltc.galerij.index.MapInfo
 import nl.ltc.galerij.miniatuur.Miniatuur
 import nl.ltc.galerij.ui.theme.LtcKleuren
 import java.text.NumberFormat
@@ -29,17 +28,6 @@ private val NEDERLANDS = Locale.forLanguageTag("nl-NL")
 
 fun formatteerAantal(aantal: Int): String = NumberFormat.getIntegerInstance(NEDERLANDS).format(aantal)
 
-/** Namen die vaker voorkomen; daar moet de bovenliggende map bij staan. */
-fun dubbeleNamen(mappen: List<MapInfo>): Set<String> =
-    mappen.groupingBy { it.naam }.eachCount().filterValues { it > 1 }.keys
-
-/** "1.204", of "412, in 2026" als er meer mappen met deze naam zijn. */
-fun mapOnderregel(map: MapInfo, dubbel: Set<String>): String {
-    val aantal = formatteerAantal(map.aantal)
-    if (map.naam !in dubbel) return aantal
-    return "$aantal, in ${map.pad.substringBeforeLast('/').substringAfterLast('/')}"
-}
-
 /** Een map als tegel: omslag met de naam en het aantal eronder. */
 @Composable
 fun MapTegel(
@@ -48,7 +36,6 @@ fun MapTegel(
     onderregel: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    klein: Boolean = false,
 ) {
     Column(
         modifier = modifier
@@ -72,7 +59,7 @@ fun MapTegel(
         }
         Text(
             text = naam,
-            style = if (klein) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.titleMedium,
             color = LtcKleuren.tekst,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -80,7 +67,7 @@ fun MapTegel(
         )
         Text(
             text = onderregel,
-            style = if (klein) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodyMedium,
             color = LtcKleuren.neutraal,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

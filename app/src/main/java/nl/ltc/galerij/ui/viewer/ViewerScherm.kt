@@ -178,6 +178,8 @@ fun ViewerScherm(
                 key = { lijst[it] },
                 flingBehavior = flingBehavior,
                 userScrollEnabled = !sleeptOpVideoBalk,
+                // de buren alvast laden, zodat vegen meteen de foto toont
+                beyondViewportPageCount = 1,
                 modifier = Modifier.fillMaxSize(),
             ) { pagina ->
                 CompositionLocalProvider(LocalViewConfiguration provides origineleViewConfig) {
