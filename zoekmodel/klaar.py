@@ -7,7 +7,7 @@ from transformers import AutoModel, AutoTokenizer
 from huggingface_hub import hf_hub_download
 from onnxruntime.quantization import quantize_dynamic, QuantType
 norm = lambda v: v/np.linalg.norm(v, axis=-1, keepdims=True)
-_, waar = maak.coco(); a = json.load(zipfile.ZipFile('coco/annotations_trainval2017.zip').open('annotations/instances_val2017.json')); z = zipfile.ZipFile('coco/val2017.zip')
+_, waar = maak.coco(300); a = json.load(zipfile.ZipFile('coco/annotations_trainval2017.zip').open('annotations/instances_val2017.json')); z = zipfile.ZipFile('coco/val2017.zip')
 ruw = [Image.open(io.BytesIO(z.read('val2017/'+f['file_name']))).convert('RGB') for f in a['images'][:len(waar)]]
 eigen, mt = maak.woorden(); o = ort.SessionOptions(); o.intra_op_num_threads = 2
 
@@ -104,15 +104,12 @@ def beeld(p):
 R0 = {}
 knopen = [n for n in onnx.load('b.onnx').graph.node if n.op_type in ('MatMul','Gemm')]; weg = [n.name for n in knopen if 'fc2' in n.name or '/head/' in n.name]
 quantize_dynamic('b.onnx', 'b.m0.onnx', op_types_to_quantize=['MatMul','Gemm'], weight_type=QuantType.QInt8, per_channel=True, reduce_range=True, nodes_to_exclude=weg); opslag('b.m0.onnx', 'b.mix.onnx')
-nbits('b.onnx', 'b.nb4.onnx', 4); 
-try: nbits('b.onnx', 'b.nb8.onnx', 8)
-except Exception as x: print('nb8', x)
-nbits('t.g.onnx', 't.nb4.onnx', 4); opslag('t.g.onnx', 't.opslag.onnx')
+nbits('t.g.onnx', 't.nb4.onnx', 4)
 ref = {}
-for tn in ('t.opslag.onnx','t.nb4.onnx'):
+for tn in ('t.nb4.onnx',):
     tv, beide = tekst(tn); t0 = time.time(); [tv(w) for w in ('kat','hond','strand')]; print(tn, MS(tn)//10**6, 'MB', round((time.time()-t0)/3*1000), 'ms/vraag'); ref[tn] = beide
 uitslag = {}
-for bn in ('b.mix.onnx','b.nb4.onnx','b.nb8.onnx'):
+for bn in ('b.mix.onnx',):
     if not os.path.exists(bn): continue
     v, ms = beeld(bn); print(bn, MS(bn)//10**6, 'MB', round(ms), 'ms/foto', {t: round(score(v, f)[0], 3) for t, f in ref.items()}, flush=True); uitslag[bn] = v
 v = uitslag['b.mix.onnx']; _, R = score(v, ref['t.nb4.onnx'])
@@ -125,8 +122,7 @@ for zg in (2, 2.5):
 print('laagste max bij aanwezig', sorted((round(float(x.max()),3), n) for n, (x, j) in R.items())[:8])
 for q in ('moskee','vuurwerk','graafmachine','paspoort','bubble tea','achtbaan','strand','ラーメン','مطعم','寿司','夜市'): x = v @ ref['t.nb4.onnx'](q); print(f'{q:12} max={x.max():.3f} z={(x.max()-x.mean())/x.std():.1f}')
 import shutil
-for b in ('mix','nb4','nb8'):
-    if os.path.exists(f'b.{b}.onnx'): shutil.copy(f'b.{b}.onnx', f'{U}/beeld-{b}.onnx')
+shutil.copy('b.mix.onnx', f'{U}/beeld.onnx')
 shutil.copy('t.nb4.onnx', f'{U}/tekst.onnx')
 
 # ---- woordstukjes voor de app ----
@@ -169,3 +165,6 @@ for r, naam in (('PaddlePaddle/PP-OCRv5_mobile_det_onnx','det'),('PaddlePaddle/P
         if cd: open(f'{U}/{naam}.txt','w',encoding='utf8').write('\n'.join(cd)+'\n'); print('tekens', len(cd), cd[:5], cd[-5:])
     except Exception as x: print(r, type(x).__name__, x)
 print({f: MS(f'{U}/{f}')//1000 for f in sorted(os.listdir(U))}, 'kB totaal', sum(MS(f'{U}/{f}') for f in os.listdir(U))//10**6, 'MB')
+
+with open('uit/zoekbestanden.sha256','w') as f:
+    for x in sorted(os.listdir(U)): f.write(hashlib.sha256(open(f'{U}/{x}','rb').read()).hexdigest()+'  '+x+'\n')

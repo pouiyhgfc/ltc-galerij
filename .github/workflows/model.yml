@@ -16,7 +16,7 @@ jobs:
       - if: always()
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          ls uit/zoek && gh release delete modellen-proef -R ${{ github.repository }} --yes --cleanup-tag 2>/dev/null; gh release create modellen-proef uit/zoek/* -R ${{ github.repository }} --prerelease --title 'Zoekbestanden (geen app)' --notes 'Wordt door de build opgehaald' --target ${{ github.sha }} || true
+          if [ -f uit/zoekbestanden.sha256 ]; then gh release create modellen-1 uit/zoek/* -R ${{ github.repository }} --prerelease --title 'Zoekbestanden 1 (geen app)' --notes 'Wordt door de build opgehaald' --target ${{ github.sha }} || echo RELEASE MISLUKT | tee -a uit/verslag.txt; fi
           rm -rf uit/zoek; cp -r uit /tmp/uit; cd /tmp/uit; date > klaar.txt; git init -q -b modelbestanden; git add -A
           git -c user.name=bot -c user.email=bot@localhost commit -qm "Model ${{ github.sha }}"
           git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}" modelbestanden
