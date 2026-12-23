@@ -8,11 +8,14 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Shader
 import android.util.Log
+import android.util.LruCache
 import android.util.Size
 import androidx.compose.ui.graphics.toArgb
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import nl.ltc.galerij.index.IndexDatabase
@@ -26,24 +29,54 @@ const val FOTO_ICOON = "foto-"
 fun idUitIcoonNaam(naam: String): Long? =
     if (naam.startsWith(FOTO_ICOON)) naam.removePrefix(FOTO_ICOON).toDoubleOrNull()?.toLong() else null
 
+/** Wacht zo lang op meer foto's voordat de kaart zijn vakjes opnieuw opbouwt. */
+private const val WACHT_OP_MEER_MS = 150L
+
+/** Gelezen vakjes; blijven bewaard als je de kaart verlaat. Ongeveer 80 kB per stuk. */
+private val gelezen = LruCache<Long, Bitmap>(250)
+
 /**
  * Maakt de foto's op de kaart. De kaart vraagt om een plaatje zodra het in beeld komt: eerst een leeg vakje,
- * en de miniatuur zodra die gelezen is.
+ * en de miniatuur zodra die gelezen is. Een plaatje vervangen dat al getekend is komt bij MapLibre niet altijd
+ * op het scherm, daarom bouwt de kaart via [ververs] zijn vakjes opnieuw op als er foto's bij zijn gekomen.
  */
-class KaartFotos(private val context: Context, private val scope: CoroutineScope) {
+class KaartFotos(
+    private val context: Context,
+    private val scope: CoroutineScope,
+    private val ververs: () -> Unit,
+) {
     private val dichtheid = context.resources.displayMetrics
     private val dao = IndexDatabase.van(context).dao()
     private val lezen = Dispatchers.IO.limitedParallelism(4)
     private val maat = (52 * dichtheid.density).toInt()
     private val leeg by lazy { teken(null) }
+    private val bezig = mutableSetOf<String>()
+    private var verversen: Job? = null
 
+    /** Alleen op de hoofdthread. */
     fun gevraagd(naam: String, stijl: Style) {
         val id = idUitIcoonNaam(naam) ?: return
+        gelezen[id]?.let {
+            stijl.addImage(naam, it)
+            return
+        }
         stijl.addImage(naam, leeg)
+        if (!bezig.add(naam)) return
         scope.launch {
-            val beeld = withContext(lezen) { lees(id) } ?: return@launch
-            // de stijl kan intussen vervangen zijn
-            if (stijl.isFullyLoaded) stijl.addImage(naam, beeld)
+            try {
+                val beeld = withContext(lezen) { lees(id) } ?: return@launch
+                gelezen.put(id, beeld)
+                // de stijl kan intussen vervangen zijn
+                if (!stijl.isFullyLoaded) return@launch
+                stijl.addImage(naam, beeld)
+                verversen?.cancel()
+                verversen = scope.launch {
+                    delay(WACHT_OP_MEER_MS)
+                    ververs()
+                }
+            } finally {
+                bezig.remove(naam)
+            }
         }
     }
 

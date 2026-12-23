@@ -96,7 +96,12 @@ fun KaartScherm(
     var keuze by rememberSaveable { mutableStateOf<String?>(null) }
 
     val scope = rememberCoroutineScope()
-    val fotos = remember(context) { KaartFotos(context, scope) }
+    val fotos = remember(context) {
+        KaartFotos(context, scope) {
+            val json = laatstGezetteJson
+            if (json != null) actieveStijl?.getSourceAs<GeoJsonSource>(BRON_FOTOS)?.setGeoJson(json)
+        }
+    }
     val dichtheid = LocalDensity.current
 
     fun toonGebied(gebieden: List<LandGroep>) {
