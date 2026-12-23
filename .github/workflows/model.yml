@@ -11,11 +11,12 @@ jobs:
         with: { python-version: '3.12' }
       - run: |
           pip install -q torch --index-url https://download.pytorch.org/whl/cpu
-          pip install -q "transformers<5" onnx onnxruntime sentencepiece pillow protobuf huggingface_hub
-      - run: set -o pipefail; mkdir -p uit; python zoekmodel/groot.py 2>&1 | tee uit/verslag.txt
+          pip install -q "transformers<5" onnx onnxruntime sentencepiece pillow protobuf huggingface_hub pyyaml onnx-ir
+      - run: set -o pipefail; mkdir -p uit; python zoekmodel/klaar.py 2>&1 | tee uit/verslag.txt
       - if: always()
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          cp -r uit /tmp/uit; cd /tmp/uit; date > klaar.txt; git init -q -b modelbestanden; git add -A
+          ls uit/zoek && gh release delete modellen-proef -R ${{ github.repository }} --yes --cleanup-tag 2>/dev/null; gh release create modellen-proef uit/zoek/* -R ${{ github.repository }} --prerelease --title 'Zoekbestanden (geen app)' --notes 'Wordt door de build opgehaald' --target ${{ github.sha }} || true
+          rm -rf uit/zoek; cp -r uit /tmp/uit; cd /tmp/uit; date > klaar.txt; git init -q -b modelbestanden; git add -A
           git -c user.name=bot -c user.email=bot@localhost commit -qm "Model ${{ github.sha }}"
           git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}" modelbestanden
