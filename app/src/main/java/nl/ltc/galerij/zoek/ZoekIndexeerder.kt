@@ -2,13 +2,10 @@ package nl.ltc.galerij.zoek
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.media.MediaMetadataRetriever
 import android.os.Process
 import android.util.Log
 import android.util.Size
-import com.google.android.gms.tasks.Tasks
-import com.google.mlkit.vision.common.InputImage
-import com.google.mlkit.vision.text.TextRecognition
-import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -25,12 +22,10 @@ import nl.ltc.galerij.index.IndexDatabase
 import nl.ltc.galerij.index.ZoekTaakItem
 import nl.ltc.galerij.index.mediaUri
 import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 /** zelfde maat als in de rasters: die miniaturen heeft Android vaak al klaarliggen */
 private const val FOTO_PX = 512
-private const val TEKST_PX = 1600
 private const val LANGSTE_TEKST = 4000
 private const val BLOK = 20
 private const val TAG = "LtcZoek"
@@ -107,8 +102,7 @@ class ZoekIndexeerder private constructor(context: Context) {
                 val rijen = blok.map { item ->
                     currentCoroutineContext().ensureActive()
                     val vector = try {
-                        val foto = app.contentResolver.loadThumbnail(mediaUri(item.id, item.isVideo), Size(FOTO_PX, FOTO_PX), null)
-                        pakIn(model.vector(foto.leesbaar()))
+                        beeldenVan(item).fold(ByteArray(0)) { al, beeld -> al + pakIn(model.vector(beeld)) }
                     } catch (fout: CancellationException) {
                         throw fout
                     } catch (fout: Exception) {
@@ -126,15 +120,29 @@ class ZoekIndexeerder private constructor(context: Context) {
         }
     }
 
+    /** De foto zelf, of bij een video om de paar seconden een beeld. */
+    private fun beeldenVan(item: ZoekTaakItem): List<Bitmap> {
+        val uri = mediaUri(item.id, item.isVideo)
+        val eerste = app.contentResolver.loadThumbnail(uri, Size(FOTO_PX, FOTO_PX), null).leesbaar()
+        val aantal = aantalBeelden(item.isVideo, item.duurMs)
+        if (aantal <= 1) return listOf(eerste)
+        val rest = MediaMetadataRetriever().use { video ->
+            video.setDataSource(app, uri)
+            val duur = item.duurMs ?: 0L
+            (1 until aantal).mapNotNull { k ->
+                video.getScaledFrameAtTime(duur * 1000 * k / aantal, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, FOTO_PX, FOTO_PX)?.leesbaar()
+            }
+        }
+        return listOf(eerste) + rest
+    }
+
     private suspend fun leesTeksten(items: List<ZoekTaakItem>) {
-        // de Chinese lezer kent ook gewone letters
-        TextRecognition.getClient(ChineseTextRecognizerOptions.Builder().build()).use { lezer ->
+        TekstLezer(app).use { lezer ->
             for (item in items) {
                 currentCoroutineContext().ensureActive()
                 if (!item.isVideo) {
                     val tekst = try {
-                        val foto = laadFoto(app.contentResolver, mediaUri(item.id, false), TEKST_PX)
-                        Tasks.await(lezer.process(InputImage.fromBitmap(foto, 0)), 30, TimeUnit.SECONDS).text
+                        lezer.lees(laadFoto(app.contentResolver, mediaUri(item.id, false), TEKST_PX))
                     } catch (fout: CancellationException) {
                         throw fout
                     } catch (fout: Exception) {
@@ -156,6 +164,10 @@ class ZoekIndexeerder private constructor(context: Context) {
         }
     }
 }
+
+/** Elke 5 seconden een beeld, hoogstens 5. */
+internal fun aantalBeelden(isVideo: Boolean, duurMs: Long?): Int =
+    if (!isVideo || duurMs == null) 1 else (duurMs / 5_000).toInt().coerceIn(1, 5)
 
 /** Een foto in het videogeheugen kan niet op een gewoon canvas getekend worden. */
 internal fun Bitmap.leesbaar(): Bitmap =

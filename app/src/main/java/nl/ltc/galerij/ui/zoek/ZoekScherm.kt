@@ -158,7 +158,7 @@ fun ZoekScherm(onTerug: () -> Unit, onOpen: (id: Long) -> Unit) {
             staat.mislukt -> Uitleg("Zoeken lukte niet", "Probeer het nog een keer.")
             // het resultaat van de vorige vraag blijft staan tot het nieuwe er is
             resultaat == null || (staat.vraag.isLeeg && staat.voorbeeld == null) -> Box(Modifier.fillMaxSize())
-            resultaat.gevonden.isEmpty() && resultaat.opFoto.isEmpty() -> Uitleg(
+            resultaat.isLeeg -> Uitleg(
                 titel = "Niets gevonden",
                 tekst = if (voortgang.klaar) {
                     "Probeer een ander woord of haal een filter weg."
@@ -330,7 +330,7 @@ private fun Beginscherm(voortgang: ZoekVoortgang, onVoorbeeld: (String) -> Unit)
     ) {
         Text(
             text = "Typ wat je zoekt: wat er op de foto staat, tekst in de foto, een datum, een land of een map. " +
-                "Combineren kan ook, zoals “strand japan 2026”.",
+                "Combineren kan ook, zoals “eten kyoto november” of “zonsondergang zonder mensen”.",
             style = MaterialTheme.typography.bodyMedium,
             color = LtcKleuren.neutraal,
         )
@@ -404,6 +404,7 @@ private fun Resultaten(staat: ZoekStaat, onOpen: (Long) -> Unit, onScroll: () ->
             .fillMaxSize()
             .imePadding(),
     ) {
+        groep(titel = "“${staat.vraag.jaarOpFoto}” op de foto", fotos = resultaat.jaarOpFoto, onOpen = onOpen)
         groep(
             titel = if (staat.vraag.tekst.isBlank()) "Gevonden" else "In naam, map of tekst",
             fotos = resultaat.gevonden,

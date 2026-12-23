@@ -12,6 +12,17 @@ Meting: 1.500 COCO-foto's, 58 Nederlandse woorden, score = gemiddelde precisie (
 | idem, Engels via woordenlijst | 0,798 | | |
 | SigLIP 2, kant-en-klare INT8 beeld (onnx-community) | 0,53 | 95 | 253 |
 | SigLIP 2, kant-en-klare INT8 tekst | 0,57 | 283 | |
+| **SigLIP 2 B/16, eigen verkleining (gekozen)** | **0,811** | 95 + 99 | 356 |
+| idem, alles 4 bits | 0,80 | 63 + 99 | 444 |
+| idem, alles INT8 | 0,58 | 95 | 123 |
+| SigLIP 2 B/32-256, eigen verkleining | 0,773 | 102 | 99 |
+
+Tijden verschillen per GitHub-machine; vergelijk alleen binnen dezelfde ronde.
+
+## Gekozen
+- Beeld: INT8, behalve de lagen `fc2` en de kop (die alleen compact opslaan). Precies die lagen maakten het stuk.
+- Tekst: 4 bits, woordenschat van 256.000 naar 55.700 stukjes (nl, en, ar, zh, ja). Zoekvector = Nederlands + "a photo of <Engels>".
+- Tonen als score > gemiddelde + 2,5 x spreiding, > beste - 0,05 en > 0,08: 85% raak, vindt 66%. Aanwezig haalt minstens 0,092; vuurwerk, paspoort en bubble tea (niet aanwezig) blijven onder 0,075.
 
 ## Vast
 - Standaard INT8 maakt deze modellen stuk. Beeld: QInt8 per kanaal met `reduce_range`. Tekst: alleen de opslag in INT8, rekenen met gewone getallen.

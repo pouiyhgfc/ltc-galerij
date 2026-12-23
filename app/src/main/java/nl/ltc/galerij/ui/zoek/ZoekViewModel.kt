@@ -27,6 +27,7 @@ import nl.ltc.galerij.ui.kaart.LandGroep
 import nl.ltc.galerij.ui.kaart.LandZoeker
 import nl.ltc.galerij.ui.kaart.groepeerLanden
 import nl.ltc.galerij.zoek.Periode
+import nl.ltc.galerij.zoek.Plaats
 import nl.ltc.galerij.zoek.Soort
 import nl.ltc.galerij.zoek.Voorbeeld
 import nl.ltc.galerij.zoek.ZoekIndexeerder
@@ -34,6 +35,7 @@ import nl.ltc.galerij.zoek.ZoekResultaat
 import nl.ltc.galerij.zoek.ZoekVoortgang
 import nl.ltc.galerij.zoek.ZoekVraag
 import nl.ltc.galerij.zoek.Zoeker
+import nl.ltc.galerij.zoek.leesPlaatsen
 import nl.ltc.galerij.zoek.leesZoekVraag
 import nl.ltc.galerij.zoek.normaliseer
 import java.time.LocalDate
@@ -80,13 +82,22 @@ class ZoekViewModel(app: Application, savedStateHandle: SavedStateHandle) : Andr
         .map { punten -> withContext(Dispatchers.Default) { groepeerLanden(punten, LandZoeker.van(app)::zoek) } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
+    private val plaatsen: StateFlow<Map<String, Plaats>> = dao.kaartPunten()
+        .map { punten ->
+            withContext(Dispatchers.IO) {
+                app.assets.open("zoek/plaatsen.tsv").bufferedReader().useLines { leesPlaatsen(it, punten) }
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+
     /** Wat er getypt is samen met de knoppen, meteen bijgewerkt. */
-    val vraag: StateFlow<ZoekVraag> = combine(_invoer, _keuzes, landen) { tekst, gekozen, land ->
-        val getypt = leesZoekVraag(tekst, LocalDate.now(), land.associate { normaliseer(it.naam) to it.code })
+    val vraag: StateFlow<ZoekVraag> = combine(_invoer, _keuzes, landen, plaatsen) { tekst, gekozen, land, plaats ->
+        val getypt = leesZoekVraag(tekst, LocalDate.now(), land.associate { normaliseer(it.naam) to it.code }, plaats)
         getypt.copy(
             periode = gekozen.periode ?: getypt.periode.takeIf { Filter.DATUM !in gekozen.alles },
             maand = getypt.maand.takeIf { gekozen.periode == null && Filter.DATUM !in gekozen.alles },
             land = gekozen.land ?: getypt.land.takeIf { Filter.LAND !in gekozen.alles },
+            plaats = getypt.plaats.takeIf { gekozen.land == null && Filter.LAND !in gekozen.alles },
             soort = gekozen.soort ?: getypt.soort.takeIf { Filter.SOORT !in gekozen.alles },
             map = gekozen.map,
         )

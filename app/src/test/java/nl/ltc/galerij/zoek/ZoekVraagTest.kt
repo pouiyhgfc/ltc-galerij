@@ -1,5 +1,6 @@
 package nl.ltc.galerij.zoek
 
+import nl.ltc.galerij.index.KaartPunt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -10,7 +11,9 @@ import java.time.LocalDate
 class ZoekVraagTest {
     private val vandaag = LocalDate.of(2026, 12, 23) // woensdag
     private val landen = mapOf("japan" to "JP", "taiwan" to "TW", "nederland" to "NL", "verenigde staten" to "US")
-    private fun lees(tekst: String) = leesZoekVraag(tekst, vandaag, landen)
+    private val kyoto = Plaats("Kyoto", 35.021, 135.754, 25)
+    private val plaatsen = mapOf("kyoto" to kyoto, "京都市" to kyoto, "s hertogenbosch" to Plaats("Den Bosch", 51.7, 5.3, 8))
+    private fun lees(tekst: String) = leesZoekVraag(tekst, vandaag, landen, plaatsen)
     private fun dag(j: Int, m: Int, d: Int) = LocalDate.of(j, m, d)
 
     @Test
@@ -72,5 +75,37 @@ class ZoekVraagTest {
         assertTrue(bevatAlles("img ei met spek", listOf("ei")))
         assertTrue(bevatAlles(normaliseer("Café Rotterdam"), listOf("cafe", "rotter")))
         assertTrue(bevatAlles("台北車站 出口", listOf("車站")))
+    }
+
+    @Test
+    fun plaatsen() {
+        assertEquals(ZoekVraag(tekst = "eten", plaats = kyoto, maand = 11), lees("eten kyoto november"))
+        assertEquals(kyoto, lees("京都市").plaats)
+        assertTrue(kyoto.dichtbij(35.0, 135.8))
+        assertFalse(kyoto.dichtbij(34.69, 135.5)) // Osaka
+        val regels = sequenceOf("35021\t135754\t25\tKyoto\tkyoto|京都市", "51922\t4479\t14\tRotterdam\trotterdam")
+        val gevonden = leesPlaatsen(regels, listOf(KaartPunt(1, 35.01, 135.77, 0)))
+        assertEquals(setOf("kyoto", "京都市"), gevonden.keys)
+    }
+
+    @Test
+    fun zonder() {
+        val vraag = lees("zonsondergang zonder mensen")
+        assertEquals("zonsondergang", vraag.tekst)
+        assertEquals("mensen", vraag.zonder)
+    }
+
+    @Test
+    fun getallen() {
+        assertTrue(lees("2580").alleenCijfers)
+        assertEquals("12,50", lees("12,50").tekst)
+        assertFalse(lees("gate 4").alleenCijfers)
+        assertEquals("2025", lees("2025").jaarOpFoto)
+        assertNull(lees("strand 2025").jaarOpFoto)
+        assertTrue(bevatAlles("nl2580a", listOf("2580")))
+        assertFalse(bevatAlles("img 1258012", listOf("2580")))
+        assertTrue(bevatAlles(normaliseer("Totaal € 12,50"), listOf(normaliseer("12.50"))))
+        assertTrue(bevatAlles("gate 4 boarding", listOf("gate", "4")))
+        assertFalse(bevatAlles("gate 42", listOf("gate", "4")))
     }
 }

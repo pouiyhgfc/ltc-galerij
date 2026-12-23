@@ -47,6 +47,11 @@ jobs:
         with:
           gradle-version: ${{ env.GRADLE_VERSIE }}
 
+      - name: Zoekbestanden ophalen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: hulp/zoekbestanden.sh
+
       - name: Controleren en bouwen
         id: bouw
         shell: bash

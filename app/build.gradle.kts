@@ -108,6 +108,5 @@ dependencies {
     implementation(libs.maplibre.android)
     implementation(libs.android.image.cropper)
     implementation(libs.onnxruntime.android)
-    implementation(libs.mlkit.tekst)
     testImplementation(libs.junit)
 }
