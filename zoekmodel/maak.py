@@ -7,7 +7,7 @@ import onnxruntime as ort
 from onnxruntime.quantization import quantize_dynamic, QuantType
 UIT = 'uit'; os.makedirs(UIT, exist_ok=True)
 random.seed(1); torch.manual_seed(1)
-MODELLEN = {'tiny40': 'wkcn/TinyCLIP-ViT-40M-32-Text-19M-LAION400M', 'laionB32': 'laion/CLIP-ViT-B-32-laion2B-s34B-b79K'}
+MODELLEN = {'tiny40': 'wkcn/TinyCLIP-ViT-40M-32-Text-19M-LAION400M', }
 GEM = torch.tensor([0.48145466, 0.4578275, 0.40821073]).view(1,3,1,1); STD = torch.tensor([0.26862954, 0.26130258, 0.27577711]).view(1,3,1,1)
 
 class Beeld(torch.nn.Module):
@@ -31,6 +31,18 @@ def vierkant(im):
     im = im.convert('RGB'); b, h = im.size; k = 224/min(b,h); im = im.resize((max(224,round(b*k)), max(224,round(h*k))), Image.BICUBIC)
     b, h = im.size; l, t = (b-224)//2, (h-224)//2; return np.asarray(im.crop((l,t,l+224,t+224)), dtype=np.uint8)
 
+def alleen_opslag(van, naar):
+    """Gewichten als int8 opslaan, maar met gewone getallen rekenen: even goed als het origineel."""
+    import onnx; from onnx import numpy_helper as nh, helper
+    m = onnx.load(van); g = m.graph; nieuw, voor = [], []
+    for t in g.initializer:
+        a = nh.to_array(t)
+        if a.dtype != np.float32 or a.ndim != 2 or a.size < 20000: nieuw.append(t); continue
+        schaal = np.maximum(np.abs(a).max(1), 1e-8)/127; q = np.clip(np.round(a/schaal[:,None]), -127, 127).astype(np.int8)
+        nieuw += [nh.from_array(q, t.name+'_q'), nh.from_array(schaal.astype(np.float32), t.name+'_s'), nh.from_array(np.zeros(len(schaal), np.int8), t.name+'_n')]
+        voor.append(helper.make_node('DequantizeLinear', [t.name+'_q', t.name+'_s', t.name+'_n'], [t.name], axis=0))
+    alles = voor + list(g.node); del g.node[:]; g.node.extend(alles); del g.initializer[:]; g.initializer.extend(nieuw); onnx.checker.check_model(m); onnx.save(m, naar)
+
 def zet_om(naam, hf):
     m = CLIPModel.from_pretrained(hf, attn_implementation='eager').eval(); tok = CLIPTokenizer.from_pretrained('laion/CLIP-ViT-B-32-laion2B-s34B-b79K')
     x = torch.randint(0,255,(2,224,224,3),dtype=torch.uint8); ids = torch.zeros((1,77),dtype=torch.long); ids[0,0]=49406; ids[0,1]=2368; ids[0,2]=49407; e = torch.tensor([2])
@@ -39,13 +51,9 @@ def zet_om(naam, hf):
         ref = m.get_text_features(input_ids=ids[:, :3]); ref = getattr(ref,'pooler_output',ref); ref = ref/ref.norm(dim=-1,keepdim=True); print(naam, 'tekstcontrole', float((ref*T(ids,e)).sum()))
     torch.onnx.export(B, (x,), f'{naam}-beeld.onnx', input_names=['beeld'], output_names=['vector'], dynamic_axes={'beeld':{0:'n'},'vector':{0:'n'}}, opset_version=17, dynamo=False)
     torch.onnx.export(T, (ids,e), f'{naam}-tekst.onnx', input_names=['ids','eind'], output_names=['vector'], opset_version=17, dynamo=False)
-    import shutil
-    for d in ('beeld','tekst'):
-        shutil.copy(f'{naam}-{d}.onnx', f'{naam}-{d}.f32.onnx')
-        quantize_dynamic(f'{naam}-{d}.onnx', f'{naam}-{d}.u8.onnx', weight_type=QuantType.QUInt8, op_types_to_quantize=['MatMul','Gather'])
-        quantize_dynamic(f'{naam}-{d}.onnx', f'{naam}-{d}.u8k.onnx', weight_type=QuantType.QUInt8, per_channel=True, op_types_to_quantize=['MatMul','Gather'])
-        quantize_dynamic(f'{naam}-{d}.onnx', f'{naam}-{d}.s8r.onnx', weight_type=QuantType.QInt8, per_channel=True, reduce_range=True, op_types_to_quantize=['MatMul','Gather'])
-        print(naam, d, {k: round(os.path.getsize(f'{naam}-{d}.{k}.onnx')/1e6) for k in ('f32','u8','u8k','s8r')}, 'MB')
+    quantize_dynamic(f'{naam}-beeld.onnx', f'{naam}-beeld.klein.onnx', weight_type=QuantType.QInt8, per_channel=True, reduce_range=True, op_types_to_quantize=['MatMul'])
+    alleen_opslag(f'{naam}-tekst.onnx', f'{naam}-tekst.klein.onnx')
+    print({d: round(os.path.getsize(f'{naam}-{d}.klein.onnx')/1e6) for d in ('beeld','tekst')}, 'MB')
     return tok
 
 # ---- woordenlijst ----
@@ -55,15 +63,18 @@ def woorden():
     print('vertaald', len(uit), 'eigen', len(eigen)); print({w: uit.get(w) for w in ('giraf','vork','klok','teddybeer','olifant','schaar','wandelstok','bergtop','brandweer','gitaar','schaduw','zebra','surfplank')})
     return eigen, uit
 
-def vertaal(q, eigen, mt):
-    q = q.lower().strip(); delen = q.split(); uit = []; i = 0
+KOPPEL = {'met','zonder','in','op','bij','aan','onder','naast','en','van'}
+def vertaal(q, eigen, mt):  # zelfde regels als Vertaler.kt
+    delen = q.lower().split(); uit = []; i = 0; vorige = None
     while i < len(delen):
         for n in (3,2,1):
             f = ' '.join(delen[i:i+n])
-            if i+n <= len(delen) and f in eigen: uit.append(eigen[f]); break
-        else: n = 1; uit.append(mt.get(delen[i], delen[i]))
+            if i+n <= len(delen) and f in eigen: v = eigen[f]; break
+        else: n = 1; v = mt.get(delen[i], delen[i])
+        if uit and vorige not in KOPPEL: v = re.sub(r'^(a|an|the) ', '', v)
+        if v: uit.append(v); vorige = delen[i+n-1]
         i += n
-    return ' '.join(x for x in uit if x)
+    return ' '.join(uit)
 
 COCO_NL = {'person':'mensen','bicycle':'fiets','car':'auto','motorcycle':'motor','airplane':'vliegtuig','bus':'bus','train':'trein','truck':'vrachtwagen','boat':'boot','traffic light':'stoplicht','fire hydrant':'brandkraan','stop sign':'stopbord','bench':'bankje','bird':'vogel','cat':'kat','dog':'hond','horse':'paard','sheep':'schaap','cow':'koe','elephant':'olifant','bear':'beer','zebra':'zebra','giraffe':'giraf','umbrella':'paraplu','tie':'stropdas','suitcase':'koffer','frisbee':'frisbee','skis':'skiën','snowboard':'snowboard','kite':'vlieger','skateboard':'skateboard','surfboard':'surfplank','tennis racket':'tennis','bottle':'fles','wine glass':'wijn','cup':'koffie','fork':'vork','banana':'banaan','apple':'appel','sandwich':'broodje','orange':'sinaasappel','broccoli':'broccoli','carrot':'wortel','hot dog':'hotdog','pizza':'pizza','donut':'donut','cake':'taart','couch':'bank','potted plant':'plant','bed':'bed','dining table':'eettafel','toilet':'wc','tv':'tv','laptop':'laptop','keyboard':'toetsenbord','cell phone':'telefoon','microwave':'magnetron','oven':'oven','sink':'wastafel','refrigerator':'koelkast','book':'boek','clock':'klok','vase':'vaas','scissors':'schaar','teddy bear':'teddybeer','toothbrush':'tandenborstel'}
 
@@ -102,7 +113,7 @@ def meet(naam, tok, beelden, waar, eigen, mt, vb, vt, uitgebreid):
         for s, j, v in S.values():
             k = kies(s, v); P.append(j[k].mean() if k.any() else 0); R.append((j&k).sum()/j.sum())
         print(f'{naam} {oms:34} precisie={np.mean(P):.2f} vindt={np.mean(R):.2f} F={2*np.mean(P)*np.mean(R)/(np.mean(P)+np.mean(R)):.2f}')
-    for a in (.20,.21,.22,.23,.24,.25): regel(f's>{a}', lambda s,v: s>a)
+    regel('GEKOZEN', lambda s,v: (s>s.mean()+2.5*s.std())&(s>s.max()-.07)&(s>.2))
     for c in (.03,.04,.05,.06,.07): regel(f's>max-{c}', lambda s,v: s>s.max()-c)
     for z in (2,2.5,3,3.5): regel(f'z>{z}', lambda s,v: s>s.mean()+z*s.std())
     for z in (2,2.5,3):
@@ -119,9 +130,10 @@ if __name__ == '__main__':
         for w, v in {**mt, **eigen}.items(): f.write(f'{w}\t{v}\n')
     for naam, hf in MODELLEN.items():
         tok = zet_om(naam, hf)
-        for paar in (('f32','f32'),('f32','u8'),('f32','u8k'),('f32','s8r'),('u8','f32'),('u8k','f32'),('s8r','f32')): meet(naam, tok, beelden, waar, eigen, mt, *paar, False)
-        meet(naam, tok, beelden, waar, eigen, mt, 'u8k', 'u8k', naam == 'tiny40')
-        import shutil; [shutil.copy(f'{naam}-{d}.u8k.onnx', UIT) for d in ('beeld','tekst') if naam == 'tiny40']
+        meet(naam, tok, beelden, waar, eigen, mt, 'klein', 'klein', True)
+        import shutil; [shutil.copy(f'{naam}-{d}.klein.onnx', f'{UIT}/{d}.onnx') for d in ('beeld','tekst')]
+    vragen = ['rode bus','vrouw met rode jurk','kat op bed','nachtmarkt','taipei 101','mensen op het strand','grote hond','zonsondergang bij de zee','a red car','treinen','wijnglas']
+    json.dump({q: vertaal(q, eigen, mt) for q in vragen}, open(f'{UIT}/vertaal-proef.json','w'), indent=0)
     zinnen = ['a photo of a cat','a photo of a night market with food stalls','a photo of ramen',"a photo of a child's drawing",'a photo of taipei 101','a photo of xinyi district','a photo of a qr code','a photo of hello, world!!','a photo of café','a photo of a woman with red dress on a high-speed train','a photo of 1234 euro','a photo of supercalifragilistic']
     json.dump([{'zin': z, 'ids': tok(z)['input_ids']} for z in zinnen], open(f'{UIT}/token-proef.json','w'), ensure_ascii=False, indent=0)
     mrg = urllib.request.urlopen('https://huggingface.co/openai/clip-vit-base-patch32/resolve/main/merges.txt').read(); open(f'{UIT}/merges.txt','wb').write(mrg)
