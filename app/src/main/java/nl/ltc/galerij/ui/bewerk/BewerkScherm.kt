@@ -49,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.RenderEffect
@@ -572,6 +573,8 @@ private fun FotoVlak(
                     colorFilter = kleurFilter,
                     modifier = Modifier
                         .fillMaxSize()
+                        // het effect trekt anders de rand van de foto door tot buiten het vlak
+                        .clipToBounds()
                         .graphicsLayer { renderEffect = toonEffect }
                         .pointerInput(Unit) {
                             detectTapGestures(
