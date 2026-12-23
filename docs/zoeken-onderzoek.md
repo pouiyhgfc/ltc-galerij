@@ -29,6 +29,7 @@ Tijden verschillen per GitHub-machine; vergelijk alleen binnen dezelfde ronde.
 - Vaste ondergrens 0,12 (extern advies) is te hoog voor SigLIP 2: "strand" haalt 0,115, "kat" 0,108. Grens per zoekvraag bepalen.
 - Woordenlijst Nederlands naar Engels helpt, ook bij een meertalig model.
 - Google ML Kit: geen Arabisch, en R8 knipt het stuk (NullPointerException in TextRecognition.getClient). Keuze: PaddleOCR PP-OCRv5 via ONNX Runtime.
+- Arabische PP-OCRv5 geeft letters in schermvolgorde: omdraaien (`inLeesvolgorde`). De gewone lezer slaat Arabisch soms zeker van zijn zaak over; daarom ook kijken of er te weinig letters zijn.
 - GitHub weigert bestanden boven 100 MB in git: modellen in een prerelease zetten (telt niet mee voor de vaste downloadlink).
 - Geen nieuwe permissies, dus geen voorgronddienst: inlezen met de app open of via JobScheduler aan de lader.
 - opus-mt-nl-en alleen als ONNX (Xenova); het originele bestand is een onveilige pickle.

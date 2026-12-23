@@ -20,7 +20,6 @@ const val TEKST_PX = 1600
 private const val ZOEK_PX = 1280
 private const val REGEL_PX = 48
 private const val LANGSTE_REGEL = 1600
-private const val VEEL_ZEKERHEID = 0.8f
 private const val GENOEG_ZEKERHEID = 0.6f
 
 /** hoger dan dit keer de breedte: verticale tekst */
@@ -44,12 +43,8 @@ class TekstLezer(private val context: Context) : AutoCloseable {
         return vakken.mapNotNull { vak ->
             val regel = knipUit(foto, vak)
             val eerst = gewoon.lees(regel)
-            val beste = if (eerst.zeker >= VEEL_ZEKERHEID) {
-                eerst
-            } else {
-                val arabisch = arabischDeel.value.lees(regel)
-                if (arabisch.zeker > eerst.zeker) arabisch else eerst
-            }
+            val verhouding = regel.width / regel.height.toFloat()
+            val beste = if (isTwijfel(eerst, verhouding)) kiesLezing(eerst, arabischDeel.value.lees(regel)) else eerst
             regel.recycle()
             beste.tekst.takeIf { beste.zeker >= GENOEG_ZEKERHEID && it.isNotBlank() }
         }.joinToString(" ")

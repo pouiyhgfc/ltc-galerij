@@ -1,6 +1,7 @@
 package nl.ltc.galerij.zoek
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.abs
@@ -70,5 +71,23 @@ class TekstVakkenTest {
         val uit = ontcijfer(arrayOf(stap(1), stap(1), stap(0), stap(1), stap(2), stap(3), stap(2)), tekens)
         assertEquals("aab b", uit.tekst)
         assertEquals(0.9f, uit.zeker, 0.001f)
+    }
+
+    @Test
+    fun arabischInLeesvolgorde() {
+        // zo kwam het uit het model bij een foto met "مطعم الشام" en "مرحبا 123"
+        assertEquals("مطعم الشام", inLeesvolgorde("مطعم الشام".reversed()))
+        assertEquals("مرحبا 123", inLeesvolgorde("123 " + "مرحبا".reversed()))
+        assertEquals("GATE 4", inLeesvolgorde("GATE 4"))
+    }
+
+    @Test
+    fun arabischeLezerAlleenBijTwijfel() {
+        assertFalse(isTwijfel(Gelezen("Totaal € 12,50", 0.95f), 9f))
+        assertFalse(isTwijfel(Gelezen("台北車站出口", 1f), 6.5f))
+        // alleen "123" gelezen op een brede regel
+        assertTrue(isTwijfel(Gelezen("123", 1f), 6f))
+        assertEquals("مرحبا 123", kiesLezing(Gelezen("123", 1f), Gelezen("123 " + "مرحبا".reversed(), 1f)).tekst)
+        assertEquals("ラーメン", kiesLezing(Gelezen("ラーメン", 0.7f), Gelezen("5-x", 0.6f)).tekst)
     }
 }

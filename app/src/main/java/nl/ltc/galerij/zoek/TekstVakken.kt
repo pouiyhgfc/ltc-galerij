@@ -179,3 +179,33 @@ fun ontcijfer(kansen: Array<FloatArray>, tekens: List<String>): Gelezen {
     }
     return Gelezen(uit.toString(), if (aantal == 0) 0f else som / max(1, aantal))
 }
+
+private val ARABISCH = Regex("[\\u0600-\\u06ff\\u0750-\\u077f\\ufb50-\\ufdff\\ufe70-\\ufeff]")
+private val LINKS_NAAR_RECHTS = Regex("[a-zA-Z0-9:*./%+-]+|.", RegexOption.DOT_MATCHES_ALL)
+
+fun heeftArabisch(tekst: String): Boolean = ARABISCH.containsMatchIn(tekst)
+
+/**
+ * De Arabische lezer geeft de letters van links naar rechts zoals ze op de foto staan. Omdraaien geeft de
+ * volgorde waarin je het typt; getallen en Latijnse woorden blijven heel (zoals pred_reverse in PaddleOCR).
+ */
+fun inLeesvolgorde(tekst: String): String =
+    if (!heeftArabisch(tekst)) tekst else LINKS_NAAR_RECHTS.findAll(tekst).map { it.value }.toList().reversed().joinToString("")
+
+/** minder letters dan dit per regelhoogte is verdacht weinig: dan is er iets overgeslagen */
+private const val LETTERS_PER_HOOGTE = 0.7f
+private const val VEEL_ZEKERHEID = 0.8f
+
+/** Moet de Arabische lezer er ook naar kijken? [verhouding] is breedte gedeeld door hoogte van de regel. */
+fun isTwijfel(gelezen: Gelezen, verhouding: Float): Boolean =
+    gelezen.zeker < VEEL_ZEKERHEID || gelezen.tekst.length < verhouding * LETTERS_PER_HOOGTE
+
+fun kiesLezing(gewoon: Gelezen, arabisch: Gelezen): Gelezen {
+    // zonder Arabische letters blijft de gewone lezer de baas, tenzij die er niets van maakte
+    val beter = if (heeftArabisch(arabisch.tekst)) {
+        arabisch.zeker >= VEEL_ZEKERHEID || arabisch.zeker > gewoon.zeker
+    } else {
+        arabisch.zeker > gewoon.zeker && gewoon.zeker < VEEL_ZEKERHEID
+    }
+    return if (beter) arabisch.copy(tekst = inLeesvolgorde(arabisch.tekst)) else gewoon
+}
