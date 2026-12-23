@@ -72,8 +72,11 @@ fun bepaalAuto(pixels: IntArray): AutoWaarden {
     val midden = kwantiel(telling, pixels.size, 0.5f)
     val hoog = kwantiel(telling, pixels.size, 0.995f)
 
-    val versterking = (0.95f / max(hoog - laag, 0.05f)).coerceIn(1f, 1.9f)
-    val c = (2f * (laag * versterking + 0.48f)).coerceIn(0.9f, 1.28f)
+    // wat al bijna zwart of puur wit is, blijft dat
+    val doelLaag = min(0.02f, laag)
+    val doelHoog = max(0.97f, hoog)
+    val versterking = ((doelHoog - doelLaag) / max(hoog - laag, 0.05f)).coerceIn(1f, 1.9f)
+    val c = (2f * (laag * versterking + 0.5f - doelLaag)).coerceIn(0.9f, 1.28f)
     var l = (versterking / c).coerceIn(0.85f, 1.5f)
     if (midden > 0.45f) l = min(l, 1.08f)
     fun na(y: Float) = ((y * l - 0.5f) * c + 0.5f).coerceIn(0f, 1f)
@@ -83,7 +86,7 @@ fun bepaalAuto(pixels: IntArray): AutoWaarden {
     var schaduw = ((0.44f - nieuwMidden) * 2.4f).coerceIn(0f, 0.65f) * nacht
     val bijnaWit = deelBoven(telling, pixels.size) { na(it) > 0.93f }
     var hooglicht = -(bijnaWit * 2.5f + ((nieuwMidden - 0.6f) * 1.2f).coerceIn(0f, 0.4f)).coerceIn(0f, 0.55f)
-    if (deelBoven(telling, pixels.size) { na(it) > 0.985f } > 0.35f) {
+    if (deelBoven(telling, pixels.size) { it > 0.985f || na(it) > 0.985f } > 0.35f) {
         // veel puur wit: schermafbeelding of document
         hooglicht = 0f
         schaduw = min(schaduw, 0.1f)
