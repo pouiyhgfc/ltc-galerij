@@ -14,13 +14,19 @@ import java.nio.FloatBuffer
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-/** Zo groot moet een foto zijn om kleine letters te kunnen lezen. */
+/** Zo groot moet een foto zijn om kleine letters te kunnen lezen; bij een document kijken we scherper. */
 const val TEKST_PX = 1600
+const val DOCUMENT_PX = 2400
 
 private const val ZOEK_PX = 1280
+private const val ZOEK_DOCUMENT_PX = 1600
 private const val REGEL_PX = 48
 private const val LANGSTE_REGEL = 1600
 private const val GENOEG_ZEKERHEID = 0.6f
+
+/** onder deze zekerheid kijken we of de regel op zijn kop staat */
+private const val ZEKER_RECHTOP = 0.9f
+private const val DUIDELIJK_BETER = 0.05f
 
 /** hoger dan dit keer de breedte: verticale tekst */
 private const val VERTICAAL = 1.5f
@@ -38,11 +44,11 @@ class TekstLezer(private val context: Context) : AutoCloseable {
     private val arabischDeel = lazy { Lezer("lees-ar") }
     private val verf = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
 
-    fun lees(foto: Bitmap): String {
-        val vakken = zoekVakken(foto)
+    fun lees(foto: Bitmap, isDocument: Boolean = false): String {
+        val vakken = zoekVakken(foto, if (isDocument) ZOEK_DOCUMENT_PX else ZOEK_PX)
         return vakken.mapNotNull { vak ->
             val regel = knipUit(foto, vak)
-            val eerst = gewoon.lees(regel)
+            val eerst = leesBeideKanten(regel)
             val verhouding = regel.width / regel.height.toFloat()
             val beste = if (isTwijfel(eerst, verhouding)) kiesLezing(eerst, arabischDeel.value.lees(regel)) else eerst
             regel.recycle()
@@ -50,8 +56,18 @@ class TekstLezer(private val context: Context) : AutoCloseable {
         }.joinToString(" ")
     }
 
-    private fun zoekVakken(foto: Bitmap): List<TekstVak> {
-        val schaal = minOf(1f, ZOEK_PX / max(foto.width, foto.height).toFloat())
+    /** Een liggende of omgekeerde foto geeft regels op hun kop. */
+    private fun leesBeideKanten(regel: Bitmap): Gelezen {
+        val zo = gewoon.lees(regel)
+        if (zo.zeker >= ZEKER_RECHTOP) return zo
+        val gekeerd = Bitmap.createBitmap(regel, 0, 0, regel.width, regel.height, Matrix().apply { setRotate(180f) }, true)
+        val andersom = gewoon.lees(gekeerd)
+        gekeerd.recycle()
+        return if (andersom.zeker > zo.zeker + DUIDELIJK_BETER) andersom else zo
+    }
+
+    private fun zoekVakken(foto: Bitmap, zoekPx: Int): List<TekstVak> {
+        val schaal = minOf(1f, zoekPx / max(foto.width, foto.height).toFloat())
         // het model werkt met veelvouden van 32
         val breedte = max(32, (foto.width * schaal / 32).roundToInt() * 32)
         val hoogte = max(32, (foto.height * schaal / 32).roundToInt() * 32)
@@ -75,12 +91,21 @@ class TekstLezer(private val context: Context) : AutoCloseable {
         val gedraaid = TekstVak(hoeken)
         val breedte = (REGEL_PX * gedraaid.breedte / max(1f, gedraaid.hoogte)).roundToInt().coerceIn(16, LANGSTE_REGEL)
         val van = FloatArray(8) { i -> hoeken[i / 2].let { if (i % 2 == 0) it.x else it.y } }
-        val b = breedte.toFloat()
-        val h = REGEL_PX.toFloat()
+        // grote letters in stappen verkleinen, anders vallen er lijntjes weg
+        var keer = 1
+        while (keer < 8 && gedraaid.hoogte > REGEL_PX * keer * 1.6f) keer *= 2
+        val b = (breedte * keer).toFloat()
+        val h = (REGEL_PX * keer).toFloat()
         val matrix = Matrix().apply { setPolyToPoly(van, 0, floatArrayOf(0f, 0f, b, 0f, b, h, 0f, h), 0, 4) }
-        val regel = Bitmap.createBitmap(breedte, REGEL_PX, Bitmap.Config.ARGB_8888)
+        var regel = Bitmap.createBitmap(breedte * keer, REGEL_PX * keer, Bitmap.Config.ARGB_8888)
         regel.eraseColor(Color.WHITE)
         Canvas(regel).drawBitmap(foto, matrix, verf)
+        while (keer > 1) {
+            keer /= 2
+            val groot = regel
+            regel = Bitmap.createScaledBitmap(groot, breedte * keer, REGEL_PX * keer, true)
+            groot.recycle()
+        }
         return regel
     }
 

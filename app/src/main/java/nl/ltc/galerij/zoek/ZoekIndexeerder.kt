@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
 import android.os.Process
+import android.os.SystemClock
 import android.util.Log
 import android.util.Size
 import kotlinx.coroutines.CancellationException
@@ -21,6 +22,7 @@ import nl.ltc.galerij.bewerk.laadFoto
 import nl.ltc.galerij.index.IndexDatabase
 import nl.ltc.galerij.index.ZoekTaakItem
 import nl.ltc.galerij.index.mediaUri
+import java.io.DataInputStream
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -28,16 +30,27 @@ import java.util.concurrent.atomic.AtomicInteger
 private const val FOTO_PX = 512
 private const val LANGSTE_TEKST = 4000
 private const val BLOK = 20
+private const val MEET_STUKS = 40
+
+/** gemeten: pasjes, brieven en bonnen halen 0,12 tot 0,22, gewone foto's blijven onder 0,02 */
+private const val DOCUMENT = 0.08f
 private const val TAG = "LtcZoek"
 
-/** [bekeken] en [gelezen] van [totaal]: eerst wat erop staat, daarna de tekst. */
-data class ZoekVoortgang(val totaal: Int = 0, val bekeken: Int = 0, val gelezen: Int = 0) {
-    val klaar: Boolean get() = bekeken >= totaal && gelezen >= totaal
+/** [bekeken] en [gelezen] van [totaal]: wat erop staat en de tekst. [msPerStuk] hoort bij de stap die nu loopt. */
+data class ZoekVoortgang(
+    val totaal: Int = 0,
+    val bekeken: Int = 0,
+    val gelezen: Int = 0,
+    val bezig: Boolean = false,
+    val msPerStuk: Float? = null,
+) {
+    val klaar: Boolean get() = totaal > 0 && bekeken >= totaal && gelezen >= totaal
 }
 
 /**
  * Bekijkt op de achtergrond alle foto's om er later op te kunnen zoeken. Alles blijft op de telefoon.
  * Nieuwste eerst, en rustig aan: één foto tegelijk op een thread met lage voorrang.
+ * Lijkt een foto op een document, dan leest hij de tekst meteen; de tekst op andere foto's komt daarna.
  */
 class ZoekIndexeerder private constructor(context: Context) {
     private val app = context.applicationContext
@@ -62,6 +75,11 @@ class ZoekIndexeerder private constructor(context: Context) {
     val versie = AtomicInteger()
 
     private var ronde: Job? = null
+
+    /** richting "foto van een document" min "gewone foto"; gemaakt met het tekstmodel, zie docs/zoeken-onderzoek.md */
+    private val tekstachtig by lazy {
+        DataInputStream(app.assets.open("tekstachtig.bin").buffered()).use { bron -> FloatArray(VECTOR_LENGTE) { bron.readFloat() } }
+    }
 
     /** Gaat verder waar hij gebleven was. Loopt er al een ronde, dan volgt er daarna nog een. */
     @Synchronized
@@ -91,33 +109,112 @@ class ZoekIndexeerder private constructor(context: Context) {
 
         val teBekijken = items.filter { stand(it)?.heeftVector != true }
         val teLezen = items.filter { stand(it)?.heeftTekst != true }
-        _voortgang.value = ZoekVoortgang(items.size, items.size - teBekijken.size, items.size - teLezen.size)
-        if (teBekijken.isNotEmpty()) bekijk(teBekijken)
-        if (teLezen.isNotEmpty()) leesTeksten(teLezen)
+        val nogTeDoen = teBekijken.isNotEmpty() || teLezen.isNotEmpty()
+        _voortgang.value = ZoekVoortgang(items.size, items.size - teBekijken.size, items.size - teLezen.size, nogTeDoen)
+        if (!nogTeDoen) return
+        try {
+            val lezer = lazy { TekstLezer(app) }
+            try {
+                val lijkt = if (teLezen.isEmpty()) HashMap() else tekstachtigheid()
+                val alGelezen = HashSet<Long>()
+                suspend fun leesDocumenten(uit: List<ZoekTaakItem>) = uit
+                    .filter { !it.isVideo && it.id !in alGelezen && (lijkt[it.id] ?: 0f) >= DOCUMENT }
+                    .forEach { lees(lezer.value, it, true); alGelezen += it.id }
+
+                // wat nog bekeken moet worden komt zo aan de beurt
+                val nieuw = teBekijken.mapTo(HashSet()) { it.id }
+                leesDocumenten(teLezen.filter { it.id !in nieuw })
+                if (teBekijken.isNotEmpty()) {
+                    BeeldModel(app).use { model ->
+                        for (blok in teBekijken.chunked(BLOK)) {
+                            lijkt += bekijk(model, blok)
+                            meet(0) { leesDocumenten(blok) }
+                        }
+                    }
+                }
+                wisTempo()
+                teLezen.filter { it.id !in alGelezen }.sortedByDescending { lijkt[it.id] ?: 0f }.forEach { item ->
+                    meet(1) { lees(lezer.value, item, false) }
+                }
+            } finally {
+                if (lezer.isInitialized()) lezer.value.close()
+            }
+        } finally {
+            _voortgang.value = _voortgang.value.copy(bezig = false, msPerStuk = null)
+        }
     }
 
-    private suspend fun bekijk(items: List<ZoekTaakItem>) {
-        BeeldModel(app).use { model ->
-            for (blok in items.chunked(BLOK)) {
-                val rijen = blok.map { item ->
-                    currentCoroutineContext().ensureActive()
-                    val vector = try {
-                        beeldenVan(item).fold(ByteArray(0)) { al, beeld -> al + pakIn(model.vector(beeld)) }
-                    } catch (fout: CancellationException) {
-                        throw fout
-                    } catch (fout: Exception) {
-                        // kapot bestand: overslaan en niet blijven proberen
-                        Log.w(TAG, "foto ${item.id} niet te bekijken", fout)
-                        ByteArray(0)
-                    }
-                    // tekst in een video zoeken we niet
-                    ZoekRij(item.id, item.kenmerk, vector, if (item.isVideo) "" else null)
-                }
-                dao.zet(rijen)
-                versie.incrementAndGet()
-                _voortgang.value = _voortgang.value.let { it.copy(bekeken = it.bekeken + blok.size) }
-            }
+    /** Hoe sterk een foto op een document of bonnetje lijkt, voor alles wat al bekeken is. */
+    private suspend fun tekstachtigheid(): HashMap<Long, Float> {
+        val uit = HashMap<Long, Float>()
+        var na = Long.MIN_VALUE
+        while (true) {
+            val blok = dao.vectoren(na, 1000)
+            blok.forEach { rij -> uit[rij.id] = past(losseBeelden(rij.vector).first(), tekstachtig) }
+            if (blok.size < 1000) return uit
+            na = blok.last().id
         }
+    }
+
+    /** Geeft per foto hoe sterk hij op een document lijkt. */
+    private suspend fun bekijk(model: BeeldModel, blok: List<ZoekTaakItem>): Map<Long, Float> = meet(blok.size) {
+        val rijen = blok.map { item ->
+            currentCoroutineContext().ensureActive()
+            val vector = try {
+                beeldenVan(item).fold(ByteArray(0)) { al, beeld -> al + pakIn(model.vector(beeld)) }
+            } catch (fout: CancellationException) {
+                throw fout
+            } catch (fout: Exception) {
+                // kapot bestand: overslaan en niet blijven proberen
+                Log.w(TAG, "foto ${item.id} niet te bekijken", fout)
+                ByteArray(0)
+            }
+            ZoekRij(item.id, item.kenmerk, vector, null)
+        }
+        dao.zet(rijen)
+        versie.incrementAndGet()
+        _voortgang.value = _voortgang.value.let { it.copy(bekeken = it.bekeken + blok.size) }
+        rijen.filter { it.vector!!.isNotEmpty() }.associate { it.id to past(losseBeelden(it.vector!!).first(), tekstachtig) }
+    }
+
+    private suspend fun lees(lezer: TekstLezer, item: ZoekTaakItem, isDocument: Boolean) {
+        currentCoroutineContext().ensureActive()
+        // tekst in een video zoeken we niet
+        val tekst = if (item.isVideo) "" else try {
+            val foto = laadFoto(app.contentResolver, mediaUri(item.id, false), if (isDocument) DOCUMENT_PX else TEKST_PX)
+            lezer.lees(foto, isDocument).also { foto.recycle() }
+        } catch (fout: CancellationException) {
+            throw fout
+        } catch (fout: Exception) {
+            Log.w(TAG, "tekst op ${item.id} niet te lezen", fout)
+            ""
+        }
+        dao.zetTekst(item.id, normaliseer(tekst).take(LANGSTE_TEKST))
+        _voortgang.value = _voortgang.value.let { it.copy(gelezen = it.gelezen + 1) }
+    }
+
+    private var gemetenMs = 0L
+    private var gemetenStuks = 0
+
+    private fun wisTempo() {
+        gemetenMs = 0
+        gemetenStuks = 0
+        _voortgang.value = _voortgang.value.copy(msPerStuk = null)
+    }
+
+    /** Houdt het tempo bij, voor "nog ongeveer ... minuten". Oude metingen tellen steeds minder mee. */
+    private suspend fun <T> meet(stuks: Int, werk: suspend () -> T): T {
+        val begin = SystemClock.elapsedRealtime()
+        val uit = werk()
+        gemetenMs += SystemClock.elapsedRealtime() - begin
+        gemetenStuks += stuks
+        if (gemetenStuks >= MEET_STUKS) {
+            Log.i(TAG, "tempo: ${gemetenMs / gemetenStuks} ms per stuk, ${_voortgang.value.bekeken} bekeken, ${_voortgang.value.gelezen} gelezen")
+            _voortgang.value = _voortgang.value.copy(msPerStuk = gemetenMs / gemetenStuks.toFloat())
+            gemetenMs /= 2
+            gemetenStuks /= 2
+        }
+        return uit
     }
 
     /** De foto zelf, of bij een video om de paar seconden een beeld. */
@@ -133,30 +230,7 @@ class ZoekIndexeerder private constructor(context: Context) {
                 video.getScaledFrameAtTime(duur * 1000 * k / aantal, MediaMetadataRetriever.OPTION_CLOSEST, FOTO_PX, FOTO_PX)?.leesbaar()
             }
         }
-        fun kleur(b: Bitmap) = Integer.toHexString(Bitmap.createScaledBitmap(b, 1, 1, true).getPixel(0, 0))
-        Log.w(TAG, "FILM ${item.naam} aantal=$aantal rest=${rest.size} ${eerste.width}x${eerste.height} ${rest.map { "${it.width}x${it.height} ${kleur(it)}" }} eerste=${kleur(eerste)}")
         return listOf(eerste) + rest
-    }
-
-    private suspend fun leesTeksten(items: List<ZoekTaakItem>) {
-        TekstLezer(app).use { lezer ->
-            for (item in items) {
-                currentCoroutineContext().ensureActive()
-                if (!item.isVideo) {
-                    val tekst = try {
-                        lezer.lees(laadFoto(app.contentResolver, mediaUri(item.id, false), TEKST_PX))
-                    } catch (fout: CancellationException) {
-                        throw fout
-                    } catch (fout: Exception) {
-                        Log.w(TAG, "tekst op ${item.id} niet te lezen", fout)
-                        ""
-                    }
-                    if (tekst.isNotBlank()) Log.w(TAG, "GELEZEN ${item.naam}: $tekst")
-                    dao.zetTekst(item.id, normaliseer(tekst).take(LANGSTE_TEKST))
-                }
-                _voortgang.value = _voortgang.value.let { it.copy(gelezen = it.gelezen + 1) }
-            }
-        }
     }
 
     companion object {

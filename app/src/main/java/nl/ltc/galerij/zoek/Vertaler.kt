@@ -11,6 +11,8 @@ private const val LANGSTE_GROEP = 3
  */
 class Vertaler(private val woorden: Map<String, String>) {
 
+    fun kent(woord: String): Boolean = woord in woorden
+
     fun naarEngels(vraag: String): String {
         val delen = vraag.lowercase().split(' ', '\t', '\n', ',').filter { it.isNotBlank() }
         val uit = ArrayList<String>()

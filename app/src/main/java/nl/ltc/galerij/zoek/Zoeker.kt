@@ -125,25 +125,36 @@ class Zoeker private constructor(context: Context) {
         val opFoto = if (langste.isEmpty()) emptyMap() else dao.metTekst(langste).associate { it.id to it.tekst }
         if (alleenOpFoto) return kandidaten.filter { bevatAlles(opFoto[it.id].orEmpty(), woorden) }
         val mapNamen = HashMap<String, String>()
-        return kandidaten.filter { item ->
-            val map = mapNamen.getOrPut(item.map) { normaliseer(item.map.removePrefix("/storage/emulated/0/").replace('/', ' ')) }
-            bevatAlles("${normaliseer(item.naam)} $map ${opFoto[item.id].orEmpty()}", woorden)
+        fun naamEnMap(item: MediaItem) = normaliseer(item.naam) + " " +
+            mapNamen.getOrPut(item.map) { normaliseer(item.map.removePrefix("/storage/emulated/0/").replace('/', ' ')) }
+        val precies = kandidaten.filter { bevatAlles("${naamEnMap(it)} ${opFoto[it.id].orEmpty()}", woorden) }
+
+        // namen worden niet altijd foutloos gelezen; bij gewone woorden zou dit te veel onzin geven
+        val namen = woorden.filterTo(HashSet()) { w -> w.length >= KORTSTE_MET_FOUT && w.all { it.isLetter() } && !model().kent(w) }
+        if (namen.isEmpty()) return precies
+        val al = precies.mapTo(HashSet()) { it.id }
+        val teksten = dao.alleTeksten().associate { it.id to it.tekst }
+        return precies + kandidaten.filter { item ->
+            val gelezen = teksten[item.id]
+            gelezen != null && item.id !in al && woorden.all { w ->
+                (w in namen && lijktErop(gelezen, w)) || bevatAlles("${naamEnMap(item)} $gelezen", listOf(w))
+            }
         }
     }
+
+    private fun model(): TekstModel = tekstModel ?: TekstModel(app).also { tekstModel = it }
 
     private suspend fun opFoto(vraag: ZoekVraag, kandidaten: List<MediaItem>): List<MediaItem> {
         val alle = leesVectoren()
         if (alle.ids.isEmpty()) return emptyList()
         val scores = alle.scores(tekstVector(vraag.tekst))
-        android.util.Log.w("LtcZoek", "ZOEK ${vraag.tekst}: " + scores.indices.sortedByDescending { scores[it] }.take(12).joinToString { "${alle.ids[it]}=${"%.3f".format(scores[it])}" })
         val weg = if (vraag.zonder.isEmpty()) null else teVermijden(alle.scores(tekstVector(vraag.zonder)))
         val opId = kandidaten.associateBy { it.id }
         return kiesBeste(scores) { alle.ids[it] in opId && weg?.get(it) != true }.take(MEESTE_OP_FOTO).mapNotNull { opId[alle.ids[it]] }
     }
 
     private fun tekstVector(tekst: String): FloatArray = tekstVectoren[tekst] ?: run {
-        val model = tekstModel ?: TekstModel(app).also { tekstModel = it }
-        model.vector(tekst).also { tekstVectoren.put(tekst, it) }
+        model().vector(tekst).also { tekstVectoren.put(tekst, it) }
     }
 
     private suspend fun vergelijkbaar(voorbeeld: Voorbeeld, kandidaten: List<MediaItem>): List<MediaItem> {
@@ -188,7 +199,7 @@ class Zoeker private constructor(context: Context) {
     fun warmOp() {
         scope.launch {
             slot.withLock {
-                if (tekstModel == null) tekstModel = TekstModel(app)
+                model()
                 leesVectoren()
             }
         }

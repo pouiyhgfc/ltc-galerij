@@ -18,6 +18,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -26,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import nl.ltc.galerij.index.IndexDatabase
@@ -34,7 +36,7 @@ import nl.ltc.galerij.regels.Voorkeuren
 import nl.ltc.galerij.ui.alles.korteDatumTijd
 import nl.ltc.galerij.ui.mappen.formatteerAantal
 import nl.ltc.galerij.ui.theme.LtcKleuren
-import nl.ltc.galerij.ui.zoek.voortgangTekst
+import nl.ltc.galerij.ui.zoek.InlezenKaart
 import nl.ltc.galerij.zoek.ZoekIndexeerder
 import java.time.ZoneId
 
@@ -65,12 +67,26 @@ fun InstellingenScherm() {
     val appsInAlles by voorkeuren.appsInAlles.collectAsState()
     val vanApps by remember(dao) { dao.vanApps() }.collectAsState(initial = null)
 
+    // inlezen kan alleen met de app open; dan moet het scherm hier niet vanzelf uitgaan
+    val scherm = LocalView.current
+    DisposableEffect(scherm, zoekVoortgang.bezig) {
+        scherm.keepScreenOn = zoekVoortgang.bezig
+        onDispose { scherm.keepScreenOn = false }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 18.dp, vertical = 12.dp),
     ) {
+        InlezenKaart(
+            voortgang = zoekVoortgang,
+            uitleg = "Laat dit scherm open (het blijft aan) of leg je telefoon aan de lader. Documenten en bonnetjes gaan voor. " +
+                "Alles blijft op je telefoon.",
+        )
+
+        Spacer(modifier = Modifier.height(24.dp))
         Kop("Versie")
         Waarde(appVersie)
 
@@ -113,14 +129,6 @@ fun InstellingenScherm() {
                 Text("Volgorde toepassen")
             }
         }
-
-        Spacer(modifier = Modifier.height(24.dp))
-        Kop("Zoeken")
-        Text(
-            text = voortgangTekst(zoekVoortgang) + " Alles blijft op je telefoon.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = LtcKleuren.neutraal,
-        )
 
         Spacer(modifier = Modifier.height(24.dp))
         Kop("Foto's van WhatsApp, Telegram en LINE")

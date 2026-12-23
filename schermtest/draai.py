@@ -62,17 +62,18 @@ for _ in range(3): veeg(.5,.8,.5,.2,150,.3)
 time.sleep(1); foto('alles-gescrold')
 veeg(.5,.3,.5,.95,120,.4); veeg(.5,.3,.5,.95,120,1); foto('alles-boven')
 op('Instellingen',2); foto('instellingen')
-for k in range(40):
+for k in range(50):
     r = sh('shell','uiautomator','dump','/sdcard/u.xml', ok=False); x = sh('shell','cat','/sdcard/u.xml', ok=False) or ''
-    m = re.search(r'text="((?:Bekeken|Tekst gelezen|Alle )[^"]*)"', x); print(k, m.group(1) if m else None)
-    if m and m.group(1).startswith('Alle '): break
-    time.sleep(15)
+    m = re.findall(r'text="([^"]*(?: van |ingelezen|inlezen|ongeveer)[^"]*)"', x); print(k, m)
+    if k == 3: foto('instellingen-bezig')
+    if any('Alles is ingelezen' in t for t in m): break
+    time.sleep(12)
 print(sh('logcat','-d','-s','LtcZoek:V','AndroidRuntime:E','MlKitContext:V','TextRecognizer:V','DecoupledTextDelegate:V','native:E','tflite:E')[:9000]); foto('instellingen-klaar'); sh('shell','input','keyevent','4'); time.sleep(1)
 op('Zoeken',3); foto('zoek-begin')
 def zoek_op(tekst):
     sh('shell','input','text',tekst.replace(' ','%s').replace("'", "\\'")); time.sleep(4); sh('shell','input','keyevent','66'); time.sleep(2); foto('zoek-'+tekst.replace(' ','-'))
-for t in ('koffie','raket','eten taipei'):
-    zoek_op(t); time.sleep(6); foto('later-'+t.replace(' ','-')); op('Wissen',1.5)
+for t in ('bouziani','bouzianl','oosterhuis pieter','kadiri','paspoort','kat'):
+    zoek_op(t); time.sleep(5); foto('later-'+t.replace(' ','-')); op('Wissen',1.5)
 sh('shell','input','keyevent','4'); time.sleep(1); sh('shell','input','keyevent','4'); time.sleep(1); op('Kaart',12); foto('kaart'); op('Mappen',3); foto('mappen')
 print(sh('logcat','-d','-s','LtcZoek:V')[:9000])
 print(sh('shell','content','query','--uri','content://media/external/video/media','--projection','_id:_display_name:duration'))
