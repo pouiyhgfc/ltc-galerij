@@ -80,6 +80,7 @@ import androidx.media3.common.MediaItem as ExoMediaItem
 fun ViewerScherm(
     onTerug: () -> Unit,
     onBewerk: (Long) -> Unit,
+    onVergelijkbaar: (Long) -> Unit,
     onToonOpKaart: ((lat: Double, lon: Double) -> Unit)? = null,
 ) {
     val viewModel: ViewerViewModel = viewModel()
@@ -241,6 +242,7 @@ fun ViewerScherm(
                     } else {
                         null
                     },
+                    onVergelijkbaar = { onVergelijkbaar(item.id) },
                     onInfo = { toonInfo = true },
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
@@ -306,6 +308,7 @@ private val ACTIEBALK_HOOGTE = 72.dp
 private fun ActieBalk(
     onDelen: () -> Unit,
     onBewerk: (() -> Unit)?,
+    onVergelijkbaar: () -> Unit,
     onInfo: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -315,10 +318,11 @@ private fun ActieBalk(
             .background(LtcKleuren.vlak0.copy(alpha = 0.6f))
             .navigationBarsPadding()
             .height(ACTIEBALK_HOOGTE)
-            .padding(horizontal = 40.dp),
+            .padding(horizontal = 14.dp),
     ) {
         ActieKnop("Delen", R.drawable.ic_delen, onDelen, Modifier.weight(1f))
         if (onBewerk != null) ActieKnop("Bewerken", R.drawable.ic_bewerken, onBewerk, Modifier.weight(1f))
+        ActieKnop("Vergelijkbaar", R.drawable.ic_vergelijkbaar, onVergelijkbaar, Modifier.weight(1f))
         ActieKnop("Info", R.drawable.ic_info, onInfo, Modifier.weight(1f))
     }
 }

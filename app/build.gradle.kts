@@ -53,6 +53,11 @@ android {
         compose = true
     }
 
+    androidResources {
+        // het zoekmodel wordt rechtstreeks uit de app gelezen
+        noCompress += "onnx"
+    }
+
     packaging {
         resources {
             excludes += setOf(
@@ -102,5 +107,6 @@ dependencies {
     }
     implementation(libs.maplibre.android)
     implementation(libs.android.image.cropper)
+    implementation(libs.onnxruntime.android)
     testImplementation(libs.junit)
 }

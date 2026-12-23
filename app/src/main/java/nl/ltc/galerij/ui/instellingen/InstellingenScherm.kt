@@ -34,6 +34,8 @@ import nl.ltc.galerij.regels.Voorkeuren
 import nl.ltc.galerij.ui.alles.korteDatumTijd
 import nl.ltc.galerij.ui.mappen.formatteerAantal
 import nl.ltc.galerij.ui.theme.LtcKleuren
+import nl.ltc.galerij.ui.zoek.voortgangTekst
+import nl.ltc.galerij.zoek.ZoekIndexeerder
 import java.time.ZoneId
 
 @Composable
@@ -57,6 +59,7 @@ fun InstellingenScherm() {
     val wachtendeTijden by remember(dao) { dao.aantalWachtendeTijden() }.collectAsState(initial = 0)
     val bezig by indexeerder.bezig.collectAsState()
     val metadataBezig by indexeerder.metadataBezig.collectAsState()
+    val zoekVoortgang by remember(context) { ZoekIndexeerder.van(context).voortgang }.collectAsState()
     val scope = rememberCoroutineScope()
     val voorkeuren = remember(context) { Voorkeuren.van(context) }
     val appsInAlles by voorkeuren.appsInAlles.collectAsState()
@@ -110,6 +113,14 @@ fun InstellingenScherm() {
                 Text("Volgorde toepassen")
             }
         }
+
+        Spacer(modifier = Modifier.height(24.dp))
+        Kop("Zoeken")
+        Text(
+            text = voortgangTekst(zoekVoortgang) + " Alles blijft op je telefoon.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = LtcKleuren.neutraal,
+        )
 
         Spacer(modifier = Modifier.height(24.dp))
         Kop("Foto's van WhatsApp, Telegram en LINE")

@@ -15,6 +15,12 @@
 | MapLibre Native Android | github.com/maplibre/maplibre-native | BSD-2-Clause | kaart en clustering |
 | OpenFreeMap | openfreemap.org | ODbL (OpenStreetMap) | online kaarttegels |
 | Android Image Cropper | github.com/CanHub/Android-Image-Cropper | Apache-2.0 | bijsnijkader in foto-editor |
+| SigLIP 2 B/16-224 | huggingface.co/google/siglip2-base-patch16-224 | Apache-2.0 | zoeken op wat er op een foto staat; zelf verkleind, zie `docs/zoeken-onderzoek.md` |
+| PP-OCRv5 mobile | github.com/PaddlePaddle/PaddleOCR | Apache-2.0 | tekst op foto's lezen; ook de instellingen van DBPostProcess |
+| GeoNames | geonames.org | CC BY 4.0 | plaatsnamen (steden vanaf 5.000 inwoners) |
+| PicQuery | github.com/greyovo/PicQuery | MIT | alleen de aanpak: CLIP met ONNX Runtime op Android |
+| ONNX Runtime Android | github.com/microsoft/onnxruntime | MIT | draait het zoekmodel |
+| FrequencyWords (nl) + opus-mt-nl-en | github.com/hermitdave/FrequencyWords, huggingface.co/Helsinki-NLP | CC-BY-SA-4.0 (lijst), Apache-2.0 (model) | woordenlijst Nederlands naar Engels; eigen verbeteringen in branch `zoekmodel` |
 | JUnit 4 | junit.org | EPL-1.0 | alleen tests |
 
 Bij code die is overgenomen uit ReFra (Apache-2.0) of Aves (BSD-3) staat een bronregel in de code.
