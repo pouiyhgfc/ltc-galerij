@@ -86,6 +86,8 @@ fun BewerkScherm(
 
     LaunchedEffect(staat.live.uitsnede, bijsnijdVoorbeeld) {
         val b = bijsnijdVoorbeeld ?: return@LaunchedEffect
+        // net gedraaid: wachten tot de foto ook gedraaid getekend is, anders klopt de verhouding even niet
+        if (getekendBijsnijden?.kwartslagen != staat.live.kwartslagen) return@LaunchedEffect
         val isStaand = b.height > b.width
         if (verhouding != Verhouding.VRIJ &&
             !pastBijVerhouding(staat.live.uitsnede, b.width, b.height, verhouding, isStaand)

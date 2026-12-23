@@ -9,6 +9,7 @@ import org.maplibre.android.style.layers.BackgroundLayer
 import org.maplibre.android.style.layers.CircleLayer
 import org.maplibre.android.style.layers.FillLayer
 import org.maplibre.android.style.layers.LineLayer
+import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory
 import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonOptions
@@ -32,6 +33,13 @@ private val GRENS = Color(0xFF5A5B63).toArgb()
 private val PLAATS = Color(0xFFB4B4BA).toArgb()
 private val LANDNAAM = Color(0xFFE2E2E6).toArgb()
 
+/** Nederlandse naam, anders de naam in ons schrift, anders zoals hij daar heet. */
+private val NEDERLANDSE_NAAM: Expression = Expression.coalesce(
+    Expression.get("name:nl"),
+    Expression.get("name:latin"),
+    Expression.get("name"),
+)
+
 /** De donkere OpenFreeMap-stijl is bijna helemaal zwart; dit maakt hem leesbaar. */
 internal fun kleurKaart(stijl: Style) {
     for (laag in stijl.layers) {
@@ -45,13 +53,18 @@ internal fun kleurKaart(stijl: Style) {
             }
             is LineLayer -> when {
                 id == "waterway" -> laag.setProperties(PropertyFactory.lineColor(WATER))
+                id == "boundary_state" -> laag.setProperties(PropertyFactory.visibility(Property.NONE))
                 id.startsWith("boundary") -> laag.setProperties(PropertyFactory.lineColor(GRENS))
                 id.startsWith("highway") && !id.endsWith("casing") -> laag.setProperties(PropertyFactory.lineColor(WEG))
             }
             is SymbolLayer -> when {
-                id.startsWith("place_country") ->
-                    laag.setProperties(PropertyFactory.textColor(LANDNAAM), PropertyFactory.textHaloColor(LAND))
-                id.startsWith("place") || id.startsWith("highway_name") ->
+                id == "place_state" -> laag.setProperties(PropertyFactory.visibility(Property.NONE))
+                id.startsWith("place") -> laag.setProperties(
+                    PropertyFactory.textField(NEDERLANDSE_NAAM),
+                    PropertyFactory.textColor(if (id.startsWith("place_country")) LANDNAAM else PLAATS),
+                    PropertyFactory.textHaloColor(LAND),
+                )
+                id.startsWith("highway_name") ->
                     laag.setProperties(PropertyFactory.textColor(PLAATS), PropertyFactory.textHaloColor(LAND))
             }
         }
