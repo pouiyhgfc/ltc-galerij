@@ -1,7 +1,8 @@
 package nl.ltc.galerij.regels
 
 /**
- * Verbergt mappen van WhatsApp, Telegram en LINE, behalve alles onder de Fotobibliotheek.
+ * Houdt mappen van WhatsApp, Telegram en LINE uit Alles en Kaart, behalve alles onder de Fotobibliotheek.
+ * Onder Mappen staan ze wel, in een eigen blok.
  * Overgenomen uit taak T-04 van de vroegere Aves-fork (zelfde regel en testgevallen).
  */
 object Verbergregel {

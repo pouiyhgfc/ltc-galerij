@@ -35,7 +35,7 @@ data class KaartPunt(
 abstract class IndexDao {
     // ---- lezen (schermen) ----
 
-    @Query("SELECT * FROM media ORDER BY momentUtc DESC, id DESC")
+    @Query("SELECT * FROM media WHERE verborgen = 0 ORDER BY momentUtc DESC, id DESC")
     abstract fun alles(): PagingSource<Int, MediaItem>
 
     /** alleen deze map zelf, zonder submappen */
@@ -43,7 +43,7 @@ abstract class IndexDao {
     abstract fun inMap(map: String): PagingSource<Int, MediaItem>
 
     /** zelfde volgorde als [alles]; voor de viewer */
-    @Query("SELECT id FROM media ORDER BY momentUtc DESC, id DESC")
+    @Query("SELECT id FROM media WHERE verborgen = 0 ORDER BY momentUtc DESC, id DESC")
     abstract suspend fun idsAlles(): List<Long>
 
     /** zelfde volgorde als [inMap]; voor de viewer */
@@ -53,7 +53,7 @@ abstract class IndexDao {
     @Query("SELECT * FROM media WHERE id = :id")
     abstract suspend fun item(id: Long): MediaItem?
 
-    @Query("SELECT id, lat, lon, momentUtc FROM media WHERE lat IS NOT NULL AND lon IS NOT NULL ORDER BY momentUtc DESC, id DESC")
+    @Query("SELECT id, lat, lon, momentUtc FROM media WHERE verborgen = 0 AND lat IS NOT NULL AND lon IS NOT NULL ORDER BY momentUtc DESC, id DESC")
     abstract fun kaartPunten(): Flow<List<KaartPunt>>
 
     @Query("SELECT * FROM media WHERE id IN (:ids) ORDER BY momentUtc DESC, id DESC")

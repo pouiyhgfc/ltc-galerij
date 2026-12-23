@@ -14,6 +14,7 @@ import java.time.ZoneId
         Index("momentUtc"),
         Index("metadataGelezen"),
         Index("lat"),
+        Index("verborgen", "momentUtc"),
     ],
 )
 data class MediaItem(
@@ -37,6 +38,8 @@ data class MediaItem(
     val lat: Double? = null,
     val lon: Double? = null,
     val metadataGelezen: Boolean = false,
+    /** map van WhatsApp, Telegram of LINE: wel onder Mappen, niet in Alles en Kaart */
+    val verborgen: Boolean = false,
 )
 
 val MediaItem.effectiefMomentUtc: Long get() = opnameMomentUtc ?: momentUtc

@@ -95,10 +95,10 @@ fun InstellingenScherm() {
         }
 
         Spacer(modifier = Modifier.height(24.dp))
-        Kop("Verborgen mappen")
+        Kop("Foto's van andere apps")
         Text(
-            text = "Mappen van WhatsApp, Telegram en LINE worden overgeslagen, " +
-                "behalve alles onder Pictures/Fotobibliotheek.",
+            text = "WhatsApp, Telegram en LINE staan onder Mappen, in een eigen blok. " +
+                "In Alles en op de Kaart staan ze niet.",
             style = MaterialTheme.typography.bodyMedium,
             color = LtcKleuren.tekst,
         )

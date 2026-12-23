@@ -82,6 +82,7 @@ Verder zijn er geen knoppen.
 
 ## 7. Regels
 - **Verbergregel** (overgenomen uit T-04 van de fork; daar ook de Dart-versie en de tests):
+  - Sinds 23 dec: verborgen betekent niet in Alles en Kaart. Onder Mappen staan deze mappen wel, in het blok "Van andere apps".
   - Een pad is verborgen als een van de segmenten `(^|[^a-z0-9])(whatsapp|telegram)` of `(^|[^a-z0-9])line([^a-z0-9]|$)` bevat, hoofdletterongevoelig.
   - **Uitzondering:** alles op of onder `/storage/emulated/0/Pictures/Fotobibliotheek` (hoofdletterongevoelig) blijft zichtbaar. `FotobibliotheekBackup` valt daar niet onder.
   - **Verborgen** moeten zijn: `Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Images`, `Pictures/WhatsApp Images`, `Pictures/whatsapp`, `DCIM/LINE`, `Pictures/LINE_MOVIE`, `Android/media/jp.naver.line.android/files`, `Pictures/Telegram`, `Pictures/Telegram Images`, `Android/media/org.telegram.messenger/Telegram/Telegram Video`, `Pictures/FotobibliotheekBackup/WhatsApp`.

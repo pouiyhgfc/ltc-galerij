@@ -22,13 +22,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import nl.ltc.galerij.regels.Verbergregel
 import nl.ltc.galerij.tijd.LuiTimeshapeZoeker
 import nl.ltc.galerij.tijd.MetadataLezer
 import nl.ltc.galerij.tijd.bepaalTijd
 
 /**
- * Houdt de index gelijk aan MediaStore. Leest alleen; verborgen mappen ([Verbergregel]) komen er niet in.
+ * Houdt de index gelijk aan MediaStore. Leest alleen.
  * Eén gedeelde instantie per app: [van].
  */
 class Indexeerder private constructor(context: Context) {
@@ -64,7 +63,7 @@ class Indexeerder private constructor(context: Context) {
 
                 if (opnieuw) {
                     metadataJob?.cancelAndJoin()
-                    dao.vervangAlles(lezer.lees().map { it.naarItem() }.filterNot { Verbergregel.isVerborgen(it.map) })
+                    dao.vervangAlles(lezer.lees().map { it.naarItem() })
                 } else {
                     stapsgewijs(laatste)
                     dao.pasOpnameTijdenToe()
@@ -133,13 +132,11 @@ class Indexeerder private constructor(context: Context) {
     }
 
     private suspend fun stapsgewijs(laatste: Long) {
-        val (verborgen, nieuw) = lezer.lees(sinds = laatste).map { it.naarItem() }
-            .partition { Verbergregel.isVerborgen(it.map) }
+        val nieuw = lezer.lees(sinds = laatste).map { it.naarItem() }
         val inIndex = dao.alleIds().toHashSet()
         val opTelefoon = lezer.alleIds()
-        // weg: verdwenen of in de prullenbak, of verplaatst naar een verborgen map
+        // weg: verdwenen of in de prullenbak
         val weg = inIndex.filterTo(HashSet()) { it !in opTelefoon }
-        verborgen.mapNotNullTo(weg) { it.id.takeIf { id -> id in inIndex } }
         if (nieuw.isEmpty() && weg.isEmpty()) return
 
         // ook de oude map van verplaatste of verwijderde items opnieuw tellen
