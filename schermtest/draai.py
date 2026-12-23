@@ -15,7 +15,7 @@ def graden(x):
     x = abs(x); g = int(x); m = int((x-g)*60); return (float(g), float(m), round(((x-g)*60-m)*60, 2))
 os.makedirs('dcim', exist_ok=True); os.makedirs('wa', exist_ok=True); t = dt.datetime(2026,12,20,16,42); n = 0
 for land, la, lo, sp, aantal in plekken:
-    for _ in range(max(2, aantal//10)):
+    for _ in range(1):
         t -= dt.timedelta(hours=r.uniform(1,30)); n += 1; f = r.choice(fotos)
         a, o = la + r.gauss(0, sp/3), lo + r.gauss(0, sp/3); s = t.strftime('%Y:%m:%d %H:%M:%S').encode()
         ex = Image.Exif(); ex[271] = 'Xiaomi'; ex.get_ifd(34665).update({36867: s.decode(), **({36881: '+08:00'} if land in ('TW','JP') else {})})
@@ -71,10 +71,9 @@ print(sh('logcat','-d','-s','LtcZoek:V','AndroidRuntime:E','MlKitContext:V','Tex
 op('Zoeken',3); foto('zoek-begin')
 def zoek_op(tekst):
     sh('shell','input','text',tekst.replace(' ','%s').replace("'", "\\'")); time.sleep(4); sh('shell','input','keyevent','66'); time.sleep(2); foto('zoek-'+tekst.replace(' ','-'))
-for t in ('kat','motor','koffie','trein','2580','12,50','korenaar','2026','vuurwerk','raket zonder mensen','eten taipei','tempel japan december','station','whatsapp'):
+for t in ('koffie','raket zonder mensen','tempel japan','mens zonder raket'):
     zoek_op(t); op('Wissen',1.5)
-op('Datum',2); foto('filter-datum'); op('Kies dagen…',2); foto('filter-dagen'); op('Terug',1.5)
-op('Land',2); foto('filter-land'); op('Japan',3); foto('zoek-land-japan')
-tik(.5,.5,3); foto('zoek-viewer'); op('Vergelijkbaar',5); foto('zoek-vergelijkbaar')
+print(sh('logcat','-d','-s','LtcZoek:V')[:9000])
+print(sh('shell','content','query','--uri','content://media/external/video/media','--projection','_id:_display_name:duration'))
 
 log = sh('logcat','-d','-v','brief'); open(f'{UIT}/log.txt','w').write('\n'.join(l for l in log.splitlines() if re.search(r'AndroidRuntime|LtcZoek|LtcKaart|LtcTijdzone|nl\.ltc|FATAL|Mbgl|zstd', l))[-60000:])

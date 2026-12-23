@@ -133,6 +133,8 @@ class ZoekIndexeerder private constructor(context: Context) {
                 video.getScaledFrameAtTime(duur * 1000 * k / aantal, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, FOTO_PX, FOTO_PX)?.leesbaar()
             }
         }
+        fun kleur(b: Bitmap) = Integer.toHexString(Bitmap.createScaledBitmap(b, 1, 1, true).getPixel(0, 0))
+        Log.w(TAG, "FILM ${item.naam} aantal=$aantal rest=${rest.size} ${eerste.width}x${eerste.height} ${rest.map { "${it.width}x${it.height} ${kleur(it)}" }} eerste=${kleur(eerste)}")
         return listOf(eerste) + rest
     }
 

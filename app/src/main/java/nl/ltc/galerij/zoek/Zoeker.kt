@@ -135,6 +135,7 @@ class Zoeker private constructor(context: Context) {
         val alle = leesVectoren()
         if (alle.ids.isEmpty()) return emptyList()
         val scores = alle.scores(tekstVector(vraag.tekst))
+        android.util.Log.w("LtcZoek", "ZOEK ${vraag.tekst}: " + scores.indices.sortedByDescending { scores[it] }.take(12).joinToString { "${alle.ids[it]}=${"%.3f".format(scores[it])}" })
         val weg = if (vraag.zonder.isEmpty()) null else teVermijden(alle.scores(tekstVector(vraag.zonder)))
         val opId = kandidaten.associateBy { it.id }
         return kiesBeste(scores) { alle.ids[it] in opId && weg?.get(it) != true }.take(MEESTE_OP_FOTO).mapNotNull { opId[alle.ids[it]] }
