@@ -14,13 +14,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
@@ -83,6 +84,7 @@ import nl.ltc.galerij.zoek.ZoekVraag
 
 private val VOORBEELDEN = listOf("zonsondergang", "eten", "kat", "trein", "nachtmarkt", "bergen", "bonnetje", "schermafbeelding vorige maand")
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ZoekScherm(onTerug: () -> Unit, onOpen: (id: Long) -> Unit) {
     val viewModel: ZoekViewModel = viewModel()
@@ -94,6 +96,22 @@ fun ZoekScherm(onTerug: () -> Unit, onOpen: (id: Long) -> Unit) {
     val focus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     var open by remember { mutableStateOf<Filter?>(null) }
+    // het paneel pas openen als het toetsenbord weg is, anders krijgt het de verkeerde hoogte
+    var straksOpen by remember { mutableStateOf<Filter?>(null) }
+    val toetsenbord = WindowInsets.isImeVisible
+    LaunchedEffect(straksOpen, toetsenbord) {
+        if (straksOpen != null && !toetsenbord) {
+            open = straksOpen
+            straksOpen = null
+        }
+    }
+    var naarVeld by remember { mutableStateOf(false) }
+    LaunchedEffect(naarVeld) {
+        if (naarVeld) {
+            focus.requestFocus()
+            naarVeld = false
+        }
+    }
 
     val kiesFoto = rememberLauncherForActivityResult(PickVisualMedia()) { uri ->
         if (uri != null) viewModel.kiesVoorbeeld(Voorbeeld.Gekozen(uri))
@@ -109,8 +127,7 @@ fun ZoekScherm(onTerug: () -> Unit, onOpen: (id: Long) -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(LtcKleuren.vlak0)
-            .statusBarsPadding(),
+            .background(LtcKleuren.vlak0),
     ) {
         ZoekVeld(
             invoer = invoer,
@@ -121,6 +138,7 @@ fun ZoekScherm(onTerug: () -> Unit, onOpen: (id: Long) -> Unit) {
             onWis = {
                 viewModel.typ("")
                 viewModel.kiesVoorbeeld(null)
+                naarVeld = true
             },
             onKiesFoto = { kiesFoto.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) },
             onZoek = { focusManager.clearFocus() },
@@ -129,7 +147,7 @@ fun ZoekScherm(onTerug: () -> Unit, onOpen: (id: Long) -> Unit) {
             vraag = vraag,
             onOpen = {
                 focusManager.clearFocus()
-                open = it
+                straksOpen = it
             },
         )
 

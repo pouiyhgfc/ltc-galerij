@@ -22,7 +22,7 @@ import java.time.Instant
 
 private const val MEESTE_OP_FOTO = 300
 private const val MEESTE_VERGELIJKBAAR = 90
-private const val VERGELIJKBAAR = 0.6f
+private const val VERGELIJKBAAR = 0.7f
 private const val SCHERMAFBEELDING_MAP = "screenshot"
 
 /** Een foto om vergelijkbare foto's bij te zoeken. */

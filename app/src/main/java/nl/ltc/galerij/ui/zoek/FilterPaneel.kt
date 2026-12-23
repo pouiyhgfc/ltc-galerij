@@ -14,12 +14,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DateRangePicker
+import androidx.compose.material3.DateRangePickerState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDateRangePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -47,6 +47,8 @@ import java.time.ZoneOffset
 import java.time.format.TextStyle
 import java.util.Locale
 
+private val NEDERLANDS = Locale.forLanguageTag("nl-NL")
+
 enum class Filter(val label: String) {
     DATUM("Datum"),
     LAND("Land"),
@@ -57,7 +59,7 @@ enum class Filter(val label: String) {
     /** wat er nu gekozen of getypt is, of null */
     fun waarde(vraag: ZoekVraag): String? = when (this) {
         DATUM -> vraag.periode?.let(::periodeTekst)
-            ?: vraag.maand?.let { Month.of(it).getDisplayName(TextStyle.FULL, Locale.forLanguageTag("nl-NL")) }
+            ?: vraag.maand?.let { Month.of(it).getDisplayName(TextStyle.FULL, NEDERLANDS) }
         LAND -> landOfNiets(vraag.land)
         SOORT -> vraag.soort?.label
         MAP -> vraag.map?.substringAfterLast('/')
@@ -203,7 +205,8 @@ private fun Regel(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DagenKiezer(onKies: (Periode) -> Unit, onSluit: () -> Unit) {
-    val staat = rememberDateRangePickerState()
+    // vast Nederlands, net als de rest van de app
+    val staat = remember { DateRangePickerState(locale = NEDERLANDS) }
     val van = staat.selectedStartDateMillis
     val kleuren = DatePickerDefaults.colors(
         containerColor = LtcKleuren.vlak2,
@@ -236,7 +239,14 @@ private fun DagenKiezer(onKies: (Periode) -> Unit, onSluit: () -> Unit) {
         },
     ) {
         Box(modifier = Modifier.weight(1f)) {
-            DateRangePicker(state = staat, showModeToggle = false, title = null, colors = kleuren)
+            DateRangePicker(state = staat, showModeToggle = false, title = null, headline = {
+                Text(
+                    text = "Kies de eerste en de laatste dag",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = LtcKleuren.tekst,
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
+                )
+            }, colors = kleuren)
         }
     }
 }
