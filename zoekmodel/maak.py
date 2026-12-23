@@ -22,7 +22,7 @@ class Tekst(torch.nn.Module):
         h = s.m.text_model.embeddings(input_ids=ids)
         masker = torch.full((77,77), float('-inf')).triu(1)[None,None]
         for laag in s.m.text_model.encoder.layers:
-            h = laag(h, masker); h = h[0] if isinstance(h, tuple) else h
+            h = laag(h, attention_mask=None, causal_attention_mask=masker); h = h[0] if isinstance(h, tuple) else h
         h = s.m.text_model.final_layer_norm(h)
         v = s.m.text_projection(h[torch.arange(h.shape[0]), eind])
         return v / v.norm(dim=-1, keepdim=True)
