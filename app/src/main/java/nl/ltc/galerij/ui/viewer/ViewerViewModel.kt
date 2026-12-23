@@ -12,6 +12,7 @@ import kotlinx.coroutines.launch
 import nl.ltc.galerij.index.IndexDatabase
 import nl.ltc.galerij.index.MediaItem
 import nl.ltc.galerij.regels.Voorkeuren
+import nl.ltc.galerij.zoek.Zoeker
 
 class ViewerViewModel(
     app: Application,
@@ -33,6 +34,7 @@ class ViewerViewModel(
                 Bron.Alles -> dao.idsAlles(Voorkeuren.van(app).appsInAlles.value)
                 is Bron.Map -> dao.idsInMap(b.pad)
                 is Bron.Lijst -> b.ids
+                Bron.Zoek -> Zoeker.van(app).laatsteIds.ifEmpty { listOf(startId) }
             }
         }
     }

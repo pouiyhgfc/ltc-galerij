@@ -28,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -43,8 +44,12 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import nl.ltc.galerij.R
+import nl.ltc.galerij.index.IndexDatabase
 import nl.ltc.galerij.index.Indexeerder
 import nl.ltc.galerij.regels.Verbergregel
 import nl.ltc.galerij.toegang.ToegangScherm
@@ -61,6 +66,9 @@ import nl.ltc.galerij.ui.structuur.StructuurScherm
 import nl.ltc.galerij.ui.theme.LtcKleuren
 import nl.ltc.galerij.ui.viewer.Bron
 import nl.ltc.galerij.ui.viewer.ViewerScherm
+import nl.ltc.galerij.ui.zoek.ZoekScherm
+import nl.ltc.galerij.zoek.ZoekIndexeerder
+import nl.ltc.galerij.zoek.ZoekTaak
 
 private const val ROUTE_INSTELLINGEN = "instellingen"
 
@@ -83,6 +91,23 @@ fun LtcApp() {
         onDispose { indexeerder.stopVolgen() }
     }
 
+    // foto's bekijken voor het zoeken: zolang de app open is, en anders aan de lader
+    val zoekIndexeerder = remember { ZoekIndexeerder.van(context) }
+    LifecycleStartEffect(zoekIndexeerder) {
+        ZoekTaak.annuleer(context)
+        val werk = scope.launch {
+            IndexDatabase.van(context).dao().aantalItems().distinctUntilChanged().collectLatest { aantal ->
+                delay(3_000)
+                if (aantal > 0) zoekIndexeerder.start()
+            }
+        }
+        onStopOrDispose {
+            werk.cancel()
+            zoekIndexeerder.stop()
+            if (!zoekIndexeerder.voortgang.value.klaar) ZoekTaak.plan(context)
+        }
+    }
+
     val navController = rememberNavController()
     var kaartDoel by remember { mutableStateOf<KaartDoel?>(null) }
     val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -90,6 +115,7 @@ fun LtcApp() {
     val isInstellingen = currentDestination?.route == ROUTE_INSTELLINGEN
     val huidigeRoute = currentDestination?.route
     val isViewer = huidigeRoute?.contains("/viewer") == true || huidigeRoute?.contains("/bewerken") == true
+    val isZoeken = huidigeRoute?.contains("/zoek") == true
     val actieveTab = Tab.entries.firstOrNull { tab ->
         currentDestination?.hierarchy?.any { it.route == tab.route } == true
     }
@@ -97,7 +123,7 @@ fun LtcApp() {
     Scaffold(
         containerColor = LtcKleuren.vlak0,
         topBar = {
-            if (!isViewer) {
+            if (!isViewer && !isZoeken) {
                 val mapNaam = if (huidigeRoute?.startsWith("mappen/map") == true) {
                     navBackStackEntry?.arguments?.getString("pad")?.substringAfterLast('/')
                 } else {
@@ -113,6 +139,11 @@ fun LtcApp() {
                         { navController.popBackStack() }
                     } else {
                         null
+                    },
+                    onZoek = if (isInstellingen) {
+                        null
+                    } else {
+                        { navController.navigate("${(actieveTab ?: Tab.ALLES).route}/zoek") { launchSingleTop = true } }
                     },
                     onInstellingen = if (isInstellingen) {
                         null
@@ -282,6 +313,7 @@ fun LtcApp() {
                                     launchSingleTop = true
                                 }
                             },
+                            onVergelijkbaar = { id -> navController.navigate("${tab.route}/zoek?lijkt=$id") },
                             onToonOpKaart = { lat, lon ->
                                 kaartDoel = KaartDoel(lat, lon, (kaartDoel?.volgnummer ?: 0) + 1)
                                 if (tab == Tab.KAART) {
@@ -304,6 +336,20 @@ fun LtcApp() {
                         )
                     }
                     composable(
+                        route = "${tab.route}/zoek?lijkt={lijkt}",
+                        arguments = listOf(
+                            navArgument("lijkt") {
+                                type = NavType.LongType
+                                defaultValue = -1L
+                            },
+                        ),
+                    ) {
+                        ZoekScherm(
+                            onTerug = { navController.popBackStack() },
+                            onOpen = { id -> navController.navigate("${tab.route}/viewer?bron=${Bron.Zoek.routeWaarde()}&id=$id") },
+                        )
+                    }
+                    composable(
                         route = "${tab.route}/bewerken?id={id}",
                         arguments = listOf(
                             navArgument("id") { type = NavType.LongType },
@@ -322,11 +368,12 @@ fun LtcApp() {
     }
 }
 
-/** Grote titel links, instellingen rechts; met een terugknop in een map en in Instellingen. */
+/** Grote titel links, zoeken en instellingen rechts; met een terugknop in een map en in Instellingen. */
 @Composable
 private fun SchermKop(
     titel: String,
     onTerug: (() -> Unit)?,
+    onZoek: (() -> Unit)?,
     onInstellingen: (() -> Unit)?,
 ) {
     Row(
@@ -354,6 +401,15 @@ private fun SchermKop(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
+        if (onZoek != null) {
+            IconButton(onClick = onZoek) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_zoeken),
+                    contentDescription = "Zoeken",
+                    tint = LtcKleuren.tekst,
+                )
+            }
+        }
         if (onInstellingen != null) {
             IconButton(onClick = onInstellingen) {
                 Icon(
