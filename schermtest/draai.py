@@ -1,9 +1,11 @@
 """Zet voorbeeldfoto's op de emulator, loopt de app door en maakt schermafbeeldingen."""
-import glob, os, random, re, subprocess, time, datetime as dt, shutil
+import functools, glob, os, random, re, subprocess, time, datetime as dt, shutil
 import piexif
+print = functools.partial(print, flush=True)
 UIT = 'schermbeelden'; os.makedirs(UIT, exist_ok=True)
 def sh(*a, ok=True, bytes_=False):
-    r = subprocess.run(['adb', *a], capture_output=True)
+    try: r = subprocess.run(['adb', *a], capture_output=True, timeout=90)
+    except subprocess.TimeoutExpired: print('TE LANG', a[:4]); return b'' if bytes_ else ''
     if ok and r.returncode: print('LET OP', a, r.stderr[-300:])
     return r.stdout if bytes_ else r.stdout.decode(errors='ignore')
 r = random.Random(1); fotos = sorted(glob.glob('schermtest/fotos/*.jpg'))
