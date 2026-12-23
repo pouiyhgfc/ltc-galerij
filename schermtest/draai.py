@@ -77,5 +77,7 @@ if tabs['Kaart']:
         tik(.5,y,6)
     foto('kaart-paneel')
     sh('shell','input','keyevent','4'); time.sleep(2); tik(*tabs['Alles'] if 'Alles' in tabs else (.12,.94),3); tik(*tabs['Kaart'],3); foto('kaart-terug')
+    for k in range(3):
+        tik(.12,.94,3); tik(*tabs['Kaart'],4); foto(f'kaart-terug{k}')
 
 log = sh('logcat','-d','-v','brief'); open(f'{UIT}/log.txt','w').write('\n'.join(l for l in log.splitlines() if re.search(r'AndroidRuntime|LtcProef|LtcKaart|LtcTijdzone|nl\.ltc|FATAL|Mbgl|zstd', l))[-60000:])
