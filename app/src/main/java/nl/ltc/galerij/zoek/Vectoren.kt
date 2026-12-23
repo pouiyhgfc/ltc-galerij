@@ -21,6 +21,13 @@ fun pakIn(vector: FloatArray): ByteArray {
 fun losseBeelden(rij: ByteArray): List<ByteArray> =
     List(rij.size / (VECTOR_LENGTE + 4)) { rij.copyOfRange(it * (VECTOR_LENGTE + 4), (it + 1) * (VECTOR_LENGTE + 4)) }
 
+/** Hoe goed een ingepakt beeld bij [vector] past. */
+fun past(beeld: ByteArray, vector: FloatArray): Float {
+    var som = 0f
+    for (i in vector.indices) som += vector[i] * beeld[i]
+    return som * ByteBuffer.wrap(beeld).getFloat(beeld.size - 4)
+}
+
 /** Alle beeldvectoren in het geheugen; [beelden] heeft per id een of meer beelden. */
 class Vectoren(val ids: LongArray, private val beelden: List<List<ByteArray>>) {
     private val schalen = beelden.map { rij -> FloatArray(rij.size) { ByteBuffer.wrap(rij[it]).getFloat(rij[it].size - 4) } }

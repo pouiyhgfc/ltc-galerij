@@ -9,7 +9,10 @@ import android.content.Context
 
 private const val TAAK_NUMMER = 1
 
-/** Maakt het bekijken van foto's af als de telefoon aan de lader ligt en de app dicht is. */
+/**
+ * Gaat verder met inlezen als de app dicht is. Android geeft hier steeds een stukje tijd voor, en aan de lader
+ * vrijwel onbeperkt. Bij een bijna lege accu wacht hij.
+ */
 class ZoekTaak : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         ZoekIndexeerder.van(this).start { jobFinished(params, false) }
@@ -24,7 +27,9 @@ class ZoekTaak : JobService() {
     companion object {
         fun plan(context: Context) {
             val taak = JobInfo.Builder(TAAK_NUMMER, ComponentName(context, ZoekTaak::class.java))
-                .setRequiresCharging(true)
+                .setRequiresBatteryNotLow(true)
+                // na een onderbreking snel weer verder, in plaats van steeds langer te wachten
+                .setBackoffCriteria(60_000, JobInfo.BACKOFF_POLICY_LINEAR)
                 .build()
             context.getSystemService(JobScheduler::class.java).schedule(taak)
         }

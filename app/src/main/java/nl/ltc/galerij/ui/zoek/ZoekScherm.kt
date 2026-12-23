@@ -177,7 +177,7 @@ fun ZoekScherm(onTerug: () -> Unit, onOpen: (id: Long) -> Unit) {
                 tekst = if (voortgang.klaar) {
                     "Probeer een ander woord of haal een filter weg."
                 } else {
-                    "Nog niet alle foto's zijn bekeken. ${voortgangTekst(voortgang)}"
+                    "Nog niet alles is ingelezen. ${voortgangTekst(voortgang)}"
                 },
             )
             else -> Resultaten(
@@ -356,10 +356,9 @@ private fun Beginscherm(voortgang: ZoekVoortgang, onVoorbeeld: (String) -> Unit)
             VOORBEELDEN.forEach { tekst -> Keuzeknop(tekst = tekst, gekozen = false, onClick = { onVoorbeeld(tekst) }) }
         }
         if (!voortgang.klaar) {
-            Text(
-                text = voortgangTekst(voortgang),
-                style = MaterialTheme.typography.bodyMedium,
-                color = LtcKleuren.neutraal,
+            InlezenKaart(
+                voortgang = voortgang,
+                uitleg = "Tot dat klaar is, vind je nog niet alles.",
                 modifier = Modifier.padding(top = 24.dp),
             )
         }
@@ -369,9 +368,7 @@ private fun Beginscherm(voortgang: ZoekVoortgang, onVoorbeeld: (String) -> Unit)
 /** Hoe ver het bekijken van de foto's is. */
 internal fun voortgangTekst(v: ZoekVoortgang): String = when {
     v.totaal == 0 -> "Foto's worden zo bekeken."
-    v.bekeken < v.totaal -> "Bekeken: ${formatteerAantal(v.bekeken)} van ${formatteerAantal(v.totaal)}. Dit gaat vanzelf verder."
-    v.gelezen < v.totaal -> "Tekst gelezen: ${formatteerAantal(v.gelezen)} van ${formatteerAantal(v.totaal)}. Dit gaat vanzelf verder."
-    else -> "Alle ${formatteerAantal(v.totaal)} foto's en video's zijn bekeken."
+    else -> "Bekeken: ${formatteerAantal(v.bekeken)}, tekst gelezen: ${formatteerAantal(v.gelezen)} van ${formatteerAantal(v.totaal)}. Dit gaat vanzelf verder."
 }
 
 @Composable
