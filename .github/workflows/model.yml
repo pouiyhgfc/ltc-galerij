@@ -11,7 +11,9 @@ jobs:
         with: { python-version: '3.12' }
       - run: |
           pip install -q torch --index-url https://download.pytorch.org/whl/cpu
-          pip install -q "transformers<5" onnx onnxruntime sentencepiece sacremoses pillow protobuf
+          pip install -q "transformers<5" onnx onnxruntime sentencepiece pillow protobuf
+          python -m venv venv; venv/bin/pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          venv/bin/pip install -q 'optimum[onnxruntime]' sentencepiece sacremoses protobuf
       - run: set -o pipefail; mkdir -p uit; python zoekmodel/maak.py 2>&1 | tee uit/verslag.txt
       - if: always()
         env: { GH_TOKEN: "${{ github.token }}" }

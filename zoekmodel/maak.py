@@ -49,15 +49,7 @@ def woorden():
     eigen = dict((l.rstrip('\n').split('\t')+[''])[:2] for l in open('zoekmodel/eigen_woorden.tsv', encoding='utf8') if l.strip())
     ruw = urllib.request.urlopen('https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/nl/nl_50k.txt').read().decode()
     lijst = [r.split()[0] for r in ruw.splitlines()]; lijst = [w for w in lijst if re.fullmatch(r"[a-zà-ÿ][a-zà-ÿ\-]{2,}", w) and w not in eigen][:40000]
-    from transformers import MarianMTModel, MarianTokenizer
-    n = 'Helsinki-NLP/opus-mt-nl-en'; t = MarianTokenizer.from_pretrained(n); mt = MarianMTModel.from_pretrained(n).eval(); uit = {}
-    lijst_s = sorted(lijst, key=len)
-    with torch.no_grad():
-        for i in range(0, len(lijst_s), 256):
-            d = lijst_s[i:i+256]; g = mt.generate(**t(d, return_tensors='pt', padding=True), num_beams=1, do_sample=False, max_new_tokens=12)
-            for w, v in zip(d, t.batch_decode(g, skip_special_tokens=True)):
-                v = re.sub(r"[^a-z0-9' \-]", '', v.lower()).strip(); v = re.sub(r'\s+', ' ', v)
-                if v and v != w and len(v.split()) <= 4: uit[w] = v
+    json.dump(lijst, open('lijst.json','w')); import subprocess; subprocess.run(['venv/bin/python','zoekmodel/vertaal.py'], check=True); uit = json.load(open('vertaald.json'))
     print('vertaald', len(uit), 'eigen', len(eigen)); print({w: uit.get(w) for w in ('giraf','vork','klok','teddybeer','olifant','schaar','wandelstok','bergtop','brandweer','gitaar','schaduw','zebra','surfplank')})
     return eigen, uit
 
