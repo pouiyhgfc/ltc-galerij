@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.toArgb
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import nl.ltc.galerij.index.IndexDatabase
@@ -27,6 +28,9 @@ const val FOTO_ICOON = "foto-"
 fun idUitIcoonNaam(naam: String): Long? =
     if (naam.startsWith(FOTO_ICOON)) naam.removePrefix(FOTO_ICOON).toDoubleOrNull()?.toLong() else null
 
+/** Een paar beelden lang, zodat de kaart het lege vakje heeft verwerkt voordat de foto komt. */
+private const val LEEG_VAKJE_MS = 100L
+
 /** Gelezen vakjes; blijven bewaard als je de kaart verlaat. Ongeveer 80 kB per stuk. */
 private val gelezen = LruCache<Long, Bitmap>(250)
 
@@ -36,6 +40,7 @@ private val gelezen = LruCache<Long, Bitmap>(250)
  *
  * Het lege vakje is met opzet één pixel kleiner: MapLibre deelt zijn plaatjes over alle tegels op naam en formaat,
  * en bij een gelijk formaat blijft soms het lege vakje staan. Een ander formaat krijgt altijd een nieuwe plek.
+ * De kaart moet het lege vakje dan wel gezien hebben, vandaar ook de korte pauze bij foto's die al gelezen zijn.
  */
 class KaartFotos(private val context: Context, private val scope: CoroutineScope) {
     private val dichtheid = context.resources.displayMetrics
@@ -50,18 +55,15 @@ class KaartFotos(private val context: Context, private val scope: CoroutineScope
     /** Alleen op de hoofdthread. */
     fun gevraagd(naam: String, stijl: Style) {
         val id = idUitIcoonNaam(naam) ?: return
-        gelezen[id]?.let {
-            stijl.addImage(naam, it)
-            return
-        }
         val vorige = bezig.put(naam, stijl)
         if (vorige === stijl) return
         stijl.addImage(naam, leeg)
         if (vorige != null) return
         scope.launch {
             try {
-                val beeld = withContext(lezen) { lees(id) } ?: return@launch
+                val beeld = gelezen[id] ?: withContext(lezen) { lees(id) } ?: return@launch
                 gelezen.put(id, beeld)
+                delay(LEEG_VAKJE_MS)
                 bezig[naam]?.takeIf { it.isFullyLoaded }?.addImage(naam, beeld)
             } finally {
                 bezig.remove(naam)
