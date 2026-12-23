@@ -55,28 +55,26 @@ def op(tekst, w=1.5):
     return p
 def veeg(x1,y1,x2,y2,ms=300,w=1): sh('shell','input','swipe',*(str(int(v)) for v in (x1*b,y1*h,x2*b,y2*h)),str(ms)); time.sleep(w)
 print('api', sh('shell','getprop','ro.build.version.release'), sh('shell','appops get nl.ltc.galerij | grep -i location'))
-sh('shell','am','start','-W','-n','nl.ltc.galerij/.MainActivity'); time.sleep(25); print(sh('logcat','-d','-v','brief','-s','LtcProef')[:6000])
-time.sleep(10); zoek('Mappen', 8)
+sh('shell','am','start','-W','-n','nl.ltc.galerij/.MainActivity'); time.sleep(25); time.sleep(10); zoek('Mappen', 8)
 tabs = {t: zoek(t) for t in ('Mappen','Structuur','Kaart')}; print(tabs)
 foto('alles'); 
 for _ in range(3): veeg(.5,.8,.5,.2,150,.3)
 time.sleep(1); foto('alles-gescrold')
-veeg(.5,.3,.5,.95,120,.4); veeg(.5,.3,.5,.95,120,.4); veeg(.5,.3,.5,.95,120,1); foto('alles-boven'); tik(.17,.27,3); foto('foto'); op('Info',2); foto('info'); sh('shell','input','keyevent','4'); time.sleep(1)
-if op('Bewerken',5):
-    foto('bewerken'); op('Auto',3); foto('auto-aan'); veeg(.4,.735,.55,.735,400); foto('auto-minder'); op('Auto',2); op('Auto',2); foto('auto-weer-aan'); veeg(.9,.86,.2,.86,300); op('Schaduw',1); veeg(.7,.735,.4,.735,400); foto('schaduw'); op('Bijsnijden',3); foto('bijsnijden'); op('1:1',2); op('Kwartslag draaien',2); foto('bijsnijden-1op1')
-    op('Bewaren',6); foto('na-bewaren')
-sh('shell','input','keyevent','4'); time.sleep(1)
-if tabs['Mappen']:
-    tik(*tabs['Mappen'],3); foto('mappen'); op('WhatsApp Images',3); foto('map-whatsapp'); sh('shell','input','keyevent','4'); time.sleep(1)
-if tabs['Structuur']: tik(*tabs['Structuur'],3); foto('structuur')
-op('Instellingen',2); foto('instellingen'); sh('shell','input','keyevent','4'); time.sleep(1)
-if tabs['Kaart']:
-    tik(*tabs['Kaart'],20); foto('kaart'); tik(.5,.17,8); foto('kaart-knop2'); tik(.09,.17,8); foto('kaart-alles')
-    tik(.5,.17,8); tik(.36,.48,8); foto('kaart-ingezoomd')
-    for y in (.51,.48,.54,.45):
-        if zoek1("40 foto's") or zoek1('Sluiten'): break
-        tik(.5,y,6)
-    foto('kaart-paneel')
-    sh('shell','input','keyevent','4'); time.sleep(2); tik(*tabs['Alles'] if 'Alles' in tabs else (.12,.94),3); tik(*tabs['Kaart'],3); foto('kaart-terug')
+veeg(.5,.3,.5,.95,120,.4); veeg(.5,.3,.5,.95,120,1); foto('alles-boven')
+op('Instellingen',2); foto('instellingen')
+for k in range(12):
+    r = sh('shell','uiautomator','dump','/sdcard/u.xml', ok=False); x = sh('shell','cat','/sdcard/u.xml', ok=False) or ''
+    m = re.search(r'text="((?:Bekeken|Tekst gelezen|Alle )[^"]*)"', x); print(k, m.group(1) if m else None)
+    if m and m.group(1).startswith('Alle '): break
+    time.sleep(20)
+foto('instellingen-klaar'); sh('shell','input','keyevent','4'); time.sleep(1)
+op('Zoeken',3); foto('zoek-begin')
+def zoek_op(tekst):
+    sh('shell','input','text',tekst.replace(' ','%s').replace("'", "\\'")); time.sleep(4); sh('shell','input','keyevent','66'); time.sleep(2); foto('zoek-'+tekst.replace(' ','-'))
+for t in ('kat','motor','koffie','trein','strand japan','segmentation','raket','kersenbloesem taiwan','vork','whatsapp'):
+    zoek_op(t); op('Wissen',1.5)
+op('Datum',2); foto('filter-datum'); op('Kies dagen…',2); foto('filter-dagen'); op('Terug',1.5)
+op('Land',2); foto('filter-land'); op('Japan',3); foto('zoek-land-japan')
+tik(.5,.5,3); foto('zoek-viewer'); op('Vergelijkbaar',5); foto('zoek-vergelijkbaar')
 
-log = sh('logcat','-d','-v','brief'); open(f'{UIT}/log.txt','w').write('\n'.join(l for l in log.splitlines() if re.search(r'AndroidRuntime|LtcProef|LtcKaart|LtcTijdzone|nl\.ltc|FATAL|Mbgl|zstd', l))[-60000:])
+log = sh('logcat','-d','-v','brief'); open(f'{UIT}/log.txt','w').write('\n'.join(l for l in log.splitlines() if re.search(r'AndroidRuntime|LtcZoek|LtcKaart|LtcTijdzone|nl\.ltc|FATAL|Mbgl|zstd', l))[-60000:])
