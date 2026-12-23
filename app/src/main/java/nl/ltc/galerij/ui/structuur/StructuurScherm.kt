@@ -5,7 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -16,7 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -25,20 +24,20 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemContentType
 import androidx.paging.compose.itemKey
-import coil3.compose.AsyncImage
-import nl.ltc.galerij.mappen.Knoop
 import nl.ltc.galerij.regels.Verbergregel
+import nl.ltc.galerij.ui.alles.FOTO_KOLOMMEN
+import nl.ltc.galerij.ui.alles.FOTO_RUIMTE
 import nl.ltc.galerij.ui.alles.MaandKop
 import nl.ltc.galerij.ui.alles.MiniatuurCel
 import nl.ltc.galerij.ui.alles.TijdlijnRij
+import nl.ltc.galerij.ui.mappen.MapTegel
+import nl.ltc.galerij.ui.mappen.formatteerAantal
 import nl.ltc.galerij.ui.theme.LtcKleuren
 
 @Composable
@@ -74,9 +73,9 @@ fun StructuurScherm(
     val kinderen = huidigeBoom.kinderen(pad)
 
     LazyVerticalGrid(
-        columns = GridCells.Fixed(4),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        columns = GridCells.Fixed(FOTO_KOLOMMEN * 2),
+        horizontalArrangement = Arrangement.spacedBy(FOTO_RUIMTE),
+        verticalArrangement = Arrangement.spacedBy(FOTO_RUIMTE),
         modifier = Modifier.fillMaxSize(),
     ) {
         item(
@@ -90,7 +89,7 @@ fun StructuurScherm(
                     .fillMaxWidth()
                     .background(LtcKleuren.vlak0)
                     .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                    .padding(start = 18.dp, end = 18.dp, top = 2.dp, bottom = 12.dp),
             ) {
                 kruimels.forEachIndexed { index, (naam, kruimelPad) ->
                     val isLaatste = index == kruimels.lastIndex
@@ -115,15 +114,24 @@ fun StructuurScherm(
             }
         }
 
-        items(
+        itemsIndexed(
             items = kinderen,
-            key = { "m${it.pad}" },
-            contentType = { "map" },
-            span = { GridItemSpan(2) },
-        ) { knoop ->
-            SubmapTegel(
-                knoop = knoop,
+            key = { _, knoop -> "m${knoop.pad}" },
+            contentType = { _, _ -> "map" },
+            span = { _, _ -> GridItemSpan(FOTO_KOLOMMEN) },
+        ) { index, knoop ->
+            // de foto's lopen tot de rand, de tegels niet
+            val isLinks = index % 2 == 0
+            MapTegel(
+                omslag = knoop.omslag,
+                naam = knoop.naam,
+                onderregel = formatteerAantal(knoop.totaal),
                 onClick = { onMap(knoop.pad) },
+                modifier = Modifier.padding(
+                    start = if (isLinks) 16.dp else 4.dp,
+                    end = if (isLinks) 4.dp else 16.dp,
+                    bottom = 10.dp,
+                ),
             )
         }
 
@@ -155,7 +163,7 @@ fun StructuurScherm(
                 if (rijen.peek(index) is TijdlijnRij.Kop) {
                     GridItemSpan(maxLineSpan)
                 } else {
-                    GridItemSpan(1)
+                    GridItemSpan(2)
                 }
             },
         ) { index ->
@@ -176,52 +184,6 @@ fun StructuurScherm(
                     )
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun SubmapTegel(
-    knoop: Knoop,
-    onClick: () -> Unit,
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(LtcKleuren.vlak1)
-            .clickable(onClick = onClick),
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(1f)
-                .background(LtcKleuren.vlak2),
-        ) {
-            AsyncImage(
-                model = knoop.omslag,
-                contentDescription = knoop.naam,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 8.dp),
-        ) {
-            Text(
-                text = knoop.naam,
-                style = MaterialTheme.typography.bodyMedium,
-                color = LtcKleuren.tekst,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = if (knoop.totaal == 1) "1 item" else "${knoop.totaal} items",
-                style = MaterialTheme.typography.labelSmall,
-                color = LtcKleuren.neutraal,
-                maxLines = 1,
-            )
         }
     }
 }

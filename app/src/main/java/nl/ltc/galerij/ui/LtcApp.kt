@@ -3,12 +3,14 @@ package nl.ltc.galerij.ui
 import android.net.Uri
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationBar
@@ -16,8 +18,6 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -30,6 +30,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.painterResource
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -61,7 +64,6 @@ import nl.ltc.galerij.ui.viewer.ViewerScherm
 
 private const val ROUTE_INSTELLINGEN = "instellingen"
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LtcApp() {
     val context = LocalContext.current
@@ -96,50 +98,34 @@ fun LtcApp() {
         containerColor = LtcKleuren.vlak0,
         topBar = {
             if (!isViewer) {
-                TopAppBar(
-                    title = {
-                        Text(if (isInstellingen) "Instellingen" else actieveTab?.label ?: Tab.ALLES.label)
+                val mapNaam = if (huidigeRoute?.startsWith("mappen/map") == true) {
+                    navBackStackEntry?.arguments?.getString("pad")?.substringAfterLast('/')
+                } else {
+                    null
+                }
+                SchermKop(
+                    titel = when {
+                        isInstellingen -> "Instellingen"
+                        mapNaam != null -> mapNaam
+                        else -> actieveTab?.label ?: Tab.ALLES.label
                     },
-                    navigationIcon = {
-                        if (isInstellingen) {
-                            IconButton(onClick = { navController.popBackStack() }) {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_terug),
-                                    contentDescription = "Terug",
-                                )
-                            }
-                        }
+                    onTerug = if (isInstellingen || mapNaam != null) {
+                        { navController.popBackStack() }
+                    } else {
+                        null
                     },
-                    actions = {
-                        if (!isInstellingen) {
-                            IconButton(
-                                onClick = {
-                                    navController.navigate(ROUTE_INSTELLINGEN) {
-                                        launchSingleTop = true
-                                    }
-                                },
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_instellingen),
-                                    contentDescription = "Instellingen",
-                                )
-                            }
-                        }
+                    onInstellingen = if (isInstellingen) {
+                        null
+                    } else {
+                        { navController.navigate(ROUTE_INSTELLINGEN) { launchSingleTop = true } }
                     },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = LtcKleuren.vlak0,
-                        titleContentColor = LtcKleuren.tekst,
-                        navigationIconContentColor = LtcKleuren.tekst,
-                        actionIconContentColor = LtcKleuren.neutraal,
-                    ),
                 )
             }
         },
         bottomBar = {
             if (!isViewer) {
                 Column {
-                    HorizontalDivider(color = LtcKleuren.lijn)
-                    NavigationBar(containerColor = LtcKleuren.vlak1) {
+                    NavigationBar(containerColor = LtcKleuren.vlak0) {
                         Tab.entries.forEach { tab ->
                             val geselecteerd = actieveTab == tab
                             NavigationBarItem(
@@ -157,10 +143,10 @@ fun LtcApp() {
                                 },
                                 icon = {
                                     val icoonId = when (tab) {
-                                        Tab.ALLES -> R.drawable.ic_tab_alles
-                                        Tab.MAPPEN -> R.drawable.ic_tab_mappen
-                                        Tab.STRUCTUUR -> R.drawable.ic_tab_structuur
-                                        Tab.KAART -> R.drawable.ic_tab_kaart
+                                        Tab.ALLES -> if (geselecteerd) R.drawable.ic_tab_alles_vol else R.drawable.ic_tab_alles
+                                        Tab.MAPPEN -> if (geselecteerd) R.drawable.ic_tab_mappen_vol else R.drawable.ic_tab_mappen
+                                        Tab.STRUCTUUR -> if (geselecteerd) R.drawable.ic_tab_structuur_vol else R.drawable.ic_tab_structuur
+                                        Tab.KAART -> if (geselecteerd) R.drawable.ic_tab_kaart_vol else R.drawable.ic_tab_kaart
                                     }
                                     Icon(
                                         painter = painterResource(icoonId),
@@ -172,7 +158,7 @@ fun LtcApp() {
                                 colors = NavigationBarItemDefaults.colors(
                                     selectedIconColor = LtcKleuren.accent,
                                     selectedTextColor = LtcKleuren.accent,
-                                    indicatorColor = LtcKleuren.vlak3,
+                                    indicatorColor = Color.Transparent,
                                     unselectedIconColor = LtcKleuren.neutraal,
                                     unselectedTextColor = LtcKleuren.neutraal,
                                 ),
@@ -336,15 +322,46 @@ fun LtcApp() {
     }
 }
 
+/** Grote titel links, instellingen rechts; met een terugknop in een map en in Instellingen. */
 @Composable
-fun PlaceholderScherm(titel: String) {
-    Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center,
+private fun SchermKop(
+    titel: String,
+    onTerug: (() -> Unit)?,
+    onInstellingen: (() -> Unit)?,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .height(72.dp)
+            .padding(start = if (onTerug == null) 18.dp else 6.dp, end = 8.dp),
     ) {
+        if (onTerug != null) {
+            IconButton(onClick = onTerug) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_terug),
+                    contentDescription = "Terug",
+                    tint = LtcKleuren.tekst,
+                )
+            }
+        }
         Text(
             text = titel,
+            style = if (onTerug == null) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineSmall,
             color = LtcKleuren.tekst,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
         )
+        if (onInstellingen != null) {
+            IconButton(onClick = onInstellingen) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_instellingen),
+                    contentDescription = "Instellingen",
+                    tint = LtcKleuren.neutraal,
+                )
+            }
+        }
     }
 }

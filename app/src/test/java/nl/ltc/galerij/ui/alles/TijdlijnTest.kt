@@ -30,4 +30,13 @@ class TijdlijnTest {
             korteDatumTijd(Instant.parse("2025-03-05T08:00:00Z").toEpochMilli(), ZoneId.of("Europe/Amsterdam")),
         )
     }
+
+    @Test
+    fun dagTekstToontJaarAlleenAlsHetEenAnderJaarIs() {
+        val moment = java.time.Instant.parse("2026-12-20T08:42:00Z").toEpochMilli()
+        val taipei = java.time.ZoneId.of("Asia/Taipei")
+        org.junit.Assert.assertEquals("zondag 20 december", dagTekst(moment, taipei, 2026))
+        org.junit.Assert.assertEquals("zondag 20 december 2026", dagTekst(moment, taipei, 2027))
+        org.junit.Assert.assertEquals("16:42", klokTekst(moment, taipei))
+    }
 }

@@ -53,6 +53,20 @@ fun maandKopTekst(jaar: Int, maand: Int): String {
     return "$naam $jaar"
 }
 
+private val DAGNAMEN = listOf("maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag", "zondag")
+
+/** "zondag 20 december"; het jaar staat erbij als het niet [ditJaar] is. */
+fun dagTekst(momentUtc: Long, zone: ZoneId, ditJaar: Int): String {
+    val datum = Instant.ofEpochMilli(momentUtc).atZone(zone)
+    val dag = "${DAGNAMEN[datum.dayOfWeek.value - 1]} ${datum.dayOfMonth} ${MAANDNAMEN[datum.monthValue - 1]}"
+    return if (datum.year == ditJaar) dag else "$dag ${datum.year}"
+}
+
+fun klokTekst(momentUtc: Long, zone: ZoneId): String {
+    val datum = Instant.ofEpochMilli(momentUtc).atZone(zone)
+    return "${datum.hour.toString().padStart(2, '0')}:${datum.minute.toString().padStart(2, '0')}"
+}
+
 fun korteDatumTijd(momentUtc: Long, zone: ZoneId): String {
     val datum = Instant.ofEpochMilli(momentUtc).atZone(zone)
     val maand = MAANDNAMEN_KORT.getOrNull(datum.monthValue - 1) ?: datum.monthValue.toString()

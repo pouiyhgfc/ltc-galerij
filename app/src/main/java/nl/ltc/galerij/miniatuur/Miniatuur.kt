@@ -25,7 +25,8 @@ data class Miniatuur(val id: Long, val isVideo: Boolean, val generatie: Long) {
 /** Omslag van een map (het nieuwste item). */
 val MapInfo.omslag: Miniatuur get() = Miniatuur(omslagId, omslagIsVideo, omslagGeneratie)
 
-const val MINIATUUR_PX = 256
+/** ruim genoeg voor drie foto's naast elkaar */
+const val MINIATUUR_PX = 400
 
 /** Sleutel voor het geheugen; met generatie, zodat een gewijzigd bestand een nieuwe miniatuur krijgt. */
 fun Miniatuur.sleutel(): String = "miniatuur-$id-$generatie"
