@@ -184,6 +184,16 @@ class Zoeker private constructor(context: Context) {
         }
     }
 
+    /** Alvast laden als het zoekscherm opengaat, dan komt het eerste resultaat sneller. */
+    fun warmOp() {
+        scope.launch {
+            slot.withLock {
+                if (tekstModel == null) tekstModel = TekstModel(app)
+                leesVectoren()
+            }
+        }
+    }
+
     /** Het tekstmodel kost geheugen; weg ermee als het zoekscherm dichtgaat. */
     fun sluit() {
         scope.launch {

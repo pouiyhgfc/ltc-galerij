@@ -105,7 +105,7 @@ class ZoekViewModel(app: Application, savedStateHandle: SavedStateHandle) : Andr
 
     val staat: StateFlow<ZoekStaat> = combine(vraag, _voorbeeld) { v, vb -> v to vb }
         .distinctUntilChanged()
-        .debounce(250)
+        .debounce(300)
         .mapLatest { (v, vb) ->
             try {
                 ZoekStaat(v, vb, zoeker.zoek(v, vb))
@@ -137,6 +137,10 @@ class ZoekViewModel(app: Application, savedStateHandle: SavedStateHandle) : Andr
     fun kiesVoorbeeld(nieuw: Voorbeeld?) {
         _voorbeeld.value = nieuw
         if (nieuw != null) _invoer.value = ""
+    }
+
+    init {
+        zoeker.warmOp()
     }
 
     override fun onCleared() = zoeker.sluit()

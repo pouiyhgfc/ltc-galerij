@@ -130,7 +130,7 @@ class ZoekIndexeerder private constructor(context: Context) {
             video.setDataSource(app, uri)
             val duur = item.duurMs ?: 0L
             (1 until aantal).mapNotNull { k ->
-                video.getScaledFrameAtTime(duur * 1000 * k / aantal, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, FOTO_PX, FOTO_PX)?.leesbaar()
+                video.getScaledFrameAtTime(duur * 1000 * k / aantal, MediaMetadataRetriever.OPTION_CLOSEST, FOTO_PX, FOTO_PX)?.leesbaar()
             }
         }
         fun kleur(b: Bitmap) = Integer.toHexString(Bitmap.createScaledBitmap(b, 1, 1, true).getPixel(0, 0))
