@@ -30,6 +30,17 @@ data class AppFotos(
     val nieuwsteUtc: Long?,
 )
 
+/** Wat het zoeken van een item moet weten. */
+data class ZoekTaakItem(
+    val id: Long,
+    val naam: String,
+    val grootte: Long,
+    val isVideo: Boolean,
+) {
+    /** verandert als er een andere foto onder hetzelfde nummer staat */
+    val kenmerk: String get() = "$naam|$grootte"
+}
+
 data class KaartPunt(
     val id: Long,
     val lat: Double,
@@ -65,6 +76,12 @@ abstract class IndexDao {
 
     @Query("SELECT * FROM media WHERE id IN (:ids) ORDER BY momentUtc DESC, id DESC")
     abstract suspend fun itemsOpIds(ids: List<Long>): List<MediaItem>
+
+    @Query("SELECT * FROM media ORDER BY momentUtc DESC, id DESC")
+    abstract suspend fun alleItems(): List<MediaItem>
+
+    @Query("SELECT id, naam, grootte, isVideo FROM media ORDER BY momentUtc DESC, id DESC")
+    abstract suspend fun zoekTaken(): List<ZoekTaakItem>
 
     @Query("SELECT * FROM mappen ORDER BY nieuwsteUtc DESC")
     abstract fun mappen(): Flow<List<MapInfo>>

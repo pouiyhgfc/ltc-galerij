@@ -4,6 +4,7 @@
 # Deze worden vanuit C++ of via hun naam aangeroepen
 -keep class org.maplibre.** { *; }
 -keep class com.github.luben.zstd.** { *; }
+-keep class ai.onnxruntime.** { *; }
 # Tijdzones: leest een ingepakt bestand met gegenereerde klassen
 -keep class net.iakovlev.timeshape.** { *; }
 -keep class com.esri.core.** { *; }
