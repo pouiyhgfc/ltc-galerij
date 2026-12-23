@@ -43,6 +43,14 @@ class MetadataLezer(private val context: Context) {
         }
         val exif = leesExifMetTerugval(origineelUri, basisUri) ?: return RuweMetadata().also { android.util.Log.w("LtcIndex", "geen exif $origineelUri") }
         val latLong = exif.latLong
+        if (latLong == null && geteld++ < 3) {
+            for (u in listOf(origineelUri, basisUri)) {
+                val kop = runCatching { resolver.openInputStream(u)?.use { i -> ByteArray(230).also { i.read(it) } } }
+                android.util.Log.w("LtcIndex", "ruw $u " + (kop.getOrNull()?.joinToString("") { "%02x".format(it) } ?: kop.exceptionOrNull().toString()))
+                val viaStroom = runCatching { resolver.openInputStream(u)?.use { i -> ExifInterface(i) } }.getOrNull()
+                android.util.Log.w("LtcIndex", "stroom lat=${viaStroom?.getAttribute(ExifInterface.TAG_GPS_LATITUDE)} ref=${viaStroom?.getAttribute(ExifInterface.TAG_GPS_LATITUDE_REF)}")
+            }
+        }
         if (latLong == null) android.util.Log.w("LtcIndex", "geen gps: $origineelUri datum=${exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL)} lat=${exif.getAttribute(ExifInterface.TAG_GPS_LATITUDE)} make=${exif.getAttribute(ExifInterface.TAG_MAKE)}")
         return RuweMetadata(
             exifDatumOrigineel = exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL),
@@ -114,3 +122,5 @@ class MetadataLezer(private val context: Context) {
         }
     }
 }
+
+private var geteld = 0

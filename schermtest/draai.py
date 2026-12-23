@@ -45,6 +45,8 @@ def op(tekst, w=1.5):
     if p: tik(*p, w)
     return p
 def veeg(x1,y1,x2,y2,ms=300,w=1): sh('shell','input','swipe',*(str(int(v)) for v in (x1*b,y1*h,x2*b,y2*h)),str(ms)); time.sleep(w)
+sh('pull','/sdcard/DCIM/Camera','terug'); e=sorted(glob.glob('terug/*.jpg'))[5]; print('teruggehaald', e, piexif.load(e)['GPS'])
+print('api', sh('shell','getprop','ro.build.version.release'), sh('shell','appops get nl.ltc.galerij | grep -i location'))
 sh('shell','am','start','-W','-n','nl.ltc.galerij/.MainActivity'); time.sleep(40)
 tabs = {t: zoek(t) for t in ('Mappen','Structuur','Kaart')}; print(tabs)
 foto('alles'); 
