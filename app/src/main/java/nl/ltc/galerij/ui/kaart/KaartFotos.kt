@@ -14,8 +14,6 @@ import androidx.compose.ui.graphics.toArgb
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import nl.ltc.galerij.index.IndexDatabase
@@ -29,29 +27,25 @@ const val FOTO_ICOON = "foto-"
 fun idUitIcoonNaam(naam: String): Long? =
     if (naam.startsWith(FOTO_ICOON)) naam.removePrefix(FOTO_ICOON).toDoubleOrNull()?.toLong() else null
 
-/** Wacht zo lang op meer foto's voordat de kaart zijn vakjes opnieuw opbouwt. */
-private const val WACHT_OP_MEER_MS = 150L
-
 /** Gelezen vakjes; blijven bewaard als je de kaart verlaat. Ongeveer 80 kB per stuk. */
 private val gelezen = LruCache<Long, Bitmap>(250)
 
 /**
  * Maakt de foto's op de kaart. De kaart vraagt om een plaatje zodra het in beeld komt: eerst een leeg vakje,
- * en de miniatuur zodra die gelezen is. Een plaatje vervangen dat al getekend is komt bij MapLibre niet altijd
- * op het scherm, daarom bouwt de kaart via [ververs] zijn vakjes opnieuw op als er foto's bij zijn gekomen.
+ * en de miniatuur zodra die gelezen is.
+ *
+ * Het lege vakje is met opzet één pixel kleiner: MapLibre deelt zijn plaatjes over alle tegels op naam en formaat,
+ * en bij een gelijk formaat blijft soms het lege vakje staan. Een ander formaat krijgt altijd een nieuwe plek.
  */
-class KaartFotos(
-    private val context: Context,
-    private val scope: CoroutineScope,
-    private val ververs: () -> Unit,
-) {
+class KaartFotos(private val context: Context, private val scope: CoroutineScope) {
     private val dichtheid = context.resources.displayMetrics
     private val dao = IndexDatabase.van(context).dao()
     private val lezen = Dispatchers.IO.limitedParallelism(4)
     private val maat = (52 * dichtheid.density).toInt()
-    private val leeg by lazy { teken(null) }
-    private val bezig = mutableSetOf<String>()
-    private var verversen: Job? = null
+    private val leeg by lazy { teken(null, maat - 1) }
+
+    /** Wat nu gelezen wordt, met de stijl die er als laatste om vroeg (die kan intussen vervangen zijn). */
+    private val bezig = mutableMapOf<String, Style>()
 
     /** Alleen op de hoofdthread. */
     fun gevraagd(naam: String, stijl: Style) {
@@ -60,20 +54,15 @@ class KaartFotos(
             stijl.addImage(naam, it)
             return
         }
+        val vorige = bezig.put(naam, stijl)
+        if (vorige === stijl) return
         stijl.addImage(naam, leeg)
-        if (!bezig.add(naam)) return
+        if (vorige != null) return
         scope.launch {
             try {
                 val beeld = withContext(lezen) { lees(id) } ?: return@launch
                 gelezen.put(id, beeld)
-                // de stijl kan intussen vervangen zijn
-                if (!stijl.isFullyLoaded) return@launch
-                stijl.addImage(naam, beeld)
-                verversen?.cancel()
-                verversen = scope.launch {
-                    delay(WACHT_OP_MEER_MS)
-                    ververs()
-                }
+                bezig[naam]?.takeIf { it.isFullyLoaded }?.addImage(naam, beeld)
             } finally {
                 bezig.remove(naam)
             }
@@ -92,7 +81,7 @@ class KaartFotos(
     }
 
     /** Vierkantje met ronde hoeken en een lichte rand. */
-    private fun teken(foto: Bitmap?): Bitmap {
+    private fun teken(foto: Bitmap?, maat: Int = this.maat): Bitmap {
         val uit = Bitmap.createBitmap(dichtheid, maat, maat, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(uit)
         val rand = 2f * dichtheid.density
