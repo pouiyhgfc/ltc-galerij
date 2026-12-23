@@ -82,8 +82,8 @@ fun InstellingenScherm() {
     ) {
         InlezenKaart(
             voortgang = zoekVoortgang,
-            uitleg = "Laat dit scherm open (het blijft aan) of leg je telefoon aan de lader. Documenten en bonnetjes gaan voor. " +
-                "Alles blijft op je telefoon.",
+            uitleg = "Met dit scherm open (het blijft aan) gaat het het snelst. Is de app dicht, dan gaat het in stukjes verder; " +
+                "aan de lader het vlotst. Documenten en bonnetjes gaan voor. Alles blijft op je telefoon.",
         )
 
         Spacer(modifier = Modifier.height(24.dp))

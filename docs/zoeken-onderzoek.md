@@ -32,7 +32,7 @@ Tijden verschillen per GitHub-machine; vergelijk alleen binnen dezelfde ronde.
 - Arabische PP-OCRv5 geeft letters in schermvolgorde: omdraaien (`inLeesvolgorde`). De gewone lezer slaat Arabisch soms zeker van zijn zaak over; daarom ook kijken of er te weinig letters zijn.
 - Videobeelden met OPTION_CLOSEST: met OPTION_CLOSEST_SYNC krijg je bij korte filmpjes steeds hetzelfde beeld.
 - GitHub weigert bestanden boven 100 MB in git: modellen in een prerelease zetten (telt niet mee voor de vaste downloadlink).
-- Geen nieuwe permissies, dus geen voorgronddienst: inlezen met de app open of via JobScheduler aan de lader.
+- Geen nieuwe permissies, dus geen voorgronddienst: inlezen met de app open of via JobScheduler (sinds 24-12 ook zonder lader, op verzoek van Idries).
 - opus-mt-nl-en alleen als ONNX (Xenova); het originele bestand is een onveilige pickle.
 - Schermtest: testfoto's met Pillow taggen, niet met piexif (dan leest Android de GPS niet).
 
@@ -56,7 +56,7 @@ Namen (niet in de woordenlijst, 6+ letters) worden ook met een leesfout gevonden
 
 ## Hoe het nu werkt
 `hulp/zoekbestanden.sh` haalt de modellen uit prerelease `modellen-1` (sha256 gecontroleerd). `ZoekIndexeerder` bekijkt foto's met de app open
-of aan de lader (`ZoekTaak`), eerst beeld, dan tekst, en bewaart in `zoek.db` (los van `index.db`). `leesZoekVraag` haalt datum, land, plaats,
+of op de achtergrond (`ZoekTaak`), eerst beeld, dan tekst, en bewaart in `zoek.db` (los van `index.db`). `leesZoekVraag` haalt datum, land, plaats,
 soort en "zonder" uit de tekst; `Zoeker` geeft twee groepen: "In naam, map of tekst" en "Op de foto".
 
 ## Nog niet

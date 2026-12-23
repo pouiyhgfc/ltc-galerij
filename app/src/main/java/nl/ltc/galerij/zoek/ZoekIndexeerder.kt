@@ -13,6 +13,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -93,7 +94,8 @@ class ZoekIndexeerder private constructor(context: Context) {
 
     @Synchronized
     fun stop() {
-        ronde?.cancel()
+        // ook een ronde die nog op een vorige wacht
+        scope.coroutineContext.cancelChildren()
         ronde = null
     }
 
@@ -112,6 +114,7 @@ class ZoekIndexeerder private constructor(context: Context) {
         val nogTeDoen = teBekijken.isNotEmpty() || teLezen.isNotEmpty()
         _voortgang.value = ZoekVoortgang(items.size, items.size - teBekijken.size, items.size - teLezen.size, nogTeDoen)
         if (!nogTeDoen) return
+        Log.i(TAG, "inlezen begint: ${teBekijken.size} te bekijken, ${teLezen.size} te lezen")
         try {
             val lezer = lazy { TekstLezer(app) }
             try {
@@ -140,6 +143,7 @@ class ZoekIndexeerder private constructor(context: Context) {
                 if (lezer.isInitialized()) lezer.value.close()
             }
         } finally {
+            Log.i(TAG, "inlezen stopt: ${_voortgang.value.bekeken} bekeken, ${_voortgang.value.gelezen} gelezen")
             _voortgang.value = _voortgang.value.copy(bezig = false, msPerStuk = null)
         }
     }

@@ -57,7 +57,12 @@ def veeg(x1,y1,x2,y2,ms=300,w=1): sh('shell','input','swipe',*(str(int(v)) for v
 print('api', sh('shell','getprop','ro.build.version.release'), sh('shell','appops get nl.ltc.galerij | grep -i location'))
 sh('shell','am','start','-W','-n','nl.ltc.galerij/.MainActivity'); time.sleep(25); time.sleep(10); zoek('Mappen', 8)
 tabs = {t: zoek(t) for t in ('Mappen','Structuur','Kaart')}; print(tabs)
-foto('alles'); 
+foto('alles')
+print('--- app dicht, zonder lader'); sh('shell','dumpsys','battery','unplug'); sh('shell','input','keyevent','3'); time.sleep(75)
+print(sh('shell','dumpsys jobscheduler nl.ltc.galerij | grep -iE "running for|satisfied|required constraints|ZoekTaak" | head -20'))
+print(sh('logcat','-d','-s','LtcZoek:V')[-3000:]); sh('shell','dumpsys','battery','reset')
+sh('shell','am','start','-n','nl.ltc.galerij/.MainActivity'); time.sleep(8)
+
 for _ in range(3): veeg(.5,.8,.5,.2,150,.3)
 time.sleep(1); foto('alles-gescrold')
 veeg(.5,.3,.5,.95,120,.4); veeg(.5,.3,.5,.95,120,1); foto('alles-boven')
