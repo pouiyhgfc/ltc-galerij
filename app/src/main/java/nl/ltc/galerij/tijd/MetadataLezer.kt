@@ -41,20 +41,8 @@ class MetadataLezer(private val context: Context) {
         if (mime.equals("image/gif", ignoreCase = true) || mime.equals("image/svg+xml", ignoreCase = true)) {
             return RuweMetadata()
         }
-        val exif = leesExifMetTerugval(origineelUri, basisUri) ?: return RuweMetadata().also { android.util.Log.w("LtcIndex", "geen exif $origineelUri") }
+        val exif = leesExifMetTerugval(origineelUri, basisUri) ?: return RuweMetadata()
         val latLong = exif.latLong
-        if (latLong == null && geteld++ < 3) {
-            val proef = runCatching { context.assets.open("proef.jpg").use { ExifInterface(it) } }
-            android.util.Log.w("LtcProef", "asset latlong=${proef.getOrNull()?.latLong?.joinToString()} lat=${proef.getOrNull()?.getAttribute(ExifInterface.TAG_GPS_LATITUDE)} ${proef.exceptionOrNull()}")
-            android.util.Log.w("LtcProef", "permissie=${context.checkSelfPermission(android.Manifest.permission.ACCESS_MEDIA_LOCATION)}")
-            for (u in listOf(origineelUri, basisUri)) {
-                val kop = runCatching { resolver.openInputStream(u)?.use { i -> ByteArray(230).also { i.read(it) } } }
-                android.util.Log.w("LtcProef", "ruw $u " + (kop.getOrNull()?.joinToString("") { "%02x".format(it) } ?: kop.exceptionOrNull().toString()))
-                val viaStroom = runCatching { resolver.openInputStream(u)?.use { i -> ExifInterface(i) } }.getOrNull()
-                android.util.Log.w("LtcProef", "stroom lat=${viaStroom?.getAttribute(ExifInterface.TAG_GPS_LATITUDE)} ref=${viaStroom?.getAttribute(ExifInterface.TAG_GPS_LATITUDE_REF)}")
-            }
-        }
-        if (latLong == null) android.util.Log.w("LtcIndex", "geen gps: $origineelUri datum=${exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL)} lat=${exif.getAttribute(ExifInterface.TAG_GPS_LATITUDE)} make=${exif.getAttribute(ExifInterface.TAG_MAKE)}")
         return RuweMetadata(
             exifDatumOrigineel = exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL),
             exifSubSecOrigineel = exif.getAttribute(ExifInterface.TAG_SUBSEC_TIME_ORIGINAL),
@@ -69,8 +57,7 @@ class MetadataLezer(private val context: Context) {
     private fun leesExifMetTerugval(origineelUri: Uri, basisUri: Uri): ExifInterface? {
         return try {
             leesExif(origineelUri)
-        } catch (fout: SecurityException) {
-            android.util.Log.w("LtcIndex", "origineel geweigerd", fout)
+        } catch (_: SecurityException) {
             if (origineelUri == basisUri) {
                 null
             } else {
@@ -125,5 +112,3 @@ class MetadataLezer(private val context: Context) {
         }
     }
 }
-
-private var geteld = 0

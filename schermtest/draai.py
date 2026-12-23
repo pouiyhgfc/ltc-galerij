@@ -1,6 +1,6 @@
 """Zet voorbeeldfoto's op de emulator, loopt de app door en maakt schermafbeeldingen."""
 import functools, glob, os, random, re, subprocess, time, datetime as dt, shutil
-import piexif
+from PIL import Image
 print = functools.partial(print, flush=True)
 UIT = 'schermbeelden'; os.makedirs(UIT, exist_ok=True)
 def sh(*a, ok=True, bytes_=False):
@@ -11,16 +11,16 @@ def sh(*a, ok=True, bytes_=False):
 r = random.Random(1); fotos = sorted(glob.glob('schermtest/fotos/*.jpg'))
 plekken = [('TW',25.04,121.53,.25,150),('TW',24.15,120.66,.3,40),('TW',22.63,120.30,.1,30),('JP',35.0,135.76,.05,60),('JP',35.68,139.70,.08,50),
            ('JP',26.21,127.68,.1,30),('NL',51.92,4.47,.1,45),('NL',52.37,4.90,.05,20),('MA',35.17,-2.93,.05,18),('ID',-6.2,106.84,.05,9)]
-def rat(x):
-    x = abs(x); g = int(x); m = int((x-g)*60); return ((g,1),(m,1),(int(((x-g)*60-m)*6000),100))
+def graden(x):
+    x = abs(x); g = int(x); m = int((x-g)*60); return (float(g), float(m), round(((x-g)*60-m)*60, 2))
 os.makedirs('dcim', exist_ok=True); os.makedirs('wa', exist_ok=True); t = dt.datetime(2026,12,20,16,42); n = 0
 for land, la, lo, sp, aantal in plekken:
     for _ in range(aantal):
         t -= dt.timedelta(hours=r.uniform(1,30)); n += 1; f = r.choice(fotos)
         a, o = la + r.gauss(0, sp/3), lo + r.gauss(0, sp/3); s = t.strftime('%Y:%m:%d %H:%M:%S').encode()
-        ex = piexif.dump({'0th':{piexif.ImageIFD.Make:b'Xiaomi'},'Exif':{piexif.ExifIFD.DateTimeOriginal:s,**({piexif.ExifIFD.OffsetTimeOriginal:b'+08:00'} if land in('TW','JP') else {})},
-            'GPS':{1:b'N' if a>=0 else b'S',2:rat(a),3:b'E' if o>=0 else b'W',4:rat(o)}})
-        d = f'dcim/IMG_{t:%Y%m%d_%H%M%S}.jpg'; piexif.insert(ex, f, d)
+        ex = Image.Exif(); ex[271] = 'Xiaomi'; ex.get_ifd(34665).update({36867: s.decode(), **({36881: '+08:00'} if land in ('TW','JP') else {})})
+        ex.get_ifd(34853).update({1:'N' if a>=0 else 'S',2:graden(a),3:'E' if o>=0 else 'W',4:graden(o)})
+        d = f'dcim/IMG_{t:%Y%m%d_%H%M%S}.jpg'; Image.open(f).save(d, exif=ex, quality='keep')
 for i, f in enumerate(fotos[:6]): shutil.copy(f, f'wa/IMG-20261223-WA000{i}.jpg')
 sh('shell','mkdir','-p','/sdcard/DCIM/Camera','/sdcard/Pictures/Fotobibliotheek/2026/Japan','/sdcard/Android/media/com.whatsapp/WhatsApp/Media')
 time.sleep(20); W='"/sdcard/Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Images"'
@@ -50,7 +50,7 @@ def op(tekst, w=1.5):
     if p: tik(*p, w)
     return p
 def veeg(x1,y1,x2,y2,ms=300,w=1): sh('shell','input','swipe',*(str(int(v)) for v in (x1*b,y1*h,x2*b,y2*h)),str(ms)); time.sleep(w)
-sh('pull','/sdcard/DCIM/Camera','terug'); e=sorted(glob.glob('terug/*.jpg'))[5]; print('teruggehaald', e, piexif.load(e)['GPS'])
+sh('shell','settings','put','global','hide_error_dialogs','1')
 print('api', sh('shell','getprop','ro.build.version.release'), sh('shell','appops get nl.ltc.galerij | grep -i location'))
 sh('shell','am','start','-W','-n','nl.ltc.galerij/.MainActivity'); time.sleep(25); print(sh('logcat','-d','-v','brief','-s','LtcProef')[:6000])
 tabs = {t: zoek(t) for t in ('Mappen','Structuur','Kaart')}; print(tabs)
