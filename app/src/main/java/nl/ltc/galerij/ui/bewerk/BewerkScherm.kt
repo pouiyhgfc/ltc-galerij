@@ -31,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,10 +60,40 @@ fun BewerkScherm(
 ) {
     val viewModel: BewerkViewModel = viewModel()
     val staat by viewModel.staat.collectAsState()
+    val modus by viewModel.modus.collectAsState()
     val bronVoorbeeld by viewModel.bronVoorbeeld.collectAsState()
     val voorbeeld by viewModel.voorbeeld.collectAsState()
+    val bijsnijdVoorbeeld by viewModel.bijsnijdVoorbeeld.collectAsState()
+    val rechtzetBasis by viewModel.rechtzetBasis.collectAsState()
     val bezig by viewModel.bezig.collectAsState()
     val fout by viewModel.fout.collectAsState()
+
+    var verhouding by remember { mutableStateOf(Verhouding.VRIJ) }
+    var isRechtzettenBezig by remember { mutableStateOf(false) }
+
+    LaunchedEffect(staat.live.uitsnede, bijsnijdVoorbeeld) {
+        val b = bijsnijdVoorbeeld ?: return@LaunchedEffect
+        val isStaand = b.height > b.width
+        if (verhouding != Verhouding.VRIJ &&
+            !pastBijVerhouding(staat.live.uitsnede, b.width, b.height, verhouding, isStaand)
+        ) {
+            verhouding = Verhouding.VRIJ
+        }
+    }
+
+    val kiesVerhouding: (Verhouding) -> Unit = { keuze ->
+        verhouding = keuze
+        val b = bijsnijdVoorbeeld
+        if (b != null) {
+            val isStaand = b.height > b.width
+            val paar = keuze.verhoudingVoor(isStaand)
+            if (paar != null) {
+                viewModel.zetUitsnede(
+                    berekenUitsnedeVoorVerhouding(b.width, b.height, paar.first, paar.second),
+                )
+            }
+        }
+    }
 
     val verwerkTerug: () -> Unit = {
         if (viewModel.probeerTerug()) {
@@ -140,6 +171,8 @@ fun BewerkScherm(
         }
 
         val schuivenActief = !bezig && fout == null
+        val actieveBijsnijdBitmap = bijsnijdVoorbeeld ?: voorbeeld
+        val isStaand = actieveBijsnijdBitmap != null && actieveBijsnijdBitmap.height > actieveBijsnijdBitmap.width
         BoxWithConstraints(
             modifier = Modifier
                 .weight(1f)
@@ -148,59 +181,158 @@ fun BewerkScherm(
             val isLiggend = maxWidth > maxHeight
             if (isLiggend) {
                 Row(modifier = Modifier.fillMaxSize()) {
-                    FotoVlak(
-                        bronVoorbeeld = bronVoorbeeld,
-                        voorbeeld = voorbeeld,
-                        bewerking = staat.live,
-                        bezig = bezig,
-                        fout = fout,
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight(),
-                    )
-                    VerticalDivider(color = LtcKleuren.lijn)
-                    SchuivenPaneel(
-                        bewerking = staat.live,
-                        actief = schuivenActief,
-                        onLicht = viewModel::zetLicht,
-                        onContrast = viewModel::zetContrast,
-                        onKleur = viewModel::zetKleur,
-                        onWarmte = viewModel::zetWarmte,
-                        onKlaar = viewModel::legVast,
-                        modifier = Modifier
-                            .width(280.dp)
-                            .fillMaxHeight()
-                            .background(LtcKleuren.vlak1)
-                            .navigationBarsPadding()
-                            .verticalScroll(rememberScrollState()),
-                    )
+                    if (modus == BewerkModus.LICHT_EN_KLEUR) {
+                        FotoVlak(
+                            bronVoorbeeld = bronVoorbeeld,
+                            voorbeeld = voorbeeld,
+                            bewerking = staat.live,
+                            bezig = bezig,
+                            fout = fout,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                        )
+                        VerticalDivider(color = LtcKleuren.lijn)
+                        SchuivenPaneel(
+                            bewerking = staat.live,
+                            actief = schuivenActief,
+                            onLicht = viewModel::zetLicht,
+                            onContrast = viewModel::zetContrast,
+                            onKleur = viewModel::zetKleur,
+                            onWarmte = viewModel::zetWarmte,
+                            onKlaar = viewModel::legVast,
+                            modifier = Modifier
+                                .width(280.dp)
+                                .fillMaxHeight()
+                                .background(LtcKleuren.vlak1)
+                                .verticalScroll(rememberScrollState()),
+                        )
+                    } else {
+                        BijsnijdVlak(
+                            bijsnijdVoorbeeld = bijsnijdVoorbeeld,
+                            rechtzetBasis = rechtzetBasis,
+                            bewerking = staat.live,
+                            isRechtzettenBezig = isRechtzettenBezig,
+                            verhouding = verhouding,
+                            bezig = bezig,
+                            fout = fout,
+                            onUitsnede = viewModel::zetUitsnede,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                        )
+                        VerticalDivider(color = LtcKleuren.lijn)
+                        BijsnijdBediening(
+                            hoek = staat.live.hoek,
+                            isStaand = isStaand,
+                            verhouding = verhouding,
+                            actief = schuivenActief,
+                            onHoek = {
+                                isRechtzettenBezig = true
+                                viewModel.zetHoek(it)
+                            },
+                            onRechtzettenKlaar = {
+                                isRechtzettenBezig = false
+                                viewModel.legVast()
+                            },
+                            onDraaiRechts = viewModel::draaiRechts,
+                            onSpiegel = viewModel::spiegel,
+                            onVerhouding = kiesVerhouding,
+                            modifier = Modifier
+                                .width(280.dp)
+                                .fillMaxHeight()
+                                .background(LtcKleuren.vlak1)
+                                .verticalScroll(rememberScrollState()),
+                        )
+                    }
                 }
             } else {
                 Column(modifier = Modifier.fillMaxSize()) {
-                    FotoVlak(
-                        bronVoorbeeld = bronVoorbeeld,
-                        voorbeeld = voorbeeld,
-                        bewerking = staat.live,
-                        bezig = bezig,
-                        fout = fout,
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth(),
-                    )
-                    HorizontalDivider(color = LtcKleuren.lijn)
-                    SchuivenPaneel(
-                        bewerking = staat.live,
-                        actief = schuivenActief,
-                        onLicht = viewModel::zetLicht,
-                        onContrast = viewModel::zetContrast,
-                        onKleur = viewModel::zetKleur,
-                        onWarmte = viewModel::zetWarmte,
-                        onKlaar = viewModel::legVast,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(LtcKleuren.vlak1)
-                            .navigationBarsPadding(),
-                    )
+                    if (modus == BewerkModus.LICHT_EN_KLEUR) {
+                        FotoVlak(
+                            bronVoorbeeld = bronVoorbeeld,
+                            voorbeeld = voorbeeld,
+                            bewerking = staat.live,
+                            bezig = bezig,
+                            fout = fout,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth(),
+                        )
+                        HorizontalDivider(color = LtcKleuren.lijn)
+                        SchuivenPaneel(
+                            bewerking = staat.live,
+                            actief = schuivenActief,
+                            onLicht = viewModel::zetLicht,
+                            onContrast = viewModel::zetContrast,
+                            onKleur = viewModel::zetKleur,
+                            onWarmte = viewModel::zetWarmte,
+                            onKlaar = viewModel::legVast,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(LtcKleuren.vlak1),
+                        )
+                    } else {
+                        BijsnijdVlak(
+                            bijsnijdVoorbeeld = bijsnijdVoorbeeld,
+                            rechtzetBasis = rechtzetBasis,
+                            bewerking = staat.live,
+                            isRechtzettenBezig = isRechtzettenBezig,
+                            verhouding = verhouding,
+                            bezig = bezig,
+                            fout = fout,
+                            onUitsnede = viewModel::zetUitsnede,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth(),
+                        )
+                        HorizontalDivider(color = LtcKleuren.lijn)
+                        BijsnijdBediening(
+                            hoek = staat.live.hoek,
+                            isStaand = isStaand,
+                            verhouding = verhouding,
+                            actief = schuivenActief,
+                            onHoek = {
+                                isRechtzettenBezig = true
+                                viewModel.zetHoek(it)
+                            },
+                            onRechtzettenKlaar = {
+                                isRechtzettenBezig = false
+                                viewModel.legVast()
+                            },
+                            onDraaiRechts = viewModel::draaiRechts,
+                            onSpiegel = viewModel::spiegel,
+                            onVerhouding = kiesVerhouding,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(LtcKleuren.vlak1),
+                        )
+                    }
+                }
+            }
+        }
+
+        HorizontalDivider(color = LtcKleuren.lijn)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(LtcKleuren.vlak1)
+                .navigationBarsPadding()
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+        ) {
+            BewerkModus.entries.forEach { keuze ->
+                val geselecteerd = keuze == modus
+                TextButton(
+                    onClick = {
+                        isRechtzettenBezig = false
+                        viewModel.zetModus(keuze)
+                    },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = if (geselecteerd) LtcKleuren.accent else LtcKleuren.neutraal,
+                    ),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(text = keuze.label)
                 }
             }
         }

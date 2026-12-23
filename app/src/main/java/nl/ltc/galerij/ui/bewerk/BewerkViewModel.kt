@@ -16,10 +16,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import nl.ltc.galerij.bewerk.Bewerking
 import nl.ltc.galerij.bewerk.Geschiedenis
+import nl.ltc.galerij.bewerk.Uitsnede
 import nl.ltc.galerij.bewerk.doe
+import nl.ltc.galerij.bewerk.draaiRechts
 import nl.ltc.galerij.bewerk.isBewerkbaarMime
 import nl.ltc.galerij.bewerk.laadFoto
 import nl.ltc.galerij.bewerk.ongedaan
+import nl.ltc.galerij.bewerk.spiegel
 import nl.ltc.galerij.bewerk.teken
 import nl.ltc.galerij.bewerk.zonderKleur
 import nl.ltc.galerij.index.IndexDatabase
@@ -66,11 +69,20 @@ class BewerkViewModel(
     private val _staat = MutableStateFlow(BewerkStaat())
     val staat: StateFlow<BewerkStaat> = _staat.asStateFlow()
 
+    private val _modus = MutableStateFlow(BewerkModus.LICHT_EN_KLEUR)
+    val modus: StateFlow<BewerkModus> = _modus.asStateFlow()
+
     private val _bronVoorbeeld = MutableStateFlow<Bitmap?>(null)
     val bronVoorbeeld: StateFlow<Bitmap?> = _bronVoorbeeld.asStateFlow()
 
     private val _voorbeeld = MutableStateFlow<Bitmap?>(null)
     val voorbeeld: StateFlow<Bitmap?> = _voorbeeld.asStateFlow()
+
+    private val _bijsnijdVoorbeeld = MutableStateFlow<Bitmap?>(null)
+    val bijsnijdVoorbeeld: StateFlow<Bitmap?> = _bijsnijdVoorbeeld.asStateFlow()
+
+    private val _rechtzetBasis = MutableStateFlow<Bitmap?>(null)
+    val rechtzetBasis: StateFlow<Bitmap?> = _rechtzetBasis.asStateFlow()
 
     private val _bezig = MutableStateFlow(true)
     val bezig: StateFlow<Boolean> = _bezig.asStateFlow()
@@ -79,6 +91,8 @@ class BewerkViewModel(
     val fout: StateFlow<String?> = _fout.asStateFlow()
 
     private var getekendeGeometrie: Bewerking? = null
+    private var getekendeBijsnijdBewerking: Bewerking? = null
+    private var getekendeRechtzetBasis: Bewerking? = null
     private var tekenTaak: Job? = null
 
     init {
@@ -127,8 +141,38 @@ class BewerkViewModel(
         _staat.update { it.pasLiveAan { b -> b.copy(warmte = veilig) } }
     }
 
+    fun zetModus(nieuw: BewerkModus) {
+        _modus.value = nieuw
+        if (nieuw == BewerkModus.BIJSNIJDEN) {
+            hertekenAlsGeometrieVeranderde(_staat.value.live)
+        }
+    }
+
+    fun draaiRechts() {
+        _staat.update { it.pasLiveAan { b -> b.draaiRechts() }.legVast() }
+        hertekenAlsGeometrieVeranderde(_staat.value.live)
+    }
+
+    fun spiegel() {
+        _staat.update { it.pasLiveAan { b -> b.spiegel() }.legVast() }
+        hertekenAlsGeometrieVeranderde(_staat.value.live)
+    }
+
+    fun zetHoek(waarde: Float) {
+        val afgerond = rondHoekAf(waarde)
+        _staat.update { it.pasLiveAan { b -> b.copy(hoek = afgerond) } }
+    }
+
+    fun zetUitsnede(uitsnede: Uitsnede) {
+        val genormaliseerd = normaliseerUitsnede(uitsnede)
+        if (uitsnedeGelijk(_staat.value.live.uitsnede, genormaliseerd)) return
+        _staat.update { it.pasLiveAan { b -> b.copy(uitsnede = genormaliseerd) }.legVast() }
+        hertekenAlsGeometrieVeranderde(_staat.value.live)
+    }
+
     fun legVast() {
         _staat.update { it.legVast() }
+        hertekenAlsGeometrieVeranderde(_staat.value.live)
     }
 
     fun ongedaan() {
@@ -149,12 +193,45 @@ class BewerkViewModel(
     private fun hertekenAlsGeometrieVeranderde(bewerking: Bewerking) {
         val bron = _bronVoorbeeld.value ?: return
         val geometrie = bewerking.zonderKleur()
-        if (geometrie == getekendeGeometrie) return
+        val wilBijsnijd = _modus.value == BewerkModus.BIJSNIJDEN || _bijsnijdVoorbeeld.value != null
+        val bijsnijdBewerking = bewerking.copy(uitsnede = Uitsnede())
+        val basisBewerking = bewerking.copy(hoek = 0f, uitsnede = Uitsnede())
+
+        val tekenVoorbeeld = geometrie != getekendeGeometrie
+        val tekenBijsnijd = wilBijsnijd && bijsnijdBewerking != getekendeBijsnijdBewerking
+        val tekenBasis = wilBijsnijd &&
+            basisBewerking != bijsnijdBewerking &&
+            basisBewerking != getekendeRechtzetBasis
+        val hergebruikBasis = wilBijsnijd &&
+            basisBewerking == bijsnijdBewerking &&
+            (tekenBijsnijd || basisBewerking != getekendeRechtzetBasis)
+
+        if (!tekenVoorbeeld && !tekenBijsnijd && !tekenBasis && !hergebruikBasis) return
+
         tekenTaak?.cancel()
         tekenTaak = viewModelScope.launch {
-            val nieuw = withContext(Dispatchers.Default) { teken(bron, geometrie) }
-            getekendeGeometrie = geometrie
-            _voorbeeld.value = nieuw
+            if (tekenVoorbeeld) {
+                val nieuw = withContext(Dispatchers.Default) { teken(bron, geometrie) }
+                getekendeGeometrie = geometrie
+                _voorbeeld.value = nieuw
+            }
+            if (tekenBijsnijd) {
+                val nieuwBijsnijd = withContext(Dispatchers.Default) { teken(bron, bijsnijdBewerking) }
+                getekendeBijsnijdBewerking = bijsnijdBewerking
+                _bijsnijdVoorbeeld.value = nieuwBijsnijd
+                if (basisBewerking == bijsnijdBewerking) {
+                    getekendeRechtzetBasis = basisBewerking
+                    _rechtzetBasis.value = nieuwBijsnijd
+                }
+            } else if (hergebruikBasis) {
+                getekendeRechtzetBasis = basisBewerking
+                _rechtzetBasis.value = _bijsnijdVoorbeeld.value
+            }
+            if (tekenBasis) {
+                val nieuweBasis = withContext(Dispatchers.Default) { teken(bron, basisBewerking) }
+                getekendeRechtzetBasis = basisBewerking
+                _rechtzetBasis.value = nieuweBasis
+            }
         }
     }
 

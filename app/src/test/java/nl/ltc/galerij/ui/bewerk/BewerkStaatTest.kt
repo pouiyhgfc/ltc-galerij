@@ -1,6 +1,9 @@
 package nl.ltc.galerij.ui.bewerk
 
 import nl.ltc.galerij.bewerk.Bewerking
+import nl.ltc.galerij.bewerk.Uitsnede
+import nl.ltc.galerij.bewerk.draaiRechts
+import nl.ltc.galerij.bewerk.spiegel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -96,5 +99,45 @@ class BewerkStaatTest {
         val (naTweede, sluitTweede) = naEerste.probeerTerug()
         assertTrue(sluitTweede)
         assertFalse(naTweede.bevestigSluiten)
+    }
+
+    @Test
+    fun draaienSpiegelenHoekEnUitsnedeGevenElkEenStap() {
+        var staat = BewerkStaat()
+        staat = staat.pasLiveAan { it.draaiRechts() }.legVast()
+        assertEquals(1, staat.geschiedenis.vorige.size)
+        assertEquals(1, staat.live.kwartslagen)
+
+        staat = staat.pasLiveAan { it.spiegel() }.legVast()
+        assertEquals(2, staat.geschiedenis.vorige.size)
+        assertTrue(staat.live.gespiegeld)
+
+        staat = staat
+            .pasLiveAan { it.copy(hoek = 5f) }
+            .pasLiveAan { it.copy(hoek = 12.5f) }
+            .legVast()
+        assertEquals(3, staat.geschiedenis.vorige.size)
+        assertEquals(12.5f, staat.live.hoek, 0f)
+
+        val nieuwKader = Uitsnede(0.1f, 0.1f, 0.9f, 0.8f)
+        staat = staat.pasLiveAan { it.copy(uitsnede = nieuwKader) }.legVast()
+        assertEquals(4, staat.geschiedenis.vorige.size)
+        assertEquals(nieuwKader, staat.live.uitsnede)
+
+        staat = staat.ongedaan()
+        assertEquals(Uitsnede(), staat.live.uitsnede)
+        assertEquals(12.5f, staat.live.hoek, 0f)
+
+        staat = staat.ongedaan()
+        assertEquals(0f, staat.live.hoek, 0f)
+        assertTrue(staat.live.gespiegeld)
+
+        staat = staat.ongedaan()
+        assertFalse(staat.live.gespiegeld)
+        assertEquals(1, staat.live.kwartslagen)
+
+        staat = staat.ongedaan()
+        assertEquals(Bewerking(), staat.live)
+        assertFalse(staat.kanOngedaan)
     }
 }

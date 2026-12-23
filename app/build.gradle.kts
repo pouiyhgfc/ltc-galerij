@@ -98,5 +98,6 @@ dependencies {
         }
     }
     implementation(libs.maplibre.android)
+    implementation(libs.android.image.cropper)
     testImplementation(libs.junit)
 }
