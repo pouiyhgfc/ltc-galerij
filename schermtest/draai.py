@@ -15,7 +15,7 @@ def graden(x):
     x = abs(x); g = int(x); m = int((x-g)*60); return (float(g), float(m), round(((x-g)*60-m)*60, 2))
 os.makedirs('dcim', exist_ok=True); os.makedirs('wa', exist_ok=True); t = dt.datetime(2026,12,20,16,42); n = 0
 for land, la, lo, sp, aantal in plekken:
-    for _ in range(aantal):
+    for _ in range(max(2, aantal//10)):
         t -= dt.timedelta(hours=r.uniform(1,30)); n += 1; f = r.choice(fotos)
         a, o = la + r.gauss(0, sp/3), lo + r.gauss(0, sp/3); s = t.strftime('%Y:%m:%d %H:%M:%S').encode()
         ex = Image.Exif(); ex[271] = 'Xiaomi'; ex.get_ifd(34665).update({36867: s.decode(), **({36881: '+08:00'} if land in ('TW','JP') else {})})
@@ -26,8 +26,8 @@ sh('shell','settings','put','global','hide_error_dialogs','1')
 sh('shell','mkdir','-p','/sdcard/DCIM/Camera','/sdcard/Pictures/Fotobibliotheek/2026/Japan','/sdcard/Android/media/com.whatsapp/WhatsApp/Media')
 time.sleep(20); W='"/sdcard/Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Images"'
 sh('push','dcim','/data/local/tmp/'); sh('push','wa','/data/local/tmp/')
-sh('shell',f'mkdir -p {W} "/sdcard/Pictures/Fotobibliotheek/2025/Marokko"; cp /data/local/tmp/wa/* {W}/; cd /data/local/tmp/dcim; ls | tail -90 | while read f; do cp $f /sdcard/Pictures/Fotobibliotheek/2026/Japan/; done; ls | head -30 | while read f; do cp $f /sdcard/Pictures/Fotobibliotheek/2025/Marokko/; done; ls | sed -n 30,360p | while read f; do cp $f /sdcard/DCIM/Camera/; done')
-sh('push','schermtest/echt','/data/local/tmp/'); sh('shell','cd /data/local/tmp/echt; for f in $(ls); do sleep 1.2; cp $f /sdcard/DCIM/Camera/IMG_$f; done')
+sh('shell',f'mkdir -p {W} "/sdcard/Pictures/Fotobibliotheek/2025/Marokko"; cp /data/local/tmp/wa/* {W}/; cd /data/local/tmp/dcim; ls | tail -12 | while read f; do cp $f /sdcard/Pictures/Fotobibliotheek/2026/Japan/; done; ls | head -5 | while read f; do cp $f /sdcard/Pictures/Fotobibliotheek/2025/Marokko/; done; ls | sed -n 5,40p | while read f; do cp $f /sdcard/DCIM/Camera/; done')
+sh('push','schermtest/echt','/data/local/tmp/'); sh('shell','cd /data/local/tmp/echt; for f in $(ls); do sleep 1.2; case $f in *.mp4) cp $f /sdcard/DCIM/Camera/VID_$f;; *) cp $f /sdcard/DCIM/Camera/IMG_$f;; esac; done')
 print(sh('shell',f'ls /sdcard/DCIM/Camera | wc -l; ls {W} | wc -l'))
 sh('shell','content','call','--uri','content://media','--method','scan_volume','--arg','external_primary'); time.sleep(8)
 sh('install','-r','-g', glob.glob('app/build/outputs/apk/release/*.apk')[0])
@@ -62,16 +62,16 @@ for _ in range(3): veeg(.5,.8,.5,.2,150,.3)
 time.sleep(1); foto('alles-gescrold')
 veeg(.5,.3,.5,.95,120,.4); veeg(.5,.3,.5,.95,120,1); foto('alles-boven')
 op('Instellingen',2); foto('instellingen')
-for k in range(3):
+for k in range(40):
     r = sh('shell','uiautomator','dump','/sdcard/u.xml', ok=False); x = sh('shell','cat','/sdcard/u.xml', ok=False) or ''
     m = re.search(r'text="((?:Bekeken|Tekst gelezen|Alle )[^"]*)"', x); print(k, m.group(1) if m else None)
     if m and m.group(1).startswith('Alle '): break
-    time.sleep(20)
+    time.sleep(15)
 print(sh('logcat','-d','-s','LtcZoek:V','AndroidRuntime:E','MlKitContext:V','TextRecognizer:V','DecoupledTextDelegate:V','native:E','tflite:E')[:9000]); foto('instellingen-klaar'); sh('shell','input','keyevent','4'); time.sleep(1)
 op('Zoeken',3); foto('zoek-begin')
 def zoek_op(tekst):
     sh('shell','input','text',tekst.replace(' ','%s').replace("'", "\\'")); time.sleep(4); sh('shell','input','keyevent','66'); time.sleep(2); foto('zoek-'+tekst.replace(' ','-'))
-for t in ('kat','motor','koffie','trein','strand japan','segmentation','raket','kersenbloesem taiwan','vork','whatsapp'):
+for t in ('kat','motor','koffie','trein','2580','12,50','korenaar','2026','vuurwerk','raket zonder mensen','eten taipei','tempel japan december','station','whatsapp'):
     zoek_op(t); op('Wissen',1.5)
 op('Datum',2); foto('filter-datum'); op('Kies dagen…',2); foto('filter-dagen'); op('Terug',1.5)
 op('Land',2); foto('filter-land'); op('Japan',3); foto('zoek-land-japan')

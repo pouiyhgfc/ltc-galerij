@@ -15,6 +15,9 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+      - name: Zoekbestanden ophalen
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: hulp/zoekbestanden.sh
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '21' }
       - uses: gradle/actions/setup-gradle@v4

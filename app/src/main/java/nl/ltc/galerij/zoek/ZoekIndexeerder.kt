@@ -149,6 +149,7 @@ class ZoekIndexeerder private constructor(context: Context) {
                         Log.w(TAG, "tekst op ${item.id} niet te lezen", fout)
                         ""
                     }
+                    if (tekst.isNotBlank()) Log.w(TAG, "GELEZEN ${item.naam}: $tekst")
                     dao.zetTekst(item.id, normaliseer(tekst).take(LANGSTE_TEKST))
                 }
                 _voortgang.value = _voortgang.value.let { it.copy(gelezen = it.gelezen + 1) }
