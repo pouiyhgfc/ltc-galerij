@@ -53,7 +53,11 @@ fun StructuurScherm(
 
     val huidigeBoom = boom ?: return
 
-    if (!huidigeBoom.bestaat(Verbergregel.BIBLIOTHEEK)) {
+    // het beginscherm heeft altijd het pad van de Fotobibliotheek, ook als die er niet is
+    val wortel = huidigeBoom.wortel()
+    val hier = if (pad == Verbergregel.BIBLIOTHEEK) wortel else pad
+
+    if (!huidigeBoom.bestaat(wortel)) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -61,7 +65,7 @@ fun StructuurScherm(
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                text = "Nog geen Fotobibliotheek op deze telefoon — zet hem erop via de LTC-app.",
+                text = "Nog geen foto's gevonden.",
                 color = LtcKleuren.neutraal,
                 textAlign = TextAlign.Center,
             )
@@ -69,8 +73,8 @@ fun StructuurScherm(
         return
     }
 
-    val kruimels = huidigeBoom.kruimels(pad, Verbergregel.BIBLIOTHEEK)
-    val kinderen = huidigeBoom.kinderen(pad)
+    val kruimels = huidigeBoom.kruimels(hier, wortel)
+    val kinderen = huidigeBoom.kinderen(hier)
 
     LazyVerticalGrid(
         columns = GridCells.Fixed(FOTO_KOLOMMEN * 2),
@@ -107,7 +111,7 @@ fun StructuurScherm(
                         modifier = if (isLaatste) {
                             Modifier
                         } else {
-                            Modifier.clickable { onKruimel(kruimelPad) }
+                            Modifier.clickable { onKruimel(if (kruimelPad == wortel) Verbergregel.BIBLIOTHEEK else kruimelPad) }
                         },
                     )
                 }

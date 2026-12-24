@@ -5,7 +5,7 @@ const val KORTSTE_MET_FOUT = 6
 private const val LANG_WOORD = 9
 
 /**
- * Staat [woord] in [tekst], op een enkele leesfout na? "tanouti" vindt ook "tan0uti", "tanoutl" en "pnldtanouti",
+ * Staat [woord] in [tekst], op een enkele leesfout na? "bouziani" vindt ook "b0uziani", "bouzianl" en "ptstbouziani",
  * de machineleesbare regel van een paspoort. Beide genormaliseerd.
  */
 fun lijktErop(tekst: String, woord: String): Boolean {
