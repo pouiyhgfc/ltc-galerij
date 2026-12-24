@@ -3,6 +3,7 @@ package nl.ltc.galerij.mappen
 import nl.ltc.galerij.index.MapInfo
 import nl.ltc.galerij.miniatuur.Miniatuur
 import nl.ltc.galerij.miniatuur.omslag
+import nl.ltc.galerij.regels.Verbergregel
 
 /** Een map in de boom, met tellingen inclusief alle submappen. */
 data class Knoop(
@@ -49,6 +50,9 @@ class MappenBoom(mappen: List<MapInfo>) {
     /** Waar als deze map, of een map eronder, foto's bevat. */
     fun bestaat(pad: String): Boolean = pad in tellingen
 
+    /** De map waar Structuur begint: de Fotobibliotheek, en zonder bibliotheek de hele telefoon. */
+    fun wortel(): String = if (bestaat(Verbergregel.BIBLIOTHEEK)) Verbergregel.BIBLIOTHEEK else TELEFOON
+
     fun knoopVan(pad: String): Knoop? = if (bestaat(pad)) knoop(pad) else null
 
     /** (naam, pad) van [wortel] tot en met [pad]; leeg als [pad] niet onder [wortel] ligt. */
@@ -68,17 +72,19 @@ class MappenBoom(mappen: List<MapInfo>) {
         return Knoop(pad, naam(pad), t.totaal, t.nieuwsteUtc, t.omslag)
     }
 
-    private companion object {
-        val JAAR = Regex("""\d{4}""")
+    companion object {
+        const val TELEFOON = "/storage/emulated/0"
 
-        fun naam(pad: String) = pad.substringAfterLast('/')
+        private val JAAR = Regex("""\d{4}""")
 
-        fun ouder(pad: String): String? {
+        private fun naam(pad: String) = if (pad == TELEFOON) "Telefoon" else pad.substringAfterLast('/')
+
+        private fun ouder(pad: String): String? {
             val i = pad.lastIndexOf('/')
             return if (i <= 0) null else pad.substring(0, i)
         }
 
-        val VOLGORDE: Comparator<Knoop> = Comparator { a, b ->
+        private val VOLGORDE: Comparator<Knoop> = Comparator { a, b ->
             val aJaar = JAAR.matches(a.naam)
             val bJaar = JAAR.matches(b.naam)
             when {

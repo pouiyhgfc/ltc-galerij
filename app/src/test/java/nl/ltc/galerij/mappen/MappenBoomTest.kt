@@ -57,6 +57,14 @@ class MappenBoomTest {
         assertEquals(emptyList<Knoop>(), MappenBoom(emptyList()).kinderen(BIBLIOTHEEK))
     }
 
+    @Test fun zonderBibliotheekBegintHijBijDeTelefoon() {
+        val boom = MappenBoom(listOf(map("/storage/emulated/0/DCIM/Camera", 3, 1)))
+        assertEquals(MappenBoom.TELEFOON, boom.wortel())
+        assertEquals(listOf("DCIM"), boom.kinderen(boom.wortel()).map { it.naam })
+        assertEquals(listOf("Telefoon", "DCIM"), boom.kruimels("/storage/emulated/0/DCIM", boom.wortel()).map { it.first })
+        assertEquals(BIBLIOTHEEK, MappenBoom(listOf(map("$BIBLIOTHEEK/2026", 1, 1))).wortel())
+    }
+
     @Test fun hoofdletterverschilBlijftApart() {
         val boom = MappenBoom(listOf(map("$BIBLIOTHEEK/2026/Japan", 1, 2), map("$BIBLIOTHEEK/2026/japan", 1, 1)))
         assertEquals(listOf("Japan", "japan"), boom.kinderen("$BIBLIOTHEEK/2026").map { it.naam })
