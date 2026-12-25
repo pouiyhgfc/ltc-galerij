@@ -32,31 +32,16 @@ def bewaar(naam):
     print(naam, 'bewaard na', round(time.time()-t0), 's', zag[:3], zag[-2:])
 time.sleep(5); foto('alles')
 # --- speler
-t0 = time.time(); print(op('VID_D_lang.mp4', 3)); foto('D-klaar')
-tik(.5,.5,.3); foto('D-speelt'); time.sleep(4); foto('D-balken-weg')
-tik(.5,.5,.6); foto('D-balken-terug'); tik(.5,.5,1.5); foto('D-pauze'); print('na pauze', teksten())
-veeg(.85,.4,.15,.4,200,3); foto('A-buurman'); veeg(.15,.4,.85,.4,200,3); foto('D-zelfde-plek'); print('zelfde plek', teksten())
-sh('shell','settings','put','system','accelerometer_rotation','0'); tik(.5,.5,.3)
+print(op('VID_D_lang.mp4', 3)); foto('D-klaar')
+tik(.5,.5,1)
+for n in range(3):
+    veeg(.85,.4,.15,.4,300,2); foto(f'veeg-heen-{n}'); veeg(.15,.4,.85,.4,300,2); foto(f'veeg-terug-{n}')
+    if n < 2: tik(.5,.5,1.5)
+sh('shell','settings','put','system','accelerometer_rotation','0'); tik(.5,.5,1.5); foto('voor-draaien')
 sh('shell','settings','put','system','user_rotation','1'); time.sleep(9); foto('D-gedraaid')
 sh('shell','settings','put','system','user_rotation','0'); time.sleep(9); foto('D-weer-recht')
-sh('shell','input','keyevent','3'); time.sleep(3); sh('shell','am','start','-n','nl.ltc.galerij/.MainActivity'); time.sleep(5); foto('D-na-thuisknop'); print('na thuis', teksten())
-sh('shell','input','keyevent','4'); time.sleep(2); print(op('VID_C_liggend.mp4', 4))
-# --- C: alles tegelijk
-op('Bewerken', 6); foto('editor'); print(teksten())
-x = zoek('Filmstrook'); fy = x[1]/h if x else .7
-sh('shell','input','swipe',*(str(int(v)) for v in (GR, fy*h, b*.30, fy*h)),'900'); time.sleep(1); foto('begin-gesleept'); print(teksten())
-sh('shell','input','swipe',*(str(int(v)) for v in ((b-GR), fy*h, b*.75, fy*h)),'900'); time.sleep(1)
-op('Begin later', .6); op('Begin later', 1); foto('ingekort'); print(teksten())
-op('Als foto', 5)
-tik(.5,.35,1.5); foto('editor-speelt'); tik(.5,.35,1)
-op('Licht en kleur', 1); op('Contrast', .6); veeg(.6,fy,.25,fy,500,1); op('Schaduw', .6); veeg(.6,fy,.2,fy,500,1); op('Warmte', .6); veeg(.6,fy,.3,fy,500,1.5); foto('kleur')
-op('Bijsnijden', 3); foto('bijsnijden'); print(teksten())
-for k in ('Draaien','Spiegelen','1:1'):
-    if zoek1(k): op(k, 2)
-foto('bijgesneden'); op('Inkorten', 2)
-op('Begin later', .6); op('Begin eerder', 1.5); foto('eindstand')
-op('Als foto', 6); bewaar('C'); time.sleep(3); foto('na-bewaren')
-# --- B: alleen inkorten; A: alleen het eind eraf, zonder geluid
+sh('shell','input','keyevent','3'); time.sleep(3); sh('shell','am','start','-n','nl.ltc.galerij/.MainActivity'); time.sleep(5); foto('D-na-thuisknop')
+fy = None
 def pak(naam):
     for _ in range(6):
         if zoek1(naam): break
@@ -64,10 +49,9 @@ def pak(naam):
         if zoek1('Weggooien'): op('Weggooien', 2)
         if zoek1('Alles') and not zoek1(naam): op('Alles', 2)
     op(naam, 3); op('Bewerken', 5)
-pak('VID_B_staand.mp4'); foto('B-editor')
+pak('VID_B_staand.mp4'); x = zoek('Filmstrook'); fy = x[1]/h
 sh('shell','input','swipe',*(str(int(v)) for v in (GR, fy*h, b*.35, fy*h)),'900'); time.sleep(1); op('Als foto', 5); foto('B-ingekort'); bewaar('B'); time.sleep(2)
-pak('VID_A_stil.mp4')
-sh('shell','input','swipe',*(str(int(v)) for v in ((b-GR), fy*h, b*.6, fy*h)),'900'); time.sleep(1); op('Geluid aan', 1); foto('A-editor'); bewaar('A')
+pak('VID_C_liggend.mp4'); op('Bijsnijden', 3); op('Spiegelen', 2); op('Inkorten', 2); op('Als foto', 5); foto('C-gespiegeld'); bewaar('C'); time.sleep(2)
 time.sleep(4); na = sommen(); print('ORIGINELEN ONGEWIJZIGD' if na == voor else 'LET OP: ORIGINEEL GEWIJZIGD')
 print(sh('shell','ls -la "/sdcard/Pictures/LTC Bewerkt/"; ls -la /data/data/nl.ltc.galerij/cache 2>/dev/null | grep bewerkt'))
 print(sh('shell','content query --uri content://media/external/video/media --projection _display_name:datetaken:duration:width:height:orientation:relative_path'))
@@ -75,7 +59,7 @@ os.makedirs('uit', exist_ok=True); sh('pull','/sdcard/Pictures/LTC Bewerkt','uit
 for f in sorted(glob.glob('uit/**/*', recursive=True)):
     if f.endswith('.mp4'):
         j = json.loads(subprocess.run(['ffprobe','-v','error','-print_format','json','-show_format','-show_streams',f],capture_output=True,text=True).stdout or '{}')
-        print('BESTAND', os.path.basename(f), j['format'].get('duration'), j['format'].get('bit_rate'), j['format'].get('tags'), [(s['codec_name'], s.get('width'), s.get('height'), s.get('nb_frames'), [d.get('rotation') for d in s.get('side_data_list',[])]) for s in j['streams']])
+        print('BESTAND', os.path.basename(f), j['format'].get('duration'), j['format'].get('bit_rate'), j['format'].get('tags'), [(s['codec_name'], s.get('color_range'), s.get('color_space'), s.get('color_transfer'), s.get('color_primaries'), s.get('width'), s.get('height'), s.get('nb_frames'), [d.get('rotation') for d in s.get('side_data_list',[])]) for s in j['streams']])
         ff('-i',f,'-frames:v','1','-q:v','2',UIT+'/r-'+os.path.basename(f)[:14]+'.jpg')
     elif f.endswith('.jpg'):
         i = Image.open(f); ex = i.getexif(); print('FOTO', os.path.basename(f), i.size, ex.get_ifd(34665).get(36867), dict(ex.get_ifd(34853))); shutil.copy(f, UIT+'/f-'+os.path.basename(f))
@@ -87,3 +71,6 @@ for v in glob.glob(UIT+'/r-*'):
         if abs(a.width/a.height - c.width/c.height) < .03: print('VERSCHIL', os.path.basename(v), os.path.basename(fo), [round(z,1) for z in ImageStat.Stat(ImageChops.difference(a, c.resize(a.size))).mean])
 open(UIT+'/log.txt','w').write(sh('logcat','-d','-v','time')[-400000:])
 print(sh('logcat','-d','-s','LtcVideo:V','AndroidRuntime:E')[-4000:])
+
+for f in glob.glob('uit/**/*.mp4', recursive=True): shutil.copy(f, UIT)
+for f in glob.glob('vid/[BC]*'): shutil.copy(f, UIT)
