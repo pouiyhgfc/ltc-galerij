@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,18 +19,24 @@ import nl.ltc.galerij.bewerk.AUTO_ZIJDE
 import nl.ltc.galerij.bewerk.AutoWaarden
 import nl.ltc.galerij.bewerk.Bewerking
 import nl.ltc.galerij.bewerk.Geschiedenis
+import nl.ltc.galerij.bewerk.Knip
+import nl.ltc.galerij.bewerk.TeWeinigRuimte
 import nl.ltc.galerij.bewerk.Uitsnede
+import nl.ltc.galerij.bewerk.bewaarBeeldKopie
 import nl.ltc.galerij.bewerk.bewaarKopie
+import nl.ltc.galerij.bewerk.bewaarVideoKopie
 import nl.ltc.galerij.bewerk.bepaalAuto
 import nl.ltc.galerij.bewerk.doe
 import nl.ltc.galerij.bewerk.doelmaat
 import nl.ltc.galerij.bewerk.draaiRechts
+import nl.ltc.galerij.bewerk.filmStrook
 import nl.ltc.galerij.bewerk.isBewerkbaarMime
 import nl.ltc.galerij.bewerk.laadFoto
 import nl.ltc.galerij.bewerk.metAuto
 import nl.ltc.galerij.bewerk.ongedaan
 import nl.ltc.galerij.bewerk.spiegel
 import nl.ltc.galerij.bewerk.teken
+import nl.ltc.galerij.bewerk.videoBeeld
 import nl.ltc.galerij.bewerk.zonderKleur
 import nl.ltc.galerij.index.IndexDatabase
 import nl.ltc.galerij.index.MediaItem
@@ -102,6 +109,30 @@ class BewerkViewModel(
     private val _bewaarStatus = MutableStateFlow(BewaarStatus.NIET)
     val bewaarStatus: StateFlow<BewaarStatus> = _bewaarStatus.asStateFlow()
 
+    private val _bewaarFout = MutableStateFlow("")
+    val bewaarFout: StateFlow<String> = _bewaarFout.asStateFlow()
+
+    /** de video die bewerkt wordt; null bij een foto */
+    private val _video = MutableStateFlow<MediaItem?>(null)
+    val video: StateFlow<MediaItem?> = _video.asStateFlow()
+
+    private val _filmBeelden = MutableStateFlow<List<Bitmap?>>(List(FILM_BEELDEN) { null })
+    val filmBeelden: StateFlow<List<Bitmap?>> = _filmBeelden.asStateFlow()
+
+    /** hoe ver het bewaren van een video is, 0..100 */
+    private val _voortgang = MutableStateFlow(0)
+    val voortgang: StateFlow<Int> = _voortgang.asStateFlow()
+
+    /** korte melding over een beeld dat als foto bewaard is */
+    private val _fotoMelding = MutableStateFlow<String?>(null)
+    val fotoMelding: StateFlow<String?> = _fotoMelding.asStateFlow()
+
+    /** waar de speler staat; het scherm houdt dit bij */
+    var positieMs: Long = 0L
+
+    private var beeldTaak: Job? = null
+    private var bewaarTaak: Job? = null
+
     /** de bewerking die nu in [bijsnijdVoorbeeld] getekend is */
     private val _getekendBijsnijden = MutableStateFlow<Bewerking?>(null)
     val getekendBijsnijden: StateFlow<Bewerking?> = _getekendBijsnijden.asStateFlow()
@@ -116,14 +147,22 @@ class BewerkViewModel(
         viewModelScope.launch {
             val context = getApplication<Application>()
             val item = IndexDatabase.van(context).dao().item(mediaId)
-            if (item == null || item.isVideo || !isBewerkbaarMime(item.mime)) {
+            if (item == null || !(item.isVideo || isBewerkbaarMime(item.mime))) {
                 _fout.value = "Foto kan niet worden geopend."
                 _bezig.value = false
                 return@launch
             }
             mediaItem = item
+            if (item.isVideo) {
+                _video.value = item
+                _modus.value = BewerkModus.INKORTEN
+            }
             try {
-                val bron = laadFoto(context.contentResolver, item.uri, MAX_VOORBEELD_ZIJDE)
+                val bron = if (item.isVideo) {
+                    videoBeeld(context, item.uri, 0L, MAX_VIDEOBEELD_ZIJDE)
+                } else {
+                    laadFoto(context.contentResolver, item.uri, MAX_VOORBEELD_ZIJDE)
+                }
                 _bronVoorbeeld.value = bron
                 val geometrie = _staat.value.live.zonderKleur()
                 val getekend = withContext(Dispatchers.Default) { teken(bron, geometrie) }
@@ -134,10 +173,72 @@ class BewerkViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                _fout.value = "Foto kan niet worden geladen."
+                _fout.value = if (item.isVideo) "Deze video kan niet worden bewerkt." else "Foto kan niet worden geladen."
             } finally {
                 _bezig.value = false
             }
+            if (item.isVideo && _fout.value == null) laadFilmStrook(item)
+        }
+    }
+
+    private suspend fun laadFilmStrook(item: MediaItem) {
+        try {
+            filmStrook(getApplication(), item.uri, item.duurMs ?: 0L, FILM_BEELDEN, FILM_ZIJDE) { plek, beeld ->
+                _filmBeelden.update { al -> al.toMutableList().also { it[plek] = beeld } }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // zonder plaatjes werkt inkorten ook
+        }
+    }
+
+    fun zetKnip(knip: Knip) {
+        _staat.update { it.pasLiveAan { b -> b.copy(knip = knip) } }
+    }
+
+    fun wisselGeluid() {
+        _staat.update { it.pasLiveAan { b -> b.copy(knip = b.knip.copy(geluid = !b.knip.geluid)) }.legVast() }
+    }
+
+    /** Bijsnijden gaat op het beeld waar de video nu staat. */
+    private fun pakHuidigBeeld() {
+        val item = _video.value ?: return
+        beeldTaak?.cancel()
+        beeldTaak = viewModelScope.launch {
+            val beeld = try {
+                videoBeeld(getApplication(), item.uri, positieMs, MAX_VIDEOBEELD_ZIJDE)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                return@launch
+            }
+            tekenTaak?.cancel()
+            _bronVoorbeeld.value = beeld
+            getekendeGeometrie = null
+            getekendeRechtzetBasis = null
+            _getekendBijsnijden.value = null
+            hertekenAlsGeometrieVeranderde(_staat.value.live)
+        }
+    }
+
+    /** Bewaart het getoonde beeld als foto; de video-bewerking gaat gewoon door. */
+    fun bewaarBeeld() {
+        val item = _video.value ?: return
+        if (_fotoMelding.value != null) return
+        val moment = positieMs
+        viewModelScope.launch {
+            _fotoMelding.value = "Foto bewaren…"
+            _fotoMelding.value = try {
+                bewaarBeeldKopie(getApplication(), item, _staat.value.live, moment)
+                "Foto bewaard in LTC Bewerkt"
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                "Foto bewaren is mislukt"
+            }
+            delay(1_500)
+            _fotoMelding.value = null
         }
     }
 
@@ -180,17 +281,27 @@ class BewerkViewModel(
 
     /** Eén tik op Auto: aan, of weer uit. */
     fun wisselAuto() {
-        val foto = _voorbeeld.value ?: return
+        val voorbeeld = _voorbeeld.value ?: return
         viewModelScope.launch {
             if (_staat.value.live.auto > 0f) {
                 zetAuto(0f)
             } else {
                 // opnieuw kijken: na bijsnijden telt alleen wat er nog op staat
+                val foto = _video.value?.let { huidigVideoBeeld(it) } ?: voorbeeld
                 autoWaarden = withContext(Dispatchers.Default) { bekijk(foto) }
                 zetAuto(1f)
             }
             _staat.update { it.legVast() }
         }
+    }
+
+    private suspend fun huidigVideoBeeld(item: MediaItem): Bitmap? = try {
+        val beeld = videoBeeld(getApplication(), item.uri, positieMs, MAX_VIDEOBEELD_ZIJDE)
+        withContext(Dispatchers.Default) { teken(beeld, _staat.value.live.zonderKleur()) }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
     }
 
     private fun bekijk(foto: Bitmap): AutoWaarden {
@@ -205,6 +316,7 @@ class BewerkViewModel(
     fun zetModus(nieuw: BewerkModus) {
         _modus.value = nieuw
         if (nieuw == BewerkModus.BIJSNIJDEN) {
+            pakHuidigBeeld()
             hertekenAlsGeometrieVeranderde(_staat.value.live)
         }
     }
@@ -247,18 +359,36 @@ class BewerkViewModel(
         if (!huidig.heeftWijzigingen || _bewaarStatus.value == BewaarStatus.BEZIG || _bewaarStatus.value == BewaarStatus.KLAAR) return
         _staat.update { it.copy(bevestigSluiten = false) }
         _bewaarStatus.value = BewaarStatus.BEZIG
-        viewModelScope.launch {
+        _voortgang.value = 0
+        bewaarTaak = viewModelScope.launch {
             _bewaarStatus.value = try {
-                bewaarKopie(getApplication(), item, huidig.live)
+                if (item.isVideo) {
+                    bewaarVideoKopie(getApplication(), item, huidig.live) { _voortgang.value = it }
+                } else {
+                    bewaarKopie(getApplication(), item, huidig.live)
+                }
                 BewaarStatus.KLAAR
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
+            } catch (fout: Exception) {
+                _bewaarFout.value = if (fout is TeWeinigRuimte) {
+                    "Te weinig ruimte op je telefoon"
+                } else {
+                    "Bewaren is mislukt, je bewerking staat er nog"
+                }
                 BewaarStatus.MISLUKT
             } catch (_: OutOfMemoryError) {
+                _bewaarFout.value = "Te weinig geheugen om dit te bewaren"
                 BewaarStatus.MISLUKT
             }
         }
+    }
+
+    /** Alleen bij een video; het halve bestand wordt opgeruimd en de bewerking blijft staan. */
+    fun stopBewaren() {
+        if (_bewaarStatus.value != BewaarStatus.BEZIG) return
+        bewaarTaak?.cancel()
+        _bewaarStatus.value = BewaarStatus.NIET
     }
 
     fun blijfBewerken() {
@@ -279,8 +409,8 @@ class BewerkViewModel(
         val bron = _bronVoorbeeld.value ?: return
         val geometrie = bewerking.zonderKleur()
         val wilBijsnijd = _modus.value == BewerkModus.BIJSNIJDEN || _bijsnijdVoorbeeld.value != null
-        val bijsnijdBewerking = bewerking.copy(uitsnede = Uitsnede())
-        val basisBewerking = bewerking.copy(hoek = 0f, uitsnede = Uitsnede())
+        val bijsnijdBewerking = bewerking.copy(uitsnede = Uitsnede(), knip = Knip())
+        val basisBewerking = bijsnijdBewerking.copy(hoek = 0f)
 
         val tekenVoorbeeld = geometrie != getekendeGeometrie
         val tekenBijsnijd = wilBijsnijd && bijsnijdBewerking != _getekendBijsnijden.value
@@ -322,5 +452,8 @@ class BewerkViewModel(
 
     private companion object {
         const val MAX_VOORBEELD_ZIJDE = 2048
+        const val MAX_VIDEOBEELD_ZIJDE = 1280
+        const val FILM_BEELDEN = 10
+        const val FILM_ZIJDE = 240
     }
 }

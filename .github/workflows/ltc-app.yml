@@ -93,6 +93,30 @@ jobs:
           gh release create "app-1.0.${LTC_BUILD_NUMBER}" "uitvoer/LTC-Galerij-1.0.${LTC_BUILD_NUMBER}.apk" uitvoer/LTC-Galerij.apk \
             --target "${{ github.sha }}" --title "LTC Galerij 1.0.${LTC_BUILD_NUMBER}" --notes-file notities.md --latest
 
+      # openbare downloadpagina: alleen de app en de README, niet de code.
+      # Doet niets zolang het geheim LTC_DEEL_TOKEN er niet is.
+      - name: Op de downloadpagina zetten
+        if: github.event_name != 'pull_request'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.LTC_DEEL_TOKEN }}
+          DEEL: pouiyhgfc/ltc-galerij-app
+        run: |
+          set -euo pipefail
+          if [ -z "$GH_TOKEN" ]; then echo "geen LTC_DEEL_TOKEN: overgeslagen"; exit 0; fi
+          zet() { # bestand hier, plek daar
+            local oud; oud=$(gh api "repos/$DEEL/contents/$2" --jq .sha 2>/dev/null || true)
+            [ "$oud" = "$(git hash-object "$1")" ] && return 0
+            jq -n --rawfile b <(base64 -w0 "$1") --arg m "Bijgewerkt voor 1.0.${LTC_BUILD_NUMBER}" --arg s "$oud" \
+              '{message:$m, content:$b} + (if $s == "" then {} else {sha:$s} end)' | gh api -X PUT "repos/$DEEL/contents/$2" --input - > /dev/null
+          }
+          sed "s#pouiyhgfc/ltc-galerij/#$DEEL/#g" README.md > deel.md
+          zet deel.md README.md
+          zet docs/schermen.jpg docs/schermen.jpg
+          printf 'Download **LTC-Galerij.apk** hieronder en open hem op je telefoon. Heb je de app al? Dan installeer je hem er gewoon overheen; je instellingen blijven bewaard.\n' > deelnotitie.md
+          gh release create "v1.0.${LTC_BUILD_NUMBER}" uitvoer/LTC-Galerij.apk --repo "$DEEL" \
+            --title "LTC Galerij 1.0.${LTC_BUILD_NUMBER}" --notes-file deelnotitie.md --latest
+
       - name: Fout melden als issue
         if: failure()
         shell: bash
