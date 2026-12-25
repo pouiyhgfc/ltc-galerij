@@ -33,14 +33,9 @@ def bewaar(naam):
 time.sleep(5); foto('alles')
 # --- speler
 print(op('VID_D_lang.mp4', 3)); foto('D-klaar')
-tik(.5,.5,1)
-for n in range(3):
-    veeg(.85,.4,.15,.4,300,2); foto(f'veeg-heen-{n}'); veeg(.15,.4,.85,.4,300,2); foto(f'veeg-terug-{n}')
-    if n < 2: tik(.5,.5,1.5)
-sh('shell','settings','put','system','accelerometer_rotation','0'); tik(.5,.5,1.5); foto('voor-draaien')
-sh('shell','settings','put','system','user_rotation','1'); time.sleep(9); foto('D-gedraaid')
-sh('shell','settings','put','system','user_rotation','0'); time.sleep(9); foto('D-weer-recht')
-sh('shell','input','keyevent','3'); time.sleep(3); sh('shell','am','start','-n','nl.ltc.galerij/.MainActivity'); time.sleep(5); foto('D-na-thuisknop')
+tik(.5,.5,2)
+sh('shell','input','keyevent','3'); time.sleep(4); foto('thuis'); print(sh('shell','dumpsys activity activities | grep -m3 -i "ResumedActivity\|topResumed"')); print(sh('shell','dumpsys media.audio_flinger | grep -c "Active tracks"'))
+sh('shell','am','start','-n','nl.ltc.galerij/.MainActivity'); time.sleep(3); foto('na-thuis-1'); time.sleep(3); foto('na-thuis-2')
 fy = None
 def pak(naam):
     for _ in range(6):
