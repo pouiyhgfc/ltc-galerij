@@ -31,7 +31,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.RenderEffect
-import androidx.compose.ui.graphics.asAndroidRenderEffect
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -231,7 +230,7 @@ private fun kleurEffect(b: Bewerking): RenderEffect? {
     } else {
         null
     }
-    val toon = if (b.heeftToon) maakToonEffect(b).asAndroidRenderEffect() else null
+    val toon = if (b.heeftToon) maakToonEffect(b) else null
     return when {
         kleur != null && toon != null -> android.graphics.RenderEffect.createChainEffect(toon, kleur)
         else -> toon ?: kleur
