@@ -8,6 +8,7 @@ import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem.ClippingConfiguration
+import androidx.media3.common.util.ExperimentalApi
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.container.Mp4LocationData
 import androidx.media3.container.Mp4TimestampData
@@ -44,7 +45,7 @@ private const val LAAGSTE_BITRATE = 2_000_000f
  * Maakt [doel] van [item] volgens [bewerking]. Het origineel wordt alleen gelezen.
  * Zonder beeldbewerking worden de beelden zo veel mogelijk gekopieerd in plaats van opnieuw gemaakt.
  */
-@OptIn(UnstableApi::class)
+@OptIn(UnstableApi::class, ExperimentalApi::class)
 internal suspend fun maakVideo(
     context: Context,
     item: MediaItem,
