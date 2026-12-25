@@ -16,6 +16,7 @@ ff('-loop','1','-t','6','-i','schermtest/echt/3-raket.jpg','-vf','scale=640:-2,c
 exec(open('schermtest/basis.py').read().replace("sh('push','schermtest/echt','/data/local/tmp/'); sh(","sh('push','vid','/data/local/tmp/'); sh('shell','cd /data/local/tmp/vid; for f in C_liggend B_staand A_stil; do cp $f.mp4 /sdcard/DCIM/Camera/VID_$f.mp4; sleep 2; done'); 0 and sh("))
 sommen = lambda: sh('shell','cd /sdcard/DCIM/Camera; sha256sum VID_*')
 voor = sommen(); print(voor)
+GR = 40*float(re.search(r'(\d+)\D*$', sh('shell','wm','density').strip()).group(1))/160
 def teksten():
     sh('shell','rm','-f','/sdcard/u.xml', ok=False); sh('shell','uiautomator','dump','/sdcard/u.xml', ok=False); x = sh('shell','cat','/sdcard/u.xml', ok=False) or ''
     return [t for t in re.findall(r'(?:text|content-desc)="([^"]+)"', x)]
@@ -28,24 +29,22 @@ def bewaar(naam):
         if not any(k.startswith('Bewaren') or k == 'Kopie bewaard in LTC Bewerkt' for k in t): break
     print(naam, 'bewaard na', round(time.time()-t0), 's', zag[:3], zag[-2:])
 time.sleep(5); foto('alles')
-# --- speler: de nieuwste video staat linksboven; veeg naar de andere
-y = .22
-tik(.17, y, 3); foto('A-klaar'); print(teksten())
-veeg(.85,.5,.15,.5,200,3); foto('B-klaar')
-veeg(.85,.5,.15,.5,200,3); foto('C-klaar'); print(teksten())
-tik(.5,.5,.4); foto('C-speelt'); time.sleep(3.2); foto('C-balken-weg'); print('balken weg:', teksten())
-tik(.5,.5,.3); foto('C-balken-terug'); p = zoek1('Pauzeren'); print('pauze', p)
-if p: tik(*p, 1)
-veeg(.15,.5,.85,.5,200,2.5); veeg(.85,.5,.15,.5,200,2.5); foto('C-zelfde-plek')
-sh('shell','settings','put','system','accelerometer_rotation','0'); tik(.5,.5,.8)
-sh('shell','settings','put','system','user_rotation','1'); time.sleep(4); foto('C-gedraaid')
-sh('shell','settings','put','system','user_rotation','0'); time.sleep(4); foto('C-weer-recht'); print(teksten())
-if not zoek1('Bewerken'): tik(.5,.5,.3)
+# --- speler
+print(op('VID_A_stil.mp4', 3)); foto('A-klaar')
+veeg(.85,.4,.15,.4,200,3); foto('B-klaar')
+veeg(.85,.4,.15,.4,200,3); foto('C-klaar'); print(teksten())
+tik(.5,.5,.3); foto('C-speelt'); time.sleep(3.5); foto('C-balken-weg'); print('balken weg:', teksten())
+tik(.5,.5,.2); foto('C-balken-terug'); tik(.5,.5,1.5); print('na pauze', teksten())
+veeg(.15,.4,.85,.4,200,2.5); veeg(.85,.4,.15,.4,200,2.5); foto('C-zelfde-plek')
+sh('shell','settings','put','system','accelerometer_rotation','0'); tik(.5,.5,.4)
+sh('shell','settings','put','system','user_rotation','1'); time.sleep(3); foto('C-gedraaid')
+sh('shell','settings','put','system','user_rotation','0'); time.sleep(3); foto('C-weer-recht'); print(teksten())
+sh('shell','input','keyevent','3'); time.sleep(2); sh('shell','am','start','-n','nl.ltc.galerij/.MainActivity'); time.sleep(3); foto('C-na-thuisknop')
 # --- C: alles tegelijk
 op('Bewerken', 6); foto('editor'); print(teksten())
 x = zoek('Filmstrook'); fy = x[1]/h if x else .7
-sh('shell','input','swipe',*(str(int(v)) for v in (b*.055, fy*h, b*.30, fy*h)),'900'); time.sleep(1); foto('begin-gesleept'); print(teksten())
-sh('shell','input','swipe',*(str(int(v)) for v in (b*.945, fy*h, b*.75, fy*h)),'900'); time.sleep(1)
+sh('shell','input','swipe',*(str(int(v)) for v in (GR, fy*h, b*.30, fy*h)),'900'); time.sleep(1); foto('begin-gesleept'); print(teksten())
+sh('shell','input','swipe',*(str(int(v)) for v in ((b-GR), fy*h, b*.75, fy*h)),'900'); time.sleep(1)
 op('Begin later', .6); op('Begin later', 1); foto('ingekort'); print(teksten())
 op('Als foto', 5)
 tik(.5,.35,1.5); foto('editor-speelt'); tik(.5,.35,1)
@@ -57,26 +56,17 @@ foto('bijgesneden'); op('Inkorten', 2)
 op('Begin later', .6); op('Begin eerder', 1.5); foto('eindstand')
 op('Als foto', 6); bewaar('C'); time.sleep(3); foto('na-bewaren')
 # --- B: alleen inkorten; A: alleen het eind eraf, zonder geluid
-def naar(n):
-    sh('shell','input','keyevent','4'); time.sleep(2); tabs = zoek('Mappen'); tik(*tabs, 2); op('Camera', 2.5); foto('map-'+n)
-    q = [m for m in teksten() if 'VID_' in m]; print('in map', q)
-naar('B')
-
-def open_video(naam):
-    """Open vanuit de map: cellen staan nieuwste eerst, veeg tot Info de naam toont."""
-    tik(.17,.25,3)
-    for k in range(6):
-        if not zoek1('Info'): tik(.5,.3,.5)
-        op('Info', 1.5); t = teksten(); sh('shell','input','keyevent','4'); time.sleep(1)
-        if any(naam in s for s in t): print('open', naam); return True
-        veeg(.85,.5,.15,.5,200,2)
-    print('NIET GEVONDEN', naam); return False
-if open_video('B_staand'):
-    op('Bewerken', 5); foto('B-editor')
-    sh('shell','input','swipe',*(str(int(v)) for v in (b*.055, fy*h, b*.35, fy*h)),'900'); time.sleep(1); op('Als foto', 5); foto('B-ingekort'); bewaar('B'); time.sleep(2)
-naar('A')
-if open_video('A_stil'):
-    op('Bewerken', 5); sh('shell','input','swipe',*(str(int(v)) for v in (b*.945, fy*h, b*.6, fy*h)),'900'); time.sleep(1); op('Geluid aan', 1); foto('A-editor'); bewaar('A')
+def pak(naam):
+    for _ in range(6):
+        if zoek1(naam): break
+        sh('shell','input','keyevent','4'); time.sleep(2)
+        if zoek1('Weggooien'): op('Weggooien', 2)
+        if zoek1('Alles') and not zoek1(naam): op('Alles', 2)
+    op(naam, 3); op('Bewerken', 5)
+pak('VID_B_staand.mp4'); foto('B-editor')
+sh('shell','input','swipe',*(str(int(v)) for v in (GR, fy*h, b*.35, fy*h)),'900'); time.sleep(1); op('Als foto', 5); foto('B-ingekort'); bewaar('B'); time.sleep(2)
+pak('VID_A_stil.mp4')
+sh('shell','input','swipe',*(str(int(v)) for v in ((b-GR), fy*h, b*.6, fy*h)),'900'); time.sleep(1); op('Geluid aan', 1); foto('A-editor'); bewaar('A')
 time.sleep(4); na = sommen(); print('ORIGINELEN ONGEWIJZIGD' if na == voor else 'LET OP: ORIGINEEL GEWIJZIGD')
 print(sh('shell','ls -la "/sdcard/Pictures/LTC Bewerkt/"; ls -la /data/data/nl.ltc.galerij/cache 2>/dev/null | grep bewerkt'))
 print(sh('shell','content query --uri content://media/external/video/media --projection _display_name:datetaken:duration:width:height:orientation:relative_path'))
