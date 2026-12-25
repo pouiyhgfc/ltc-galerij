@@ -1,6 +1,7 @@
 # Video-editor: implementatieplan
 
-> **Status:** voorstel, wacht op akkoord van Idries. Nog niets gebouwd.
+> **Status:** akkoord van Idries op 26-12-2026, gebouwd in branch `feat/video` (V-0 tot en met V-5 samen, plus een betere speler).
+> **Afwijking:** geen aparte `VideoBewerking`; het knippen zit als `Knip` in `Bewerking`. Zo delen foto en video één scherm, één geschiedenis en één matrix (`vormMatrix`).
 > Eén taak is één branch en één PR. Volgorde aanhouden: V-0 beslist of de aanpak klopt.
 
 **Doel:** vanuit de viewer één video simpel bewerken en altijd als nieuwe kopie bewaren.

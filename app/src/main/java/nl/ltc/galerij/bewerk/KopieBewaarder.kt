@@ -59,10 +59,12 @@ private val OVERNEMEN = listOf(
     ExifInterface.TAG_GPS_SPEED_REF,
 )
 
-fun kopieNaam(naam: String, nu: LocalDateTime): String {
+fun kopieNaam(naam: String, nu: LocalDateTime, soort: String = "jpg"): String {
     val stam = naam.substringBeforeLast('.').ifBlank { "foto" }
-    return "${stam}_bewerkt_${NAAM_TIJD.format(nu)}.jpg"
+    return "${stam}_bewerkt_${NAAM_TIJD.format(nu)}.$soort"
 }
+
+class TeWeinigRuimte : IOException("Te weinig ruimte op de telefoon")
 
 fun isGeldigeExifDatum(datum: String?): Boolean = datum != null && EXIF_DATUM_VORM.matches(datum.trim())
 
@@ -72,9 +74,9 @@ suspend fun bewaarKopie(context: Context, item: MediaItem, bewerking: Bewerking)
         val tijdelijk = File.createTempFile("bewerkt_", ".jpg", context.cacheDir)
         try {
             try {
-                maakJpeg(context, item, bewerking, MAX_ZIJDE, tijdelijk)
+                maakJpeg(laadFoto(context.contentResolver, item.uri, MAX_ZIJDE), bewerking, tijdelijk)
             } catch (_: OutOfMemoryError) {
-                maakJpeg(context, item, bewerking, MAX_ZIJDE_WEINIG_GEHEUGEN, tijdelijk)
+                maakJpeg(laadFoto(context.contentResolver, item.uri, MAX_ZIJDE_WEINIG_GEHEUGEN), bewerking, tijdelijk)
             }
             schrijfExif(MetadataLezer(context).leesFotoExif(item.id), item, tijdelijk)
             zetInGalerij(context, tijdelijk, kopieNaam(item.naam, LocalDateTime.now()))
@@ -83,8 +85,39 @@ suspend fun bewaarKopie(context: Context, item: MediaItem, bewerking: Bewerking)
         }
     }
 
-private suspend fun maakJpeg(context: Context, item: MediaItem, bewerking: Bewerking, maxZijde: Int, doel: File) {
-    val bron = laadFoto(context.contentResolver, item.uri, maxZijde)
+/** Bewaart het beeld op [ms] van een video als foto, met de tijd van dat moment. */
+suspend fun bewaarBeeldKopie(context: Context, item: MediaItem, bewerking: Bewerking, ms: Long): Uri =
+    withContext(Dispatchers.IO) {
+        val tijdelijk = File.createTempFile("bewerkt_", ".jpg", context.cacheDir)
+        try {
+            maakJpeg(videoBeeld(context, item.uri, ms, null), bewerking, tijdelijk)
+            schrijfExif(null, item.copy(opnameMomentUtc = item.effectiefMomentUtc + ms), tijdelijk)
+            zetInGalerij(context, tijdelijk, kopieNaam(item.naam, LocalDateTime.now()))
+        } finally {
+            tijdelijk.delete()
+        }
+    }
+
+/** Bewaart [bewerking] van een video als nieuwe MP4. Het origineel wordt alleen gelezen. */
+suspend fun bewaarVideoKopie(context: Context, item: MediaItem, bewerking: Bewerking, voortgang: (Int) -> Unit): Uri =
+    withContext(Dispatchers.IO) {
+        // resten van een keer dat de app tijdens het bewaren gestopt is
+        context.cacheDir.listFiles { bestand -> bestand.name.startsWith("bewerkt_") }?.forEach { it.delete() }
+        val duur = item.duurMs ?: 0L
+        val deel = if (duur > 0) (bewerking.knip.eind(duur) - bewerking.knip.beginMs).toDouble() / duur else 1.0
+        // het bestand staat even dubbel: eerst in de cache, dan in de galerij
+        if (context.cacheDir.usableSpace < item.grootte * deel * 2.2) throw TeWeinigRuimte()
+        val tijdelijk = File.createTempFile("bewerkt_", ".mp4", context.cacheDir)
+        try {
+            maakVideo(context, item, bewerking, tijdelijk, voortgang)
+            zetInGalerij(context, tijdelijk, kopieNaam(item.naam, LocalDateTime.now(), "mp4"), isVideo = true)
+        } finally {
+            tijdelijk.delete()
+        }
+    }
+
+/** Ruimt [bron] zelf op. */
+private fun maakJpeg(bron: Bitmap, bewerking: Bewerking, doel: File) {
     val resultaat = try {
         teken(bron, bewerking)
     } finally {
@@ -119,21 +152,25 @@ private fun schrijfExif(origineel: ExifInterface?, item: MediaItem, doel: File) 
     exif.saveAttributes()
 }
 
-private fun zetInGalerij(context: Context, jpeg: File, naam: String): Uri {
+private fun zetInGalerij(context: Context, bestand: File, naam: String, isVideo: Boolean = false): Uri {
     val resolver = context.contentResolver
     val waarden = ContentValues().apply {
-        put(MediaStore.Images.Media.DISPLAY_NAME, naam)
-        put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
-        put(MediaStore.Images.Media.RELATIVE_PATH, KOPIE_MAP)
-        put(MediaStore.Images.Media.IS_PENDING, 1)
+        put(MediaStore.MediaColumns.DISPLAY_NAME, naam)
+        put(MediaStore.MediaColumns.MIME_TYPE, if (isVideo) "video/mp4" else "image/jpeg")
+        put(MediaStore.MediaColumns.RELATIVE_PATH, KOPIE_MAP)
+        put(MediaStore.MediaColumns.IS_PENDING, 1)
     }
-    val verzameling = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+    val verzameling = if (isVideo) {
+        MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+    } else {
+        MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+    }
     val nieuw = resolver.insert(verzameling, waarden) ?: throw IOException("Nieuw bestand maken mislukt")
     var klaar = false
     try {
         val uit = resolver.openOutputStream(nieuw, "w") ?: throw IOException("Nieuw bestand openen mislukt")
-        uit.use { jpeg.inputStream().use { bron -> bron.copyTo(it) } }
-        val zichtbaar = ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }
+        uit.use { bestand.inputStream().use { bron -> bron.copyTo(it) } }
+        val zichtbaar = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
         if (resolver.update(nieuw, zichtbaar, null, null) != 1) throw IOException("Kopie afronden mislukt")
         klaar = true
         return nieuw
