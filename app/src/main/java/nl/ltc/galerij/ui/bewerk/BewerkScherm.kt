@@ -52,7 +52,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
-import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -566,11 +565,11 @@ private fun SluitVraag(onWeggooien: () -> Unit, onVerder: () -> Unit) {
 }
 
 /** Schaduw en hooglicht voor het voorbeeld; de bewaarde kopie rekent hetzelfde uit in pasToonToe. */
-internal fun maakToonEffect(bewerking: Bewerking): RenderEffect {
+internal fun maakToonEffect(bewerking: Bewerking): android.graphics.RenderEffect {
     val shader = RuntimeShader(TOON_SHADER)
     shader.setFloatUniform("schaduw", schaduwKracht(bewerking.schaduw))
     shader.setFloatUniform("hooglicht", hooglichtKracht(bewerking.hooglicht))
-    return android.graphics.RenderEffect.createRuntimeShaderEffect(shader, "beeld").asComposeRenderEffect()
+    return android.graphics.RenderEffect.createRuntimeShaderEffect(shader, "beeld")
 }
 
 @Composable
@@ -612,7 +611,7 @@ private fun FotoVlak(
                     }
                 }
                 val toonEffect = remember(toonOrigineel, bewerking.schaduw, bewerking.hooglicht) {
-                    if (toonOrigineel || !bewerking.heeftToon) null else maakToonEffect(bewerking)
+                    if (toonOrigineel || !bewerking.heeftToon) null else maakToonEffect(bewerking).asComposeRenderEffect()
                 }
                 Image(
                     bitmap = imageBitmap,
