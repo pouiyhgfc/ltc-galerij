@@ -1,6 +1,9 @@
 package nl.ltc.galerij.bewerk
 
 import android.content.Context
+import android.media.MediaCodecList
+import android.media.MediaExtractor
+import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.SystemClock
@@ -8,6 +11,7 @@ import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem.ClippingConfiguration
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.ExperimentalApi
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.container.Mp4LocationData
@@ -89,6 +93,8 @@ internal suspend fun maakVideo(
                     .build(),
             )
         }
+        // liever een ander formaat dan een kleiner beeld
+        if ((bitrate != null || knip.beginMs > 0) && !bron.kanTelefoonMaken) bouwer.setVideoMimeType(MimeTypes.VIDEO_H264)
         val maker = bouwer.build()
         val begin = SystemClock.elapsedRealtime()
         val uitslag = coroutineScope {
@@ -137,14 +143,36 @@ private fun MutableSet<androidx.media3.common.Metadata.Entry>.zetOpname(item: Me
     if (lat != null && lon != null) add(Mp4LocationData(lat.toFloat(), lon.toFloat()))
 }
 
-private class Bron(val heeftGeluid: Boolean, val bitrate: Float?)
+private class Bron(val heeftGeluid: Boolean, val bitrate: Float?, val kanTelefoonMaken: Boolean)
 
 private fun leesBron(context: Context, uri: Uri): Bron = MediaMetadataRetriever().use { lezer ->
     lezer.setDataSource(context, uri)
     Bron(
         heeftGeluid = lezer.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) != null,
         bitrate = lezer.extractMetadata(MediaMetadataRetriever.METADATA_KEY_BITRATE)?.toFloatOrNull(),
+        kanTelefoonMaken = kanTelefoonMaken(context, uri),
     )
+}
+
+/** Of er een encoder is voor het formaat en de grootte van deze video. */
+private fun kanTelefoonMaken(context: Context, uri: Uri): Boolean {
+    val uitpakker = MediaExtractor()
+    return try {
+        uitpakker.setDataSource(context, uri, null)
+        val beeld = (0 until uitpakker.trackCount).map { uitpakker.getTrackFormat(it) }
+            .firstOrNull { it.getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true } ?: return true
+        val mime = beeld.getString(MediaFormat.KEY_MIME)
+        val breedte = beeld.getInteger(MediaFormat.KEY_WIDTH)
+        val hoogte = beeld.getInteger(MediaFormat.KEY_HEIGHT)
+        MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.any { codec ->
+            codec.isEncoder && codec.supportedTypes.any { it.equals(mime, ignoreCase = true) } &&
+                codec.getCapabilitiesForType(mime).videoCapabilities?.isSizeSupported(breedte, hoogte) == true
+        }
+    } catch (_: Exception) {
+        true
+    } finally {
+        uitpakker.release()
+    }
 }
 
 /** Zelfde kwaliteit als het origineel, naar verhouding van wat er na bijsnijden overblijft. */
