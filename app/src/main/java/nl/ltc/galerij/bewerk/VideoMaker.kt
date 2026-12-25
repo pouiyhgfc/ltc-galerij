@@ -86,11 +86,6 @@ internal suspend fun maakVideo(
             // knippen zonder alles opnieuw te coderen; lukt dat niet, dan doet Transformer het gewoon
             .experimentalSetTrimOptimizationEnabled(alleenGedraaid && knip.beginMs > 0)
             .setMuxerFactory(InAppMp4Muxer.Factory { gegevens -> gegevens.zetOpname(item) })
-        // ALLEEN SCHERMTEST: softwaredecoder
-        bouwer.setAssetLoaderFactory(androidx.media3.transformer.DefaultAssetLoaderFactory(context,
-            androidx.media3.transformer.DefaultDecoderFactory.Builder(context).setMediaCodecSelector { mime, veilig, tunnel ->
-                androidx.media3.exoplayer.mediacodec.MediaCodecUtil.getDecoderInfos(mime, veilig, tunnel).filter { it.softwareOnly && "goldfish" !in it.name }
-            }.build(), androidx.media3.common.util.Clock.DEFAULT, null))
         if (bitrate != null) {
             bouwer.setEncoderFactory(
                 DefaultEncoderFactory.Builder(context)

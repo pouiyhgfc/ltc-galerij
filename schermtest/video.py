@@ -32,11 +32,6 @@ def bewaar(naam):
     print(naam, 'bewaard na', round(time.time()-t0), 's', zag[:3], zag[-2:])
 time.sleep(5); foto('alles')
 # --- speler
-print(op('VID_D_lang.mp4', 3)); foto('D-klaar')
-tik(.5,.5,2)
-sh('shell','input','keyevent','3'); time.sleep(4); foto('thuis'); print(sh('shell','dumpsys activity activities | grep -m3 -i "ResumedActivity\|topResumed"')); print(sh('shell','dumpsys media.audio_flinger | grep -c "Active tracks"'))
-sh('shell','am','start','-n','nl.ltc.galerij/.MainActivity'); time.sleep(3); foto('na-thuis-1'); time.sleep(3); foto('na-thuis-2')
-fy = None
 def pak(naam):
     for _ in range(6):
         if zoek1(naam): break
@@ -44,9 +39,11 @@ def pak(naam):
         if zoek1('Weggooien'): op('Weggooien', 2)
         if zoek1('Alles') and not zoek1(naam): op('Alles', 2)
     op(naam, 3); op('Bewerken', 5)
-pak('VID_B_staand.mp4'); x = zoek('Filmstrook'); fy = x[1]/h
-sh('shell','input','swipe',*(str(int(v)) for v in (GR, fy*h, b*.35, fy*h)),'900'); time.sleep(1); op('Als foto', 5); foto('B-ingekort'); bewaar('B'); time.sleep(2)
-pak('VID_C_liggend.mp4'); op('Bijsnijden', 3); op('Spiegelen', 2); op('Inkorten', 2); op('Als foto', 5); foto('C-gespiegeld'); bewaar('C'); time.sleep(2)
+pak('VID_C_liggend.mp4'); op('Bijsnijden', 3); op('Spiegelen', 2); op('Bewaren', 0); time.sleep(4); foto('bezig')
+p = zoek1('Stoppen'); print('stoppen', p); tik(*p, 1); foto('gestopt'); print(teksten())
+print('NA STOPPEN:', sh('shell','ls "/sdcard/Pictures/LTC Bewerkt" 2>&1; content query --uri content://media/external/video/media --projection _display_name:is_pending | grep bewerkt', ok=False))
+sh('root', ok=False); time.sleep(4); print('CACHE:', sh('shell','ls -la /data/data/nl.ltc.galerij/cache | grep bewerkt; echo einde', ok=False))
+bewaar('C'); foto('daarna')
 time.sleep(4); na = sommen(); print('ORIGINELEN ONGEWIJZIGD' if na == voor else 'LET OP: ORIGINEEL GEWIJZIGD')
 print(sh('shell','ls -la "/sdcard/Pictures/LTC Bewerkt/"; ls -la /data/data/nl.ltc.galerij/cache 2>/dev/null | grep bewerkt'))
 print(sh('shell','content query --uri content://media/external/video/media --projection _display_name:datetaken:duration:width:height:orientation:relative_path'))
