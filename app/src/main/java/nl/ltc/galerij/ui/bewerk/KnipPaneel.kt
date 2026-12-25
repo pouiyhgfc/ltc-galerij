@@ -66,7 +66,8 @@ import kotlin.math.abs
 import kotlin.math.min
 
 private const val STAPJE_MS = 100L
-private val RAND = 28.dp
+/** ruim van de schermrand: daar is slepen "terug" */
+private val RAND = 48.dp
 private val GREEP = 16.dp
 
 /** Begin en eind kiezen: slepen aan de strook, en fijn bijstellen met de pijltjes. */
@@ -218,7 +219,7 @@ private fun FilmStrook(
         modifier = Modifier
             .fillMaxWidth()
             .height(60.dp)
-            // anders gaat slepen vanaf de rand van het scherm naar het vorige scherm
+            // op telefoons die ernaar luisteren mag je ook vlak bij de rand slepen
             .systemGestureExclusion()
             .semantics { contentDescription = "Filmstrook" }
             .pointerInput(speler, duurMs, actief) {
