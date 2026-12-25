@@ -52,7 +52,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
-import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -73,6 +72,7 @@ import nl.ltc.galerij.bewerk.hooglichtKracht
 import nl.ltc.galerij.bewerk.kleurMatrix
 import nl.ltc.galerij.bewerk.schaduwKracht
 import nl.ltc.galerij.ui.theme.LtcKleuren
+import nl.ltc.galerij.ui.viewer.SchermAan
 
 @Composable
 fun BewerkScherm(
@@ -89,6 +89,11 @@ fun BewerkScherm(
     val fout by viewModel.fout.collectAsState()
     val bewaarStatus by viewModel.bewaarStatus.collectAsState()
     val getekendBijsnijden by viewModel.getekendBijsnijden.collectAsState()
+    val bewaarFout by viewModel.bewaarFout.collectAsState()
+    val video by viewModel.video.collectAsState()
+    val voortgang by viewModel.voortgang.collectAsState()
+    val fotoMelding by viewModel.fotoMelding.collectAsState()
+    val speler = rememberVideoSpeler(video)
     val isBewaren = bewaarStatus == BewaarStatus.BEZIG || bewaarStatus == BewaarStatus.KLAAR
 
     var verhouding by remember { mutableStateOf(Verhouding.VRIJ) }
@@ -127,6 +132,10 @@ fun BewerkScherm(
         }
     }
 
+    LaunchedEffect(bewaarStatus, modus) {
+        if (bewaarStatus == BewaarStatus.BEZIG || modus == BewerkModus.BIJSNIJDEN) speler?.pause()
+    }
+
     LaunchedEffect(bewaarStatus) {
         if (bewaarStatus == BewaarStatus.KLAAR) {
             delay(1200)
@@ -141,6 +150,8 @@ fun BewerkScherm(
             it.gespiegeld == staat.live.gespiegeld
     } ?: false
 
+    SchermAan(bewaarStatus == BewaarStatus.BEZIG)
+
     BackHandler(enabled = staat.heeftWijzigingen || isBewaren) {
         if (staat.bevestigSluiten) viewModel.blijfBewerken() else verwerkTerug()
     }
@@ -150,13 +161,28 @@ fun BewerkScherm(
     val isStaand = bijsnijdBitmap != null && bijsnijdBitmap.height > bijsnijdBitmap.width
     val melding = when (bewaarStatus) {
         BewaarStatus.KLAAR -> "Kopie bewaard in LTC Bewerkt"
-        BewaarStatus.MISLUKT -> "Bewaren is mislukt, je bewerking staat er nog"
-        else -> null
+        BewaarStatus.MISLUKT -> bewaarFout
+        BewaarStatus.BEZIG -> if (video != null) "Bewaren $voortgang%, houd de app open" else null
+        BewaarStatus.NIET -> fotoMelding
     }
 
     val beeld: @Composable (Modifier) -> Unit = { modifier ->
         Box(modifier = modifier) {
-            if (modus == BewerkModus.LICHT_EN_KLEUR) {
+            // de speler blijft onder het bijsnijden staan, anders moet hij steeds opnieuw beginnen
+            if (video != null) {
+                VideoVlak(
+                    speler = speler,
+                    stilBeeld = bronVoorbeeld,
+                    bewerking = staat.live,
+                    duurMs = video?.duurMs ?: 0L,
+                    actief = actief && modus != BewerkModus.BIJSNIJDEN,
+                    bezig = bezig,
+                    fout = fout,
+                    onPositie = { viewModel.positieMs = it },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            if (modus == BewerkModus.LICHT_EN_KLEUR && video == null) {
                 FotoVlak(
                     bronVoorbeeld = bronVoorbeeld,
                     voorbeeld = voorbeeld,
@@ -165,7 +191,7 @@ fun BewerkScherm(
                     fout = fout,
                     modifier = Modifier.fillMaxSize(),
                 )
-            } else {
+            } else if (modus == BewerkModus.BIJSNIJDEN) {
                 BijsnijdVlak(
                     bijsnijdVoorbeeld = bijsnijdVoorbeeld,
                     rechtzetBasis = rechtzetBasis,
@@ -184,7 +210,21 @@ fun BewerkScherm(
 
     val bediening: @Composable (Modifier) -> Unit = { modifier ->
         Column(modifier = modifier) {
-            if (modus == BewerkModus.LICHT_EN_KLEUR) {
+            if (modus == BewerkModus.INKORTEN) {
+                val filmBeelden by viewModel.filmBeelden.collectAsState()
+                KnipPaneel(
+                    speler = speler,
+                    beelden = filmBeelden,
+                    duurMs = video?.duurMs ?: 0L,
+                    knip = staat.live.knip,
+                    actief = actief,
+                    onKnip = viewModel::zetKnip,
+                    onKlaar = viewModel::legVast,
+                    onGeluid = viewModel::wisselGeluid,
+                    onAlsFoto = viewModel::bewaarBeeld,
+                    knoppenHoogte = KNOPPEN_HOOGTE,
+                )
+            } else if (modus == BewerkModus.LICHT_EN_KLEUR) {
                 val waarde = (staat.live.waardeVan(knop) * 100f).roundToInt().toFloat()
                 Liniaal(
                     naam = knop.label,
@@ -244,6 +284,7 @@ fun BewerkScherm(
             }
             ModusKeuze(
                 gekozen = modus,
+                keuzes = if (video != null) BewerkModus.entries else BewerkModus.entries - BewerkModus.INKORTEN,
                 onKies = {
                     isRechtzettenBezig = false
                     viewModel.zetModus(it)
@@ -270,6 +311,7 @@ fun BewerkScherm(
                 onSluit = verwerkTerug,
                 onOngedaan = viewModel::ongedaan,
                 onBewaar = viewModel::bewaar,
+                onStop = if (video != null) viewModel::stopBewaren else null,
             )
             BoxWithConstraints(
                 modifier = Modifier
@@ -336,6 +378,7 @@ private fun BewerkBalk(
     onSluit: () -> Unit,
     onOngedaan: () -> Unit,
     onBewaar: () -> Unit,
+    onStop: (() -> Unit)?,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -360,12 +403,16 @@ private fun BewerkBalk(
             )
         }
         Spacer(modifier = Modifier.width(8.dp))
-        LtcKnop(
-            tekst = if (isBezigMetBewaren) "Bewaren…" else "Bewaren",
-            onClick = onBewaar,
-            enabled = kanBewaren,
-            modifier = Modifier.height(44.dp),
-        )
+        if (isBezigMetBewaren && onStop != null) {
+            LtcKnop(tekst = "Stoppen", onClick = onStop, hoofd = false, modifier = Modifier.height(44.dp))
+        } else {
+            LtcKnop(
+                tekst = if (isBezigMetBewaren) "Bewaren…" else "Bewaren",
+                onClick = onBewaar,
+                enabled = kanBewaren,
+                modifier = Modifier.height(44.dp),
+            )
+        }
     }
 }
 
@@ -448,14 +495,14 @@ private fun KleurKnoppen(
 }
 
 @Composable
-private fun ModusKeuze(gekozen: BewerkModus, onKies: (BewerkModus) -> Unit) {
+private fun ModusKeuze(gekozen: BewerkModus, keuzes: List<BewerkModus>, onKies: (BewerkModus) -> Unit) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 4.dp, bottom = 8.dp),
     ) {
-        BewerkModus.entries.forEach { keuze ->
+        keuzes.forEach { keuze ->
             TextButton(
                 onClick = { onKies(keuze) },
                 colors = ButtonDefaults.textButtonColors(
@@ -470,7 +517,7 @@ private fun ModusKeuze(gekozen: BewerkModus, onKies: (BewerkModus) -> Unit) {
 }
 
 @Composable
-private fun Melding(tekst: String, modifier: Modifier = Modifier) {
+internal fun Melding(tekst: String, modifier: Modifier = Modifier) {
     Text(
         text = tekst,
         style = MaterialTheme.typography.bodyMedium,
@@ -518,11 +565,11 @@ private fun SluitVraag(onWeggooien: () -> Unit, onVerder: () -> Unit) {
 }
 
 /** Schaduw en hooglicht voor het voorbeeld; de bewaarde kopie rekent hetzelfde uit in pasToonToe. */
-private fun maakToonEffect(bewerking: Bewerking): RenderEffect {
+internal fun maakToonEffect(bewerking: Bewerking): android.graphics.RenderEffect {
     val shader = RuntimeShader(TOON_SHADER)
     shader.setFloatUniform("schaduw", schaduwKracht(bewerking.schaduw))
     shader.setFloatUniform("hooglicht", hooglichtKracht(bewerking.hooglicht))
-    return android.graphics.RenderEffect.createRuntimeShaderEffect(shader, "beeld").asComposeRenderEffect()
+    return android.graphics.RenderEffect.createRuntimeShaderEffect(shader, "beeld")
 }
 
 @Composable
@@ -564,7 +611,7 @@ private fun FotoVlak(
                     }
                 }
                 val toonEffect = remember(toonOrigineel, bewerking.schaduw, bewerking.hooglicht) {
-                    if (toonOrigineel || !bewerking.heeftToon) null else maakToonEffect(bewerking)
+                    if (toonOrigineel || !bewerking.heeftToon) null else maakToonEffect(bewerking).asComposeRenderEffect()
                 }
                 Image(
                     bitmap = imageBitmap,

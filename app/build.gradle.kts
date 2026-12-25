@@ -95,6 +95,10 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.androidx.media3.ui.compose)
+    implementation(libs.androidx.media3.transformer)
+    implementation(libs.androidx.media3.effect)
+    implementation(libs.androidx.media3.muxer)
+    implementation(libs.androidx.media3.container)
     implementation(libs.telephoto.zoomable.image.coil3)
     implementation(libs.androidx.exifinterface)
     implementation(libs.timeshape) {

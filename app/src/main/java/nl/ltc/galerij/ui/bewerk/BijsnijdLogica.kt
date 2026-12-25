@@ -6,6 +6,8 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 enum class BewerkModus(val label: String) {
+    /** alleen bij video's */
+    INKORTEN("Inkorten"),
     LICHT_EN_KLEUR("Licht en kleur"),
     BIJSNIJDEN("Bijsnijden"),
 }

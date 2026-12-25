@@ -7,7 +7,7 @@
 | Room | developer.android.com | Apache-2.0 | lokale media-index |
 | Paging 3 | developer.android.com | Apache-2.0 | grote rasters |
 | Coil 3 | coil-kt.github.io/coil | Apache-2.0 | miniaturen en afbeeldingen |
-| Media3 / ExoPlayer | developer.android.com | Apache-2.0 | video afspelen |
+| Media3 (ExoPlayer, Transformer, Effect, Muxer) | developer.android.com | Apache-2.0 | video afspelen en bewerken |
 | Telephoto | saket.github.io/telephoto | Apache-2.0 | zoomen in de viewer |
 | `androidx.exifinterface` | developer.android.com | Apache-2.0 | EXIF-tijden en GPS lezen |
 | Timeshape | github.com/RomanIakovlev/timeshape | MIT (code) / ODbL (OSM-data) | offline tijdzone via GPS |

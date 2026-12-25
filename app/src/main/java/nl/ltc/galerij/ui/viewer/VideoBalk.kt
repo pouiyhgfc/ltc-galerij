@@ -87,8 +87,15 @@ internal fun VideoBalk(
 
         werkStandBij()
         if (speeltAf) {
+            // vloeiend genoeg, en scheelt accu op een scherm van 120 Hz
+            var laatst = 0L
             while (true) {
-                withFrameMillis { werkStandBij() }
+                withFrameMillis { nu ->
+                    if (nu - laatst >= 33) {
+                        laatst = nu
+                        werkStandBij()
+                    }
+                }
             }
         } else {
             while (duurMs <= 0L) {

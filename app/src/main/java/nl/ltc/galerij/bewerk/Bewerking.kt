@@ -23,7 +23,22 @@ data class Bewerking(
     val hooglicht: Float = 0f,       // -1..1, onder 0 haalt tekening terug in lichte delen
     /** hoe sterk de automatische verbetering is toegepast, 0..1 */
     val auto: Float = 0f,
+    /** alleen bij video's */
+    val knip: Knip = Knip(),
 )
+
+val Bewerking.heeftKleur: Boolean get() = licht != 0f || contrast != 0f || kleur != 0f || warmte != 0f
+
+/** Breedte en hoogte na draaien en bijsnijden. */
+fun Bewerking.vormMaat(breedte: Int, hoogte: Int): Pair<Float, Float> {
+    val gekanteld = kwartslagen % 2 != 0
+    val b = if (gekanteld) hoogte else breedte
+    val h = if (gekanteld) breedte else hoogte
+    return (uitsnede.rechts - uitsnede.links) * b to (uitsnede.onder - uitsnede.boven) * h
+}
+
+/** Een video heeft altijd een even aantal pixels nodig. */
+fun evenMaat(maat: Float): Int = max(2, (maat / 2f).roundToInt() * 2)
 
 fun Bewerking.draaiRechts(): Bewerking {
     val stap = if (gespiegeld) -1 else 1

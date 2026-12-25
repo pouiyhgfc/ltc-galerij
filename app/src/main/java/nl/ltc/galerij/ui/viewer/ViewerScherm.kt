@@ -1,6 +1,9 @@
 package nl.ltc.galerij.ui.viewer
 
+import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import androidx.annotation.DrawableRes
 import androidx.annotation.OptIn
@@ -54,12 +57,14 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.compose.ContentFrame
 import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
 import coil3.compose.AsyncImage
+import kotlinx.coroutines.delay
 import me.saket.telephoto.zoomable.coil3.ZoomableAsyncImage
 import me.saket.telephoto.zoomable.rememberZoomableImageState
 import nl.ltc.galerij.R
@@ -101,9 +106,14 @@ fun ViewerScherm(
     }
     val pagerState = rememberPagerState(initialPage = startIndex, pageCount = { lijst.size })
     val context = LocalContext.current
-    val player = remember(context) { ExoPlayer.Builder(context).build() }
+    val player = remember(context) { maakSpeler(context) }
 
+    /** de video die in de speler zit; het eerste beeld staat dan al klaar */
     var gestarteVideoId by remember { mutableStateOf<Long?>(null) }
+    var videoFout by remember { mutableStateOf(false) }
+    // waar elke video gebleven was, ook na terugvegen of het draaien van de telefoon
+    val posities = rememberSaveable { HashMap<Long, Long>() }
+    var verderMet by rememberSaveable { mutableStateOf<Long?>(null) }
     var speeltAf by remember { mutableStateOf(false) }
     var sleeptOpVideoBalk by remember { mutableStateOf(false) }
     var toonInfo by remember { mutableStateOf(false) }
@@ -127,11 +137,17 @@ fun ViewerScherm(
                 speeltAf = isPlaying
             }
 
+            override fun onPlayerError(error: PlaybackException) {
+                videoFout = true
+                balkenZichtbaar = true
+            }
+
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == Player.STATE_ENDED) {
                     player.pause()
                     player.seekTo(0)
                     speeltAf = false
+                    balkenZichtbaar = true
                 }
             }
         }
@@ -142,8 +158,25 @@ fun ViewerScherm(
         }
     }
 
+    fun onthoudPositie() {
+        gestarteVideoId?.let { posities[it] = player.currentPosition }
+    }
+
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        onthoudPositie()
+        // telefoon gedraaid: dan speelt de video straks gewoon door
+        verderMet = gestarteVideoId.takeIf { player.playWhenReady && context.findActivity()?.isChangingConfigurations == true }
         player.pause()
+    }
+
+    SchermAan(speeltAf)
+
+    // tijdens het kijken gaan de balken vanzelf weg
+    LaunchedEffect(speeltAf, balkenZichtbaar, sleeptOpVideoBalk) {
+        if (speeltAf && balkenZichtbaar && !sleeptOpVideoBalk) {
+            delay(BALKEN_WEG_MS)
+            balkenZichtbaar = false
+        }
     }
 
     LaunchedEffect(pagerState.currentPage, pagerState.settledPage) {
@@ -153,12 +186,27 @@ fun ViewerScherm(
                 player.pause()
             }
             if (lijst.getOrNull(pagerState.settledPage) != actieveId) {
+                onthoudPositie()
+                balkenZichtbaar = true
                 player.pause()
                 player.stop()
                 player.clearMediaItems()
                 gestarteVideoId = null
                 speeltAf = false
                 sleeptOpVideoBalk = false
+                videoFout = false
+            }
+        }
+        // alvast klaarzetten: dan begint hij meteen als je tikt
+        val id = lijst.getOrNull(pagerState.settledPage)
+        if (id != null && gestarteVideoId != id && pagerState.currentPage == pagerState.settledPage) {
+            val video = viewModel.laadItem(id)
+            if (video?.isVideo == true) {
+                player.setMediaItem(ExoMediaItem.fromUri(video.uri), posities[id] ?: 0L)
+                player.playWhenReady = verderMet == id
+                verderMet = null
+                player.prepare()
+                gestarteVideoId = id
             }
         }
     }
@@ -167,6 +215,9 @@ fun ViewerScherm(
     val huidigItem by produceState<MediaItem?>(initialValue = null, key1 = huidigId) {
         value = if (huidigId != null) viewModel.laadItem(huidigId) else null
     }
+
+    // een stilstaande video heeft altijd zijn knoppen in beeld
+    val toonBalken = balkenZichtbaar || (huidigItem?.isVideo == true && !speeltAf)
 
     Box(
         modifier = Modifier
@@ -200,21 +251,23 @@ fun ViewerScherm(
                             player = player,
                             isActieveVideo = isActieveVideo,
                             speeltAf = isActieveVideo && speeltAf,
+                            balkZichtbaar = toonBalken,
+                            fout = isActieveVideo && videoFout,
                             onSlepenVeranderd = { sleeptOpVideoBalk = it },
-                            onTik = {
-                                if (pagina == pagerState.settledPage) {
-                                    if (gestarteVideoId != geladen.id) {
-                                        player.setMediaItem(ExoMediaItem.fromUri(geladen.uri))
-                                        player.prepare()
-                                        player.playWhenReady = true
-                                        gestarteVideoId = geladen.id
-                                    } else if (player.isPlaying) {
+                            onAfspelenPauze = {
+                                if (isActieveVideo) {
+                                    if (player.isPlaying) {
                                         player.pause()
+                                        balkenZichtbaar = true
                                     } else {
+                                        videoFout = false
+                                        // na een fout opnieuw proberen
+                                        if (player.playbackState == Player.STATE_IDLE) player.prepare()
                                         player.play()
                                     }
                                 }
                             },
+                            onTikBeeld = { balkenZichtbaar = !balkenZichtbaar },
                         )
                     }
                 }
@@ -222,7 +275,7 @@ fun ViewerScherm(
         }
 
         val item = huidigItem
-        if (balkenZichtbaar || item?.isVideo == true) {
+        if (toonBalken) {
             BovenBalk(item = item, onTerug = onTerug, modifier = Modifier.align(Alignment.TopCenter))
             if (item != null) {
                 ActieBalk(
@@ -237,7 +290,7 @@ fun ViewerScherm(
                         } catch (_: ActivityNotFoundException) {
                         }
                     },
-                    onBewerk = if (!item.isVideo && isBewerkbaarMime(item.mime)) {
+                    onBewerk = if (item.isVideo || isBewerkbaarMime(item.mime)) {
                         { onBewerk(item.id) }
                     } else {
                         null
@@ -302,6 +355,13 @@ private fun BovenBalk(item: MediaItem?, onTerug: () -> Unit, modifier: Modifier 
 }
 
 private val ACTIEBALK_HOOGTE = 72.dp
+private const val BALKEN_WEG_MS = 2_500L
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
 
 /** Knoppen onderin, bij de duim. [onBewerk] is null als bewerken niet kan. */
 @Composable
@@ -377,8 +437,11 @@ private fun VideoPagina(
     player: ExoPlayer,
     isActieveVideo: Boolean,
     speeltAf: Boolean,
+    balkZichtbaar: Boolean,
+    fout: Boolean,
     onSlepenVeranderd: (Boolean) -> Unit,
-    onTik: () -> Unit,
+    onAfspelenPauze: () -> Unit,
+    onTikBeeld: () -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     var slepen by remember(item.id, isActieveVideo) { mutableStateOf(false) }
@@ -388,17 +451,11 @@ private fun VideoPagina(
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
-                onClick = onTik,
+                // stil beeld: tikken is afspelen. Tijdens het kijken: de knoppen tonen of verbergen.
+                onClick = { if (speeltAf) onTikBeeld() else onAfspelenPauze() },
             ),
     ) {
-        if (isActieveVideo) {
-            ContentFrame(
-                player = player,
-                surfaceType = SURFACE_TYPE_TEXTURE_VIEW,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxSize(),
-            )
-        } else {
+        val miniatuur: @Composable () -> Unit = {
             AsyncImage(
                 model = Miniatuur(item),
                 contentDescription = item.naam,
@@ -406,30 +463,54 @@ private fun VideoPagina(
                 modifier = Modifier.fillMaxSize(),
             )
         }
+        if (isActieveVideo) {
+            ContentFrame(
+                player = player,
+                surfaceType = SURFACE_TYPE_TEXTURE_VIEW,
+                contentScale = ContentScale.Fit,
+                // tot het eerste beeld er is blijft het plaatje staan, dus geen zwarte flits
+                shutter = miniatuur,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            miniatuur()
+        }
 
-        if (!speeltAf && !slepen) {
+        if (fout) {
+            Text(
+                text = "Deze video kan niet worden afgespeeld.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = LtcKleuren.tekst,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .background(LtcKleuren.vlak0.copy(alpha = 0.65f), CircleShape)
+                    .padding(horizontal = 16.dp, vertical = 9.dp),
+            )
+        } else if ((!speeltAf || balkZichtbaar) && !slepen) {
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .align(Alignment.Center)
-                    .size(56.dp)
-                    .background(LtcKleuren.vlak0.copy(alpha = 0.65f), CircleShape),
+                    .size(72.dp)
+                    .clip(CircleShape)
+                    .background(LtcKleuren.vlak0.copy(alpha = 0.65f))
+                    .clickable(role = Role.Button, onClick = onAfspelenPauze),
             ) {
                 Icon(
-                    painter = painterResource(R.drawable.ic_afspelen),
-                    contentDescription = "Afspelen",
+                    painter = painterResource(if (speeltAf) R.drawable.ic_pauze else R.drawable.ic_afspelen),
+                    contentDescription = if (speeltAf) "Pauzeren" else "Afspelen",
                     tint = LtcKleuren.tekst,
-                    modifier = Modifier.size(32.dp),
+                    modifier = Modifier.size(40.dp),
                 )
             }
         }
 
-        if (isActieveVideo) {
+        if (isActieveVideo && balkZichtbaar && !fout) {
             VideoBalk(
                 player = player,
                 speeltAf = speeltAf,
                 reserveDuurMs = item.duurMs,
-                onAfspelenPauze = onTik,
+                onAfspelenPauze = onAfspelenPauze,
                 onSlepenVeranderd = {
                     slepen = it
                     onSlepenVeranderd(it)
