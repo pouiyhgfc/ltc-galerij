@@ -103,5 +103,13 @@ Alleen op de Redmi: snelheid, warmte, slow motion van de eigen camera, HyperOS o
 2. Voorbeeld en resultaat verschillen in kleur. Blijkt uit de test in V-4.
 3. HyperOS stopt de app tijdens bewaren. Dan is de kopie er niet, het origineel wel.
 
+## Uitslag op de emulator (26-12-2026)
+- Voorbeeld met TextureView en `RenderEffect` werkt live, ook gepauzeerd. MediaStore accepteert video in `Pictures/LTC Bewerkt`.
+- Datum en GPS komen mee; sha256 van de originelen is na alle bewerkingen gelijk.
+- Alleen het eind eraf en geluid uit: gekopieerd in 0,1 s. Begin eraf: `OPTIMIZATION_FAILED_FORMAT_MISMATCH` (video van een andere encoder), dus vanzelf volledig opnieuw gecodeerd.
+- **Donkerder beeld na opnieuw coderen:** helderheid gaat van limited naar full range (Y' = 1,16Y - 20) terwijl het label `tv` is. Ook zonder onze effecten, en met elke decoder; vrijwel zeker `c2.android.avc.encoder` van de emulator. **Op de Redmi controleren.**
+- Filmstrook 48 dp van de rand: dichterbij wint het teruggebaar van Android.
+- Meetvalkuil: ffmpeg schrijft een JPEG zonder de BT.709-matrix om te rekenen; vergelijk frames als RGB.
+
 ## Bronnen
 developer.android.com/media/media3/transformer/transformations · developer.android.com/jetpack/androidx/releases/media3 · developer.android.com/reference/androidx/media3/transformer/InAppMp4Muxer.Factory · mi.com/global/product/redmi-note-15-pro-5g/specs
