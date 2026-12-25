@@ -187,6 +187,7 @@ fun ViewerScherm(
             }
             if (lijst.getOrNull(pagerState.settledPage) != actieveId) {
                 onthoudPositie()
+                balkenZichtbaar = true
                 player.pause()
                 player.stop()
                 player.clearMediaItems()
@@ -214,6 +215,9 @@ fun ViewerScherm(
     val huidigItem by produceState<MediaItem?>(initialValue = null, key1 = huidigId) {
         value = if (huidigId != null) viewModel.laadItem(huidigId) else null
     }
+
+    // een stilstaande video heeft altijd zijn knoppen in beeld
+    val toonBalken = balkenZichtbaar || (huidigItem?.isVideo == true && !speeltAf)
 
     Box(
         modifier = Modifier
@@ -247,7 +251,7 @@ fun ViewerScherm(
                             player = player,
                             isActieveVideo = isActieveVideo,
                             speeltAf = isActieveVideo && speeltAf,
-                            balkZichtbaar = balkenZichtbaar,
+                            balkZichtbaar = toonBalken,
                             fout = isActieveVideo && videoFout,
                             onSlepenVeranderd = { sleeptOpVideoBalk = it },
                             onAfspelenPauze = {
@@ -271,7 +275,7 @@ fun ViewerScherm(
         }
 
         val item = huidigItem
-        if (balkenZichtbaar) {
+        if (toonBalken) {
             BovenBalk(item = item, onTerug = onTerug, modifier = Modifier.align(Alignment.TopCenter))
             if (item != null) {
                 ActieBalk(
