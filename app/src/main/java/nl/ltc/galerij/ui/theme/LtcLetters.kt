@@ -17,34 +17,34 @@ private fun figtree(gewicht: FontWeight) = Font(
     variationSettings = FontVariation.Settings(FontVariation.weight(gewicht.weight)),
 )
 
-/** Figtree (SIL Open Font License, zie assets/OFL-Figtree.txt). */
+/** Licht op zwart oogt dunner dan het is: daarom begint gewone tekst bij Medium. Figtree (SIL Open Font License, zie assets/OFL-Figtree.txt). */
 private val Figtree = FontFamily(
-    figtree(FontWeight.Normal),
     figtree(FontWeight.Medium),
     figtree(FontWeight.SemiBold),
+    figtree(FontWeight.Bold),
 )
 
-private fun TextStyle.ltc(gewicht: FontWeight? = null) =
-    copy(fontFamily = Figtree, fontWeight = gewicht ?: fontWeight, letterSpacing = 0.sp)
+private fun TextStyle.ltc(gewicht: FontWeight = FontWeight.Medium) =
+    copy(fontFamily = Figtree, fontWeight = gewicht, letterSpacing = 0.sp)
 
 internal val ltcLetters = Typography().run {
     Typography(
         displayLarge = displayLarge.ltc(),
         displayMedium = displayMedium.ltc(),
         displaySmall = displaySmall.ltc(),
-        headlineLarge = headlineLarge.ltc(FontWeight.SemiBold),
+        headlineLarge = headlineLarge.ltc(FontWeight.Bold),
         // schermtitel
-        headlineMedium = headlineMedium.ltc(FontWeight.SemiBold).copy(fontSize = 30.sp, letterSpacing = (-0.4).sp),
-        headlineSmall = headlineSmall.ltc(FontWeight.SemiBold),
+        headlineMedium = headlineMedium.ltc(FontWeight.Bold).copy(fontSize = 30.sp, letterSpacing = (-0.4).sp),
+        headlineSmall = headlineSmall.ltc(FontWeight.Bold),
         // maandkop
-        titleLarge = titleLarge.ltc(FontWeight.SemiBold).copy(fontSize = 18.sp, lineHeight = 24.sp),
-        titleMedium = titleMedium.ltc(FontWeight.SemiBold),
-        titleSmall = titleSmall.ltc(FontWeight.SemiBold),
+        titleLarge = titleLarge.ltc(FontWeight.Bold).copy(fontSize = 18.sp, lineHeight = 24.sp),
+        titleMedium = titleMedium.ltc(FontWeight.Bold),
+        titleSmall = titleSmall.ltc(FontWeight.Bold),
         bodyLarge = bodyLarge.ltc(),
-        bodyMedium = bodyMedium.ltc(),
+        bodyMedium = bodyMedium.ltc().copy(fontSize = 15.sp, lineHeight = 21.sp),
         bodySmall = bodySmall.ltc(),
-        labelLarge = labelLarge.ltc(FontWeight.SemiBold),
-        labelMedium = labelMedium.ltc(FontWeight.Medium).copy(fontSize = 13.sp),
-        labelSmall = labelSmall.ltc(FontWeight.Medium),
+        labelLarge = labelLarge.ltc(FontWeight.Bold),
+        labelMedium = labelMedium.ltc(FontWeight.SemiBold).copy(fontSize = 13.sp),
+        labelSmall = labelSmall.ltc(FontWeight.SemiBold),
     )
 }
