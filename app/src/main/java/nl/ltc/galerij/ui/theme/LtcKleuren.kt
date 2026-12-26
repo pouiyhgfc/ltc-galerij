@@ -11,6 +11,6 @@ object LtcKleuren {
     val vlak3 = Color(0xFF1A1A1D)
     val vlak4 = Color(0xFF222226)
     val lijn = Color(0xFF2C2C30)
-    val neutraal = Color(0xFF8A8A8F)
+    val neutraal = Color(0xFF9E9EA3)
     val tekst = Color(0xFFEDEDED)
 }

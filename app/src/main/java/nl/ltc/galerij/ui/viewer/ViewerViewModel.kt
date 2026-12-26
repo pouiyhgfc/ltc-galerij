@@ -77,6 +77,12 @@ class ViewerViewModel(
         return _ids.value?.indexOf(weg.item.id)?.takeIf { it >= 0 }
     }
 
+    /** Zet de net bewaarde kopie [id] voor zijn origineel [bij]; geeft de bladzijde. */
+    fun toonKopie(id: Long, bij: Long?): Int? {
+        _ids.update { it?.metOp(it.indexOf(bij).coerceAtLeast(0), id) }
+        return _ids.value?.indexOf(id)?.takeIf { it >= 0 }
+    }
+
     fun vergeetWeggegooid() {
         _weggegooid.value = null
     }

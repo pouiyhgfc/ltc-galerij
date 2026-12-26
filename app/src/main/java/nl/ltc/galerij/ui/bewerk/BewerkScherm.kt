@@ -64,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import nl.ltc.galerij.R
 import nl.ltc.galerij.bewerk.Bewerking
 import nl.ltc.galerij.bewerk.TOON_SHADER
@@ -77,6 +78,7 @@ import nl.ltc.galerij.ui.viewer.SchermAan
 @Composable
 fun BewerkScherm(
     onTerug: () -> Unit,
+    onBewaard: (Long?) -> Unit,
 ) {
     val viewModel: BewerkViewModel = viewModel()
     val staat by viewModel.staat.collectAsState()
@@ -138,8 +140,11 @@ fun BewerkScherm(
 
     LaunchedEffect(bewaarStatus) {
         if (bewaarStatus == BewaarStatus.KLAAR) {
-            delay(1200)
-            onTerug()
+            // ondertussen de melding laten lezen
+            val gelezen = launch { delay(900) }
+            val kopie = viewModel.kopieInIndex()
+            gelezen.join()
+            onBewaard(kopie)
         }
     }
 
