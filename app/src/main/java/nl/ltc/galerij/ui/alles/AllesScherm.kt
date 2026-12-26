@@ -24,6 +24,7 @@ import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -37,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -52,6 +54,7 @@ import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemContentType
 import androidx.paging.compose.itemKey
 import kotlinx.coroutines.launch
+import nl.ltc.galerij.index.Indexeerder
 import nl.ltc.galerij.index.opnameZone
 import nl.ltc.galerij.miniatuur.Miniatuur
 import nl.ltc.galerij.miniatuur.VooruitLaden
@@ -71,12 +74,14 @@ fun AllesScherm(onOpen: (id: Long) -> Unit) {
     val zone = remember { ZoneId.systemDefault() }
 
     if (items.itemCount == 0 && items.loadState.refresh is LoadState.NotLoading) {
+        val indexeerder = Indexeerder.van(LocalContext.current)
+        val bezig by indexeerder.bezig.collectAsState()
         Box(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                text = "Nog geen foto's gevonden",
+                text = if (bezig || !indexeerder.ooitIngelezen) "Foto's laden…" else "Nog geen foto's gevonden",
                 color = LtcKleuren.neutraal,
             )
         }

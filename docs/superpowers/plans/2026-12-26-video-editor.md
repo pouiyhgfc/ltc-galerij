@@ -113,3 +113,21 @@ Alleen op de Redmi: snelheid, warmte, slow motion van de eigen camera, HyperOS o
 
 ## Bronnen
 developer.android.com/media/media3/transformer/transformations · developer.android.com/jetpack/androidx/releases/media3 · developer.android.com/reference/androidx/media3/transformer/InAppMp4Muxer.Factory · mi.com/global/product/redmi-note-15-pro-5g/specs
+
+## Echte telefoon (26-12-2026, Redmi Note 14 4G, Helio G99, Android 16, HyperOS 3, versie 1.0.87)
+
+- Opstarten 411, 526 en 474 ms. Scrollen in Alles: 1846 beelden, 1 hapering, 99% binnen 22 ms.
+- 1080p van 10 s spiegelen en bewaren: 4,0 s. Eigen kopie alleen inkorten: 1,0 s, snel knippen lukt (uitslag 1).
+- Kleur gelijk aan het origineel (gemiddeld 0,3 van 255 verschil). De donkere video's kwamen dus van de emulator.
+- Inkorten klopt op het beeldje, geluid loopt gelijk, datum en locatie komen mee, originelen ongewijzigd, geen crash.
+- 4K HEVC (3840x2160) werkte volgens Idries niet. Vermoeden: de chip gaat tot 2K. Nog niet vastgelegd in een log.
+  De app zegt het nu zelf als een telefoon een video niet aankan (getest op de emulator met 8192x4608).
+- Nog niet gemeten: Redmi Note 15 Pro, inleestempo, 4K bewaren.
+- Installeren via adb wordt door Xiaomi geweigerd (USER_RESTRICTED) en tikken via adb mag niet (INJECT_EVENTS).
+  Werkt wel: apk naar Download zetten en zelf openen; meten met dumpsys en logcat terwijl Idries tikt.
+
+## Buitenstaander-test (26-12-2026)
+
+Opgelost: tweede tik op een tab sluit zoeken; toegang weigeren geeft uitleg en na twee keer de knop naar instellingen;
+"Foto's laden" tijdens de eerste keer inlezen; een land of plaats vindt ook foto's zonder locatie in een map met die naam.
+Voorgelegd: na bewaren de kopie tonen, tandwiel voor Instellingen, technische regels in Instellingen weg.

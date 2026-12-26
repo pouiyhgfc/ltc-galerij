@@ -7,6 +7,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalView
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
@@ -25,6 +27,23 @@ internal fun maakSpeler(context: Context): ExoPlayer =
         )
         .setHandleAudioBecomingNoisy(true)
         .build()
+
+/**
+ * Waarom een video niet speelt, of null als hij gewoon speelt. Kan de telefoon het beeld niet aan (vaak 4K op een
+ * goedkoper toestel), dan geeft de speler soms geen fout maar alleen geluid; dat telt dus ook.
+ */
+@OptIn(UnstableApi::class)
+internal fun Player.foutTekst(): String? {
+    val fout = playerError
+    val nietTeTonen = currentTracks.containsType(C.TRACK_TYPE_VIDEO) && !currentTracks.isTypeSupported(C.TRACK_TYPE_VIDEO, true)
+    return when {
+        nietTeTonen || fout?.errorCode in DECODER_FOUTEN -> "Deze telefoon kan deze video niet aan"
+        fout != null -> "Deze video kan niet worden afgespeeld"
+        else -> null
+    }
+}
+
+private val DECODER_FOUTEN = PlaybackException.ERROR_CODE_DECODER_INIT_FAILED..PlaybackException.ERROR_CODE_DECODING_RESOURCES_RECLAIMED
 
 /** Het scherm gaat niet vanzelf uit zolang [aan] waar is. */
 @Composable

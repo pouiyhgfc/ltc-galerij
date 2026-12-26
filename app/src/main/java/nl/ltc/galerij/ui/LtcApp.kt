@@ -162,6 +162,11 @@ fun LtcApp() {
                             NavigationBarItem(
                                 selected = geselecteerd,
                                 onClick = {
+                                    // nog eens op dezelfde tab: terug naar het begin, dus ook uit zoeken of een map
+                                    if (geselecteerd) {
+                                        navController.popBackStack("${tab.route}/start", inclusive = false)
+                                        return@NavigationBarItem
+                                    }
                                     // Instellingen eerst sluiten, anders wordt hij als deel van de tab bewaard en teruggezet
                                     navController.popBackStack(ROUTE_INSTELLINGEN, inclusive = true)
                                     navController.navigate(tab.route) {
