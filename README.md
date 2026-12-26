@@ -14,11 +14,7 @@ Ongeveer 300 MB. Werkt op telefoons met Android 13 of nieuwer. Deze link geeft a
 - **Tekst in foto's vinden:** borden, bonnetjes en documenten, ook in het Chinees, Japans en Arabisch.
 - **Kaart:** zie waar je foto's zijn gemaakt, per land.
 - **Mappen en structuur:** blader door je mappen zoals op een computer.
-<<<<<<< HEAD
-- **Bewerken:** automatisch verbeteren, bijsnijden en kleur aanpassen. Je krijgt altijd een kopie, je origineel verandert nooit.
-=======
 - **Foto's en video's bewerken:** automatisch verbeteren, bijsnijden, draaien en kleur aanpassen, en video's inkorten. Je krijgt altijd een kopie, je origineel verandert nooit.
->>>>>>> fix/eerste-keer
 
 ## Installeren
 

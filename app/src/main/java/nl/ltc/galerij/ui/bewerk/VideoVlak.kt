@@ -59,10 +59,7 @@ import nl.ltc.galerij.index.MediaItem
 import nl.ltc.galerij.index.uri
 import nl.ltc.galerij.ui.theme.LtcKleuren
 import nl.ltc.galerij.ui.viewer.SchermAan
-<<<<<<< HEAD
-=======
 import nl.ltc.galerij.ui.viewer.foutTekst
->>>>>>> fix/eerste-keer
 import nl.ltc.galerij.ui.viewer.maakSpeler
 import kotlin.math.min
 import androidx.media3.common.MediaItem as ExoMediaItem
@@ -108,10 +105,7 @@ internal fun VideoVlak(
 ) {
     var speeltAf by remember { mutableStateOf(false) }
     var toonOrigineel by remember { mutableStateOf(false) }
-<<<<<<< HEAD
-=======
     var speelFout by remember { mutableStateOf<String?>(null) }
->>>>>>> fix/eerste-keer
     val knip by rememberUpdatedState(bewerking.knip)
     val meldPositie by rememberUpdatedState(onPositie)
 
@@ -132,10 +126,7 @@ internal fun VideoVlak(
         while (true) {
             withFrameMillis { }
             speeltAf = s.isPlaying
-<<<<<<< HEAD
-=======
             speelFout = s.foutTekst()
->>>>>>> fix/eerste-keer
             meldPositie(s.currentPosition)
             val voorbij = s.isPlaying && knip.eindMs >= 0 && s.currentPosition >= knip.eindMs
             // het gekozen stuk blijft rondgaan
@@ -201,14 +192,10 @@ internal fun VideoVlak(
                     )
                 }
             }
-<<<<<<< HEAD
-            if (toonOrigineel) {
-=======
             val nietTeSpelen = speelFout
             if (nietTeSpelen != null) {
                 Melding(nietTeSpelen, Modifier.align(Alignment.Center))
             } else if (toonOrigineel) {
->>>>>>> fix/eerste-keer
                 Melding("Origineel", Modifier.align(Alignment.TopCenter))
             } else if (!speeltAf && actief) {
                 Box(
