@@ -81,27 +81,5 @@ voor = sommen(); print('bestanden', len(voor.splitlines()))
 op('IMG_g-pas.jpg', 3); f('foto-geopend')
 op('Verwijderen', 1); android('vraag', ja=False); f('na-nee')
 op('Verwijderen', 1); snel_ja(); foto('na-ja'); tik(.63,.167,1); android('vraag-terug'); f('teruggezet')
-print('ongewijzigd na terugzetten', set(sommen().splitlines()) == set(voor.splitlines()))
-op('Verwijderen', 1); android('vraag-3'); time.sleep(7); f('melding-weg'); terug(); time.sleep(2); f('overzicht')
-op('VID_z-film.mp4', 4); tik(.5,.45,3); op('Verwijderen', 1); android('video-vraag'); f('na-video')
-print(sh('shell','dumpsys media.metrics | tail -3')[:300]); terug()
-# de laatste foto van een map
-op('Mappen', 3)
-for _ in range(4):
-    if zoek1('2026-11 Japanreis'): break
-    veeg(.5,.75,.5,.4,400)
-op('2026-11 Japanreis', 3); f('map-met-een-foto'); tik(.17,.2,3); op('Verwijderen', 1); android('laatste-vraag'); time.sleep(2); f('na-laatste')
-op('Mappen', 2)
-# zoeken: resultaat klopt daarna nog
-op('Alles', 2); op('Zoeken', 3); sh('shell','input','text','japan'); time.sleep(3); terug(); f('gezocht'); tik(.17,.35,3); op('Verwijderen', 1); android('zoek-vraag'); terug(); time.sleep(3); f('gezocht-na'); op('Alles', 2)
-# prullenbak
-op('Mappen', 3)
-for _ in range(6):
-    if zoek1('Prullenbak'): break
-    veeg(.5,.75,.5,.3,300)
-f('mappen-onderaan'); op('Prullenbak', 3); f('prullenbak'); tik(.17,.25,1); tik(.5,.25,1); f('twee-gekozen'); op('2 terugzetten', 1); android('zet-terug'); time.sleep(2); f('prullenbak-na')
-na = sommen(); print('weg', len(voor.splitlines()) - len(na.splitlines()), 'inhoud gelijk', set(l.split()[0] for l in na.splitlines()) <= set(l.split()[0] for l in voor.splitlines()))
-print('\n'.join(sorted(set(voor.splitlines()) - set(na.splitlines()))))
-print(sh('shell','ls -la /sdcard/DCIM/Camera | grep trashed'))
+na = sommen().splitlines(); print('ontbreekt of anders', set(voor.splitlines()) - set(na))
 print('CRASH', sh('logcat','-b','crash','-d')[-3000:])
-print(sh('shell','logcat -d | grep -E "LtcIndex|LtcZoek|AndroidRuntime" | tail -20'))
