@@ -19,6 +19,7 @@ import nl.ltc.galerij.index.effectiefMomentUtc
 import nl.ltc.galerij.index.opnameZone
 import nl.ltc.galerij.index.uri
 import nl.ltc.galerij.ui.kaart.LandZoeker
+import nl.ltc.galerij.ui.kaart.landNaam
 import java.time.Instant
 
 private const val MEESTE_OP_FOTO = 300
@@ -58,6 +59,8 @@ class Zoeker private constructor(context: Context) {
 
     /** eerder gezochte woorden: het uitrekenen is het traagste stuk */
     private val tekstVectoren = LruCache<String, FloatArray>(60)
+    private val landNamen = HashMap<String, String>()
+    private val mapGenoemd = HashMap<Pair<String, String>, Boolean>()
     private var vectoren: Vectoren? = null
     private var vectorenVersie = -1
 
@@ -106,16 +109,23 @@ class Zoeker private constructor(context: Context) {
             if (vraag.periode != null && (dag < vraag.periode.van || dag > vraag.periode.tot)) return false
         }
         if (vraag.plaats != null) {
-            val lat = item.lat ?: return false
-            val lon = item.lon ?: return false
-            if (!vraag.plaats.dichtbij(lat, lon)) return false
+            val goed = opPlek(item, vraag.plaats.naam) { lat, lon -> vraag.plaats.dichtbij(lat, lon) }
+            if (!goed) return false
         }
         if (vraag.land != null) {
-            val lat = item.lat ?: return false
-            val lon = item.lon ?: return false
-            if (LandZoeker.van(app).zoek(lat, lon) != vraag.land) return false
+            val naam = landNamen.getOrPut(vraag.land) { landNaam(vraag.land) }
+            val goed = opPlek(item, naam) { lat, lon -> LandZoeker.van(app).zoek(lat, lon) == vraag.land }
+            if (!goed) return false
         }
         return true
+    }
+
+    /** Op de locatie van de foto; heeft hij die niet, dan telt een map die naar [plek] heet. */
+    private fun opPlek(item: MediaItem, plek: String, klopt: (Double, Double) -> Boolean): Boolean {
+        val lat = item.lat
+        val lon = item.lon
+        if (lat != null && lon != null) return klopt(lat, lon)
+        return mapGenoemd.getOrPut(plek to item.map) { mapNoemt(item.map, plek) }
     }
 
     /** In de naam, de mapnaam of als tekst op de foto. */

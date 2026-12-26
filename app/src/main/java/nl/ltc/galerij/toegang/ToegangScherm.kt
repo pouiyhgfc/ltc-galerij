@@ -1,8 +1,11 @@
 package nl.ltc.galerij.toegang
 
+import android.Manifest
+import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -13,6 +16,10 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -23,7 +30,15 @@ import nl.ltc.galerij.ui.theme.LtcKleuren
 @Composable
 fun ToegangScherm(status: ToegangStatus, onGewijzigd: () -> Unit) {
     val context = LocalContext.current
-    val vraag = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { onGewijzigd() }
+    val activity = LocalActivity.current
+    var geweigerd by rememberSaveable { mutableStateOf(false) }
+    var magVragen by rememberSaveable { mutableStateOf(true) }
+    val vraag = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        geweigerd = true
+        // na twee keer weigeren toont Android de vraag niet meer; dan kan het alleen nog in de instellingen
+        magVragen = activity?.kanNogVragen() ?: true
+        onGewijzigd()
+    }
 
     Column(
         modifier = Modifier.fillMaxSize().padding(32.dp),
@@ -35,18 +50,27 @@ fun ToegangScherm(status: ToegangStatus, onGewijzigd: () -> Unit) {
             text = when (status) {
                 ToegangStatus.GEDEELTELIJK ->
                     "Je hebt alleen toegang gegeven tot een paar foto's. LTC Galerij heeft toegang tot al je foto's en video's nodig om je bibliotheek te tonen. Kies in de instellingen bij Foto's en video's voor \"Altijd alles toestaan\"."
-                else ->
-                    "LTC Galerij heeft toegang tot je foto's en video's nodig om ze te tonen. De app verandert niets aan je bestanden."
+                else -> when {
+                    !geweigerd ->
+                        "LTC Galerij heeft toegang tot je foto's en video's nodig om ze te tonen. Je originele bestanden blijven zoals ze zijn."
+                    magVragen -> "Zonder toegang kan LTC Galerij je foto's niet tonen."
+                    else ->
+                        "Zonder toegang kan LTC Galerij je foto's niet tonen. Kies in de instellingen bij Rechten, Foto's en video's voor \"Altijd alles toestaan\"."
+                }
             },
             color = LtcKleuren.tekst,
         )
-        if (status == ToegangStatus.GEEN) {
+        // één knop: vragen zolang dat kan, anders naar de instellingen
+        if (status == ToegangStatus.GEEN && magVragen) {
             Button(onClick = { vraag.launch(gevraagdeRechten) }) { Text("Toegang geven") }
+        } else {
+            Button(onClick = {
+                context.startActivity(
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
+                )
+            }) { Text("Open instellingen") }
         }
-        Button(onClick = {
-            context.startActivity(
-                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
-            )
-        }) { Text("Open instellingen") }
     }
 }
+
+private fun Activity.kanNogVragen(): Boolean = shouldShowRequestPermissionRationale(Manifest.permission.READ_MEDIA_IMAGES)
