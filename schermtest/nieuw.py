@@ -69,15 +69,19 @@ op('Zoeken', 3); f('zoeken-geopend'); sh('shell','input','text','japan'); time.s
 sh('shell','input','keyevent','4'); time.sleep(1); 
 if zoek1('Wissen'): op('Wissen', 1)
 sh('shell','input','text','sushi'); time.sleep(6); f('iets-getypt-dat-er-niet-is')
+sh('shell','input','keyevent','4'); time.sleep(1.5); f('toetsenbord-weg'); op('Mappen', 3); op('Alles', 3); f('terug-naar-alles'); op('Alles', 3); f('nog-eens-op-alles')
 for _ in range(3):
-    if zoek1('Mappen'): break
+    if not zoek1('Zoekveld'): break
     sh('shell','input','keyevent','4'); time.sleep(1.5)
 op('Kaart', 14); f('kaart'); op('Mappen', 3); f('mappen'); op('Camera', 3); f('map-geopend'); sh('shell','input','keyevent','4'); time.sleep(1); op('Structuur', 3); f('structuur')
 # taak 2: foto lichter maken en bewaren
 op('Alles', 3); tik(.5,.35,3); f('foto-geopend'); op('Bewerken', 4); f('foto-bewerken'); op('Auto', 3); f('auto-aangetikt'); op('Bewaren', .4); f('op-bewaren-getikt'); time.sleep(4); f('na-het-bewaren')
 op('Bewerken', 4); op('Auto', 2); sh('shell','input','keyevent','4'); time.sleep(1.5); f('terug-zonder-bewaren')
 if zoek1('Weggooien'): op('Weggooien', 2)
-sh('shell','input','keyevent','4'); time.sleep(2); f('terug-in-overzicht')
+for _ in range(3):
+    if zoek1('Structuur'): break
+    sh('shell','input','keyevent','4'); time.sleep(2)
+f('terug-in-overzicht')
 op('Mappen', 3); f('mappen-na-bewerken')
 # taak 3: video inkorten
 op('Alles', 3); v = [t for t in teksten() if t.startswith('VID_')]; print('video', v)
