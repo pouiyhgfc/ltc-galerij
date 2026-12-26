@@ -92,6 +92,8 @@ import androidx.media3.common.MediaItem as ExoMediaItem
 @OptIn(UnstableApi::class)
 @Composable
 fun ViewerScherm(
+    kopie: Long?,
+    onKopieGetoond: () -> Unit,
     onTerug: () -> Unit,
     onBewerk: (Long) -> Unit,
     onVergelijkbaar: (Long) -> Unit,
@@ -144,6 +146,16 @@ fun ViewerScherm(
                     pagerState.scrollToPage(plek)
                 }
             }
+        }
+    }
+    // terug uit de editor: het resultaat laten zien, het origineel staat er direct naast
+    LaunchedEffect(kopie) {
+        if (kopie != null) {
+            viewModel.toonKopie(kopie, lijst.getOrNull(pagerState.currentPage))?.let { plek ->
+                withFrameNanos { }
+                pagerState.scrollToPage(plek)
+            }
+            onKopieGetoond()
         }
     }
     LaunchedEffect(weggegooid) {

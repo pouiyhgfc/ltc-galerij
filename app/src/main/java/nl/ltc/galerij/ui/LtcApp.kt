@@ -20,6 +20,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.mutableStateOf
@@ -73,6 +74,9 @@ import nl.ltc.galerij.zoek.ZoekTaak
 
 private const val ROUTE_INSTELLINGEN = "instellingen"
 private const val ROUTE_PRULLENBAK = "mappen/prullenbak"
+
+/** De editor geeft hiermee aan de viewer door welke kopie net bewaard is. */
+private const val KOPIE = "kopie"
 
 @Composable
 fun LtcApp() {
@@ -314,8 +318,11 @@ fun LtcApp() {
                             navArgument("bron") { type = NavType.StringType },
                             navArgument("id") { type = NavType.LongType },
                         ),
-                    ) {
+                    ) { entry ->
+                        val kopie by entry.savedStateHandle.getStateFlow<Long?>(KOPIE, null).collectAsState()
                         ViewerScherm(
+                            kopie = kopie,
+                            onKopieGetoond = { entry.savedStateHandle[KOPIE] = null },
                             onTerug = { navController.popBackStack() },
                             onBewerk = { id ->
                                 navController.navigate("${tab.route}/bewerken?id=$id") {
@@ -366,6 +373,10 @@ fun LtcApp() {
                     ) {
                         BewerkScherm(
                             onTerug = { navController.popBackStack() },
+                            onBewaard = { kopie ->
+                                navController.previousBackStackEntry?.savedStateHandle?.set(KOPIE, kopie)
+                                navController.popBackStack()
+                            },
                         )
                     }
                 }
@@ -424,7 +435,7 @@ private fun SchermKop(
                 Icon(
                     painter = painterResource(R.drawable.ic_instellingen),
                     contentDescription = "Instellingen",
-                    tint = LtcKleuren.neutraal,
+                    tint = LtcKleuren.tekst,
                 )
             }
         }

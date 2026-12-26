@@ -1,6 +1,7 @@
 package nl.ltc.galerij.ui.bewerk
 
 import android.app.Application
+import android.content.ContentUris
 import android.graphics.Bitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
@@ -15,6 +16,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import nl.ltc.galerij.bewerk.AUTO_ZIJDE
 import nl.ltc.galerij.bewerk.AutoWaarden
 import nl.ltc.galerij.bewerk.Bewerking
@@ -39,6 +41,7 @@ import nl.ltc.galerij.bewerk.teken
 import nl.ltc.galerij.bewerk.videoBeeld
 import nl.ltc.galerij.bewerk.zonderKleur
 import nl.ltc.galerij.index.IndexDatabase
+import nl.ltc.galerij.index.Indexeerder
 import nl.ltc.galerij.index.MediaItem
 import nl.ltc.galerij.index.uri
 
@@ -72,6 +75,8 @@ data class BewerkStaat(
             copy(bevestigSluiten = true) to false
         }
 }
+
+private const val INDEX_WACHT_MS = 4_000L
 
 enum class BewaarStatus { NIET, BEZIG, KLAAR, MISLUKT }
 
@@ -362,11 +367,13 @@ class BewerkViewModel(
         _voortgang.value = 0
         bewaarTaak = viewModelScope.launch {
             _bewaarStatus.value = try {
-                if (item.isVideo) {
-                    bewaarVideoKopie(getApplication(), item, huidig.live) { _voortgang.value = it }
-                } else {
-                    bewaarKopie(getApplication(), item, huidig.live)
-                }
+                kopieId = ContentUris.parseId(
+                    if (item.isVideo) {
+                        bewaarVideoKopie(getApplication(), item, huidig.live) { _voortgang.value = it }
+                    } else {
+                        bewaarKopie(getApplication(), item, huidig.live)
+                    },
+                )
                 BewaarStatus.KLAAR
             } catch (e: CancellationException) {
                 throw e
@@ -382,6 +389,15 @@ class BewerkViewModel(
                 BewaarStatus.MISLUKT
             }
         }
+    }
+
+    private var kopieId: Long? = null
+
+    /** Wacht tot de bewaarde kopie in de index staat, zodat de viewer hem kan tonen; null als dat te lang duurt. */
+    suspend fun kopieInIndex(): Long? {
+        val id = kopieId ?: return null
+        withTimeoutOrNull(INDEX_WACHT_MS) { Indexeerder.van(getApplication()).bijwerken() }
+        return id.takeIf { IndexDatabase.van(getApplication()).dao().item(id) != null }
     }
 
     /** Alleen bij een video; het halve bestand wordt opgeruimd en de bewerking blijft staan. */
