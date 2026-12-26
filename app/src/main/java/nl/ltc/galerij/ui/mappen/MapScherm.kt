@@ -10,10 +10,13 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemContentType
 import androidx.paging.compose.itemKey
@@ -33,6 +36,14 @@ fun MapScherm(
 ) {
     val viewModel: MapViewModel = viewModel()
     val rijen = viewModel.rijen.collectAsLazyPagingItems()
+
+    // de laatste foto verwijderd
+    if (rijen.itemCount == 0 && rijen.loadState.refresh is LoadState.NotLoading) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text(text = "Deze map is leeg", color = LtcKleuren.neutraal)
+        }
+        return
+    }
 
     val gridState = rememberLazyGridState()
     VooruitLaden(gridState, rijen.itemCount) { index -> rijen.miniatuurOp(index) }

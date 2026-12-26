@@ -410,7 +410,7 @@ private fun BovenBalk(item: MediaItem?, onTerug: () -> Unit, modifier: Modifier 
 
 private val ACTIEBALK_HOOGTE = 72.dp
 private const val BALKEN_WEG_MS = 2_500L
-private const val TERUGZETTEN_MS = 6_000L
+private const val TERUGZETTEN_MS = 8_000L
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this

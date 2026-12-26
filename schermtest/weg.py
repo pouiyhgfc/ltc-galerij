@@ -71,15 +71,17 @@ def android(naam, ja=True, w=4):
     for k in (JA if ja else ('Deny','Cancel',"Don\u2019t allow","Don't allow")):
         if zoek1(k): op(k, w); return
     print('GEEN ANDROID-VRAAG')
-def sommen(): return sh('shell','cd /sdcard; find DCIM Pictures -name "*.jpg" -o -name "*.mp4" | sort | xargs -d "\\n" sha256sum')
+def sommen(): return sh('shell','cd /sdcard; find DCIM Pictures -type f -exec sha256sum {} +')
+def snel_ja():
+    # zonder eerst het scherm uit te lezen: dat duurt langer dan de melding in beeld staat
+    p = zoek('Allow'); print('tik Allow', p); tik(*p, 2.5)
 def terug(n=1):
     for _ in range(n): sh('shell','input','keyevent','4'); time.sleep(1.5)
 voor = sommen(); print('bestanden', len(voor.splitlines()))
 op('IMG_g-pas.jpg', 3); f('foto-geopend')
 op('Verwijderen', 1); android('vraag', ja=False); f('na-nee')
-op('Verwijderen', 1); android('vraag-2'); f('na-ja')
-op('Terugzetten', 1); android('vraag-terug'); f('teruggezet')
-print('ongewijzigd na terugzetten', sommen() == voor)
+op('Verwijderen', 1); snel_ja(); foto('na-ja'); tik(.63,.167,1); android('vraag-terug'); f('teruggezet')
+print('ongewijzigd na terugzetten', set(sommen().splitlines()) == set(voor.splitlines()))
 op('Verwijderen', 1); android('vraag-3'); time.sleep(7); f('melding-weg'); terug(); time.sleep(2); f('overzicht')
 op('VID_z-film.mp4', 4); tik(.5,.45,3); op('Verwijderen', 1); android('video-vraag'); f('na-video')
 print(sh('shell','dumpsys media.metrics | tail -3')[:300]); terug()
