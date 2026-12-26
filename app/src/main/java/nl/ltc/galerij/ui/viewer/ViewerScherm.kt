@@ -351,7 +351,10 @@ fun ViewerScherm(
         val weg = weggegooid
         if (weg != null) {
             TerugzetBalk(
-                onTerugzetten = { zetTerug.launch(prullenbakVraag(context, listOf(weg.item), erin = false)) },
+                onTerugzetten = {
+                    viewModel.gaatTerug(weg)
+                    zetTerug.launch(prullenbakVraag(context, listOf(weg.item), erin = false))
+                },
                 modifier = Modifier.align(Alignment.TopCenter),
             )
         }

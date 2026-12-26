@@ -61,10 +61,16 @@ class ViewerViewModel(
         _weggegooid.value = weg
     }
 
+    /** Vlak voordat Android vraagt of hij terug mag. Apart onthouden: de vraag mag langer openstaan dan de melding. */
+    fun gaatTerug(weg: Weggegooid) {
+        gevraagd = weg
+        _weggegooid.value = null
+    }
+
     /** Android heeft hem teruggezet; geeft de bladzijde waar hij weer staat. */
     fun isTerug(): Int? {
-        val weg = _weggegooid.value ?: return null
-        _weggegooid.value = null
+        val weg = gevraagd ?: return null
+        gevraagd = null
         // de index volgt pas zo; tot die tijd is dit het item
         cache.put(weg.item.id, weg.item)
         _ids.update { it?.metOp(weg.plek, weg.item.id) }
