@@ -59,6 +59,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.compose.ContentFrame
@@ -110,7 +111,11 @@ fun ViewerScherm(
 
     /** de video die in de speler zit; het eerste beeld staat dan al klaar */
     var gestarteVideoId by remember { mutableStateOf<Long?>(null) }
+<<<<<<< HEAD
     var videoFout by remember { mutableStateOf(false) }
+=======
+    var videoFout by remember { mutableStateOf<String?>(null) }
+>>>>>>> fix/eerste-keer
     // waar elke video gebleven was, ook na terugvegen of het draaien van de telefoon
     val posities = rememberSaveable { HashMap<Long, Long>() }
     var verderMet by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -138,10 +143,21 @@ fun ViewerScherm(
             }
 
             override fun onPlayerError(error: PlaybackException) {
+<<<<<<< HEAD
                 videoFout = true
                 balkenZichtbaar = true
             }
 
+=======
+                videoFout = player.foutTekst()
+                balkenZichtbaar = true
+            }
+
+            override fun onTracksChanged(tracks: Tracks) {
+                videoFout = player.foutTekst()
+            }
+
+>>>>>>> fix/eerste-keer
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == Player.STATE_ENDED) {
                     player.pause()
@@ -194,7 +210,11 @@ fun ViewerScherm(
                 gestarteVideoId = null
                 speeltAf = false
                 sleeptOpVideoBalk = false
+<<<<<<< HEAD
                 videoFout = false
+=======
+                videoFout = null
+>>>>>>> fix/eerste-keer
             }
         }
         // alvast klaarzetten: dan begint hij meteen als je tikt
@@ -252,7 +272,11 @@ fun ViewerScherm(
                             isActieveVideo = isActieveVideo,
                             speeltAf = isActieveVideo && speeltAf,
                             balkZichtbaar = toonBalken,
+<<<<<<< HEAD
                             fout = isActieveVideo && videoFout,
+=======
+                            fout = videoFout.takeIf { isActieveVideo },
+>>>>>>> fix/eerste-keer
                             onSlepenVeranderd = { sleeptOpVideoBalk = it },
                             onAfspelenPauze = {
                                 if (isActieveVideo) {
@@ -260,9 +284,15 @@ fun ViewerScherm(
                                         player.pause()
                                         balkenZichtbaar = true
                                     } else {
+<<<<<<< HEAD
                                         videoFout = false
                                         // na een fout opnieuw proberen
                                         if (player.playbackState == Player.STATE_IDLE) player.prepare()
+=======
+                                        // na een fout opnieuw proberen
+                                        if (player.playbackState == Player.STATE_IDLE) player.prepare()
+                                        videoFout = player.foutTekst()
+>>>>>>> fix/eerste-keer
                                         player.play()
                                     }
                                 }
@@ -438,7 +468,11 @@ private fun VideoPagina(
     isActieveVideo: Boolean,
     speeltAf: Boolean,
     balkZichtbaar: Boolean,
+<<<<<<< HEAD
     fout: Boolean,
+=======
+    fout: String?,
+>>>>>>> fix/eerste-keer
     onSlepenVeranderd: (Boolean) -> Unit,
     onAfspelenPauze: () -> Unit,
     onTikBeeld: () -> Unit,
@@ -476,9 +510,15 @@ private fun VideoPagina(
             miniatuur()
         }
 
+<<<<<<< HEAD
         if (fout) {
             Text(
                 text = "Deze video kan niet worden afgespeeld.",
+=======
+        if (fout != null) {
+            Text(
+                text = fout,
+>>>>>>> fix/eerste-keer
                 style = MaterialTheme.typography.bodyMedium,
                 color = LtcKleuren.tekst,
                 modifier = Modifier

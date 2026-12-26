@@ -45,6 +45,9 @@ class Indexeerder private constructor(context: Context) {
     private val _bezig = MutableStateFlow(false)
     val bezig: StateFlow<Boolean> = _bezig
 
+    /** Is de hele telefoon al eens ingelezen? Tot dan betekent een lege index nog niet dat er geen foto's zijn. */
+    val ooitIngelezen: Boolean get() = stand.getLong(SLEUTEL_GENERATIE, -1) >= 0
+
     private val _metadataBezig = MutableStateFlow(false)
     val metadataBezig: StateFlow<Boolean> = _metadataBezig
 

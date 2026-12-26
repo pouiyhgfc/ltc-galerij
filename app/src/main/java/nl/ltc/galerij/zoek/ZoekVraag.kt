@@ -76,6 +76,15 @@ private val VOORZETSELS = setOf("in", "uit", "van", "op", "tijdens", "sinds", "m
 private val DATUM_CIJFERS = Regex("""(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})""")
 
 /**
+ * Staat [plek] als los woord in de map: ".../2026-11 Japan" hoort bij Japan. Voor foto's zonder locatie,
+ * zoals die van WhatsApp.
+ */
+internal fun mapNoemt(map: String, plek: String): Boolean {
+    val gezocht = normaliseer(plek)
+    return gezocht.isNotEmpty() && Regex("(?<!\\p{L})${Regex.escape(gezocht)}(?!\\p{L})").containsMatchIn(normaliseer(map))
+}
+
+/**
  * Haalt datum, land en soort uit wat er getypt is; de rest is waar inhoudelijk op gezocht wordt.
  * [landen] zijn de landen waar foto's van zijn: genormaliseerde naam → code; [plaatsen] net zo, zie [plaatsSleutel].
  */

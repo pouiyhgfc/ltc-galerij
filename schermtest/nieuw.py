@@ -26,7 +26,7 @@ sh('shell','settings','put','global','hide_error_dialogs','1')
 sh('shell','mkdir','-p','/sdcard/DCIM/Camera','/sdcard/Pictures/Fotobibliotheek/2026/Japan','/sdcard/Android/media/com.whatsapp/WhatsApp/Media')
 time.sleep(20); W='"/sdcard/Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Images"'
 sh('push','dcim','/data/local/tmp/'); sh('push','wa','/data/local/tmp/')
-sh('shell',f'mkdir -p {W} "/sdcard/Pictures/Fotobibliotheek/2025/Marokko"; cp /data/local/tmp/wa/* {W}/; cd /data/local/tmp/dcim; ls | tail -12 | while read f; do cp $f /sdcard/Pictures/Fotobibliotheek/2026/Japan/; done; ls | head -5 | while read f; do cp $f /sdcard/Pictures/Fotobibliotheek/2025/Marokko/; done; ls | sed -n 5,40p | while read f; do cp $f /sdcard/DCIM/Camera/; done')
+sh('shell',f'mkdir -p {W} "/sdcard/Pictures/Fotobibliotheek/2025/Marokko"; cp /data/local/tmp/wa/* {W}/; mkdir -p '/sdcard/Pictures/Fotobibliotheek/2026/2026-11 Japanreis' '/sdcard/Pictures/Fotobibliotheek/2026/2026-12 Japan'; cp /data/local/tmp/wa/*0.jpg /data/local/tmp/wa/*1.jpg '/sdcard/Pictures/Fotobibliotheek/2026/2026-12 Japan/'; cp /data/local/tmp/wa/*2.jpg '/sdcard/Pictures/Fotobibliotheek/2026/2026-11 Japanreis/'; cd /data/local/tmp/dcim; ls | tail -12 | while read f; do cp $f /sdcard/Pictures/Fotobibliotheek/2026/Japan/; done; ls | head -5 | while read f; do cp $f /sdcard/Pictures/Fotobibliotheek/2025/Marokko/; done; ls | sed -n 5,40p | while read f; do cp $f /sdcard/DCIM/Camera/; done')
 sh('push','schermtest/echt','/data/local/tmp/'); sh('shell','cd /data/local/tmp/echt; for f in $(ls); do sleep 1.2; case $f in *.mp4) cp $f /sdcard/DCIM/Camera/VID_$f;; *) cp $f /sdcard/DCIM/Camera/IMG_$f;; esac; done')
 print(sh('shell',f'ls /sdcard/DCIM/Camera | wc -l; ls {W} | wc -l'))
 sh('shell','content','call','--uri','content://media','--method','scan_volume','--arg','external_primary'); time.sleep(8)
@@ -63,7 +63,7 @@ for k in ('Toegang geven','Geef toegang','Toestaan','Foto\'s toestaan'):
     if zoek1(k): op(k, 4); break
 f('na-eerste-knop')
 if not (op('Allow all', 1) or op('Allow', 1)): print('GEEN TOESTEMMINGSVENSTER')
-f('meteen-na-toestaan'); time.sleep(15); f('even-later')
+f('meteen-na-toestaan'); time.sleep(8); f('even-later')
 # taak 1: vakantiefoto uit Japan vinden
 op('Zoeken', 3); f('zoeken-geopend'); sh('shell','input','text','japan'); time.sleep(3); f('japan-getypt'); sh('shell','input','keyevent','4'); time.sleep(1); tik(.17,.35,3); f('zoekresultaat-geopend')
 sh('shell','input','keyevent','4'); time.sleep(1); 
@@ -85,7 +85,12 @@ f('terug-in-overzicht')
 op('Mappen', 3); f('mappen-na-bewerken')
 # taak 3: video inkorten
 op('Alles', 3); v = [t for t in teksten() if t.startswith('VID_')]; print('video', v)
-if v: op(v[0], 4); f('video-geopend'); tik(.5,.5,2); foto('video-getikt'); time.sleep(3); foto('video-speelt'); tik(.5,.5,1); f('video-weer-getikt')
+if 'VID_zz-groot.mp4' in v:
+    op('VID_zz-groot.mp4', 6); f('te-zware-video'); op('Bewerken', 5); f('te-zware-video-bewerken'); op('Sluiten', 2)
+    for _ in range(3):
+        if zoek1('Structuur'): break
+        sh('shell','input','keyevent','4'); time.sleep(1.5)
+if v: op('VID_z-film.mp4', 4); f('video-geopend'); tik(.5,.5,2); foto('video-getikt'); time.sleep(3); foto('video-speelt'); tik(.5,.5,1); f('video-weer-getikt')
 if not zoek1('Bewerken'): tik(.5,.5,1)
 op('Bewerken', 5); f('video-bewerken')
 for _ in range(4):
@@ -100,4 +105,8 @@ for k in ('Toegang geven','Geef toegang','Toestaan','Foto\'s toestaan'):
 for k in ("Don\u2019t allow","Don't allow"):
     if zoek1(k): op(k, 3); break
 f('toegang-geweigerd')
+op('Toegang geven', 3)
+for k in ("Don\u2019t allow","Don't allow"):
+    if zoek1(k): op(k, 3); break
+f('twee-keer-geweigerd'); op('Open instellingen', 4); foto('instellingen-van-android')
 open(UIT+'/log.txt','w').write(sh('logcat','-d','-v','time')[-200000:])

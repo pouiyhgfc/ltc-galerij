@@ -108,4 +108,13 @@ class ZoekVraagTest {
         assertTrue(bevatAlles("gate 4 boarding", listOf("gate", "4")))
         assertFalse(bevatAlles("gate 42", listOf("gate", "4")))
     }
+
+    @Test
+    fun landUitDeMapnaam() {
+        assertTrue(mapNoemt("/storage/emulated/0/Pictures/Fotobibliotheek/2026/2026-11 Japan/Gedeeld via WhatsApp", "Japan"))
+        assertTrue(mapNoemt("/storage/emulated/0/Pictures/Italië 2025", "Italië"))
+        assertTrue(mapNoemt("/storage/emulated/0/Pictures/Verenigde Staten", "Verenigde Staten"))
+        assertFalse(mapNoemt("/storage/emulated/0/Pictures/Japanse les", "Japan"))
+        assertFalse(mapNoemt("/storage/emulated/0/DCIM/Camera", "Japan"))
+    }
 }
