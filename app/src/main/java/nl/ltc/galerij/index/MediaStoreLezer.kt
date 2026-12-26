@@ -19,14 +19,24 @@ class MediaStoreLezer(private val context: Context) {
     fun generatie(): Long = MediaStore.getGeneration(context, MediaStore.VOLUME_EXTERNAL_PRIMARY)
 
     /** Alle rijen, of alleen die met `GENERATION_MODIFIED > sinds`. */
-    fun lees(sinds: Long? = null): List<Rij> {
+    fun lees(sinds: Long? = null): List<Rij> = lees(argumenten(sinds))
+
+    /** Wat er in de prullenbak van Android zit, het laatst verwijderde eerst. */
+    fun prullenbak(): List<Rij> = lees(
+        argumenten(null).apply {
+            putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_ONLY)
+            putString(ContentResolver.QUERY_ARG_SQL_SORT_ORDER, "${FileColumns.DATE_EXPIRES} DESC")
+        },
+    )
+
+    private fun lees(argumenten: Bundle): List<Rij> {
         val kolommen = arrayOf(
             FileColumns._ID, FileColumns.RELATIVE_PATH, FileColumns.DISPLAY_NAME, FileColumns.MIME_TYPE,
             FileColumns.DATE_TAKEN, FileColumns.DATE_MODIFIED, FileColumns.SIZE, FileColumns.WIDTH,
             FileColumns.HEIGHT, FileColumns.DURATION, FileColumns.GENERATION_MODIFIED,
         )
         val rijen = ArrayList<Rij>()
-        resolver.query(bron, kolommen, argumenten(sinds), null)?.use { c ->
+        resolver.query(bron, kolommen, argumenten, null)?.use { c ->
             val id = c.getColumnIndexOrThrow(FileColumns._ID)
             val pad = c.getColumnIndexOrThrow(FileColumns.RELATIVE_PATH)
             val naam = c.getColumnIndexOrThrow(FileColumns.DISPLAY_NAME)

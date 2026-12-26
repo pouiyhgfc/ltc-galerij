@@ -103,7 +103,8 @@ class ZoekViewModel(app: Application, savedStateHandle: SavedStateHandle) : Andr
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, ZoekVraag())
 
-    val staat: StateFlow<ZoekStaat> = combine(vraag, _voorbeeld) { v, vb -> v to vb }
+    // het aantal hoort erbij: na verwijderen of terugzetten klopt het vorige resultaat niet meer
+    val staat: StateFlow<ZoekStaat> = combine(vraag, _voorbeeld, dao.aantalItems(), ::Triple)
         .distinctUntilChanged()
         .debounce(300)
         .mapLatest { (v, vb) ->

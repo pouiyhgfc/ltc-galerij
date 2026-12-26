@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import nl.ltc.galerij.index.IndexDatabase
 import nl.ltc.galerij.index.MediaItem
@@ -39,8 +40,53 @@ class ViewerViewModel(
         }
     }
 
+    /** Net naar de prullenbak: dan staat er even een knop om hem terug te zetten. */
+    class Weggegooid(val item: MediaItem, val plek: Int)
+
+    private var gevraagd: Weggegooid? = null
+    private val _weggegooid = MutableStateFlow<Weggegooid?>(null)
+    val weggegooid: StateFlow<Weggegooid?> = _weggegooid.asStateFlow()
+
+    /** Vlak voordat Android om bevestiging vraagt. */
+    fun gaatWeg(item: MediaItem) {
+        gevraagd = Weggegooid(item, _ids.value.orEmpty().indexOf(item.id).coerceAtLeast(0))
+    }
+
+    /** Android heeft hem in de prullenbak gezet. */
+    fun isWeg() {
+        val weg = gevraagd ?: return
+        gevraagd = null
+        cache.remove(weg.item.id)
+        _ids.update { it?.minus(weg.item.id) }
+        _weggegooid.value = weg
+    }
+
+    /** Vlak voordat Android vraagt of hij terug mag. Apart onthouden: de vraag mag langer openstaan dan de melding. */
+    fun gaatTerug(weg: Weggegooid) {
+        gevraagd = weg
+        _weggegooid.value = null
+    }
+
+    /** Android heeft hem teruggezet; geeft de bladzijde waar hij weer staat. */
+    fun isTerug(): Int? {
+        val weg = gevraagd ?: return null
+        gevraagd = null
+        // de index volgt pas zo; tot die tijd is dit het item
+        cache.put(weg.item.id, weg.item)
+        _ids.update { it?.metOp(weg.plek, weg.item.id) }
+        return _ids.value?.indexOf(weg.item.id)?.takeIf { it >= 0 }
+    }
+
+    fun vergeetWeggegooid() {
+        _weggegooid.value = null
+    }
+
     suspend fun laadItem(id: Long): MediaItem? {
         cache.get(id)?.let { return it }
         return dao.item(id)?.also { cache.put(id, it) }
     }
 }
+
+/** Dezelfde lijst met [id] op [plek]; stond hij er nog in, dan verandert er niets. */
+internal fun List<Long>.metOp(plek: Int, id: Long): List<Long> =
+    if (id in this) this else toMutableList().apply { add(plek.coerceIn(0, size), id) }
