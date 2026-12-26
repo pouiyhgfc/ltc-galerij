@@ -557,7 +557,7 @@ private fun SluitVraag(onWeggooien: () -> Unit, onVerder: () -> Unit) {
                 val knopMaat = Modifier
                     .weight(1f)
                     .height(52.dp)
-                LtcKnop("Weggooien", onWeggooien, knopMaat, hoofd = false)
+                LtcKnop("Niet bewaren", onWeggooien, knopMaat, hoofd = false)
                 LtcKnop("Verder bewerken", onVerder, knopMaat)
             }
         }

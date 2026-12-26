@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -75,6 +76,17 @@ class KaartViewModel(app: Application) : AndroidViewModel(app) {
         }
         val dagen = items.map { Instant.ofEpochMilli(it.effectiefMomentUtc).atZone(it.opnameZone()).toLocalDate() }
         return KaartGroep(items, totaal, land, formatteerPeriode(dagen.min(), dagen.max()))
+    }
+
+    init {
+        // iets verwijderd terwijl het paneel open was: dan hoort het daar ook niet meer in
+        viewModelScope.launch {
+            dao.aantalItems().drop(1).collect {
+                val open = _groep.value ?: return@collect
+                val nog = withContext(Dispatchers.IO) { leesGroep(open.items.map { it.id }, open.totaal) }
+                _groep.value = nog?.copy(totaal = open.totaal - (open.items.size - nog.items.size))
+            }
+        }
     }
 
     fun sluitGroep() {

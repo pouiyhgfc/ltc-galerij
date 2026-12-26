@@ -5,6 +5,8 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
@@ -14,6 +16,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -32,6 +35,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -41,8 +45,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -66,6 +72,7 @@ import androidx.media3.ui.compose.ContentFrame
 import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import me.saket.telephoto.zoomable.coil3.ZoomableAsyncImage
 import me.saket.telephoto.zoomable.rememberZoomableImageState
 import nl.ltc.galerij.R
@@ -75,6 +82,7 @@ import nl.ltc.galerij.index.effectiefMomentUtc
 import nl.ltc.galerij.index.opnameZone
 import nl.ltc.galerij.index.uri
 import nl.ltc.galerij.miniatuur.Miniatuur
+import nl.ltc.galerij.prullenbak.prullenbakVraag
 import nl.ltc.galerij.ui.alles.dagTekst
 import nl.ltc.galerij.ui.alles.klokTekst
 import nl.ltc.galerij.ui.theme.LtcKleuren
@@ -94,6 +102,8 @@ fun ViewerScherm(
     val lijst = ids
 
     if (lijst.isNullOrEmpty()) {
+        // de laatste foto verwijderd: dan is hier niets meer te zien
+        if (lijst != null) LaunchedEffect(Unit) { onTerug() }
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -119,6 +129,29 @@ fun ViewerScherm(
     var sleeptOpVideoBalk by remember { mutableStateOf(false) }
     var toonInfo by remember { mutableStateOf(false) }
     var balkenZichtbaar by rememberSaveable { mutableStateOf(true) }
+
+    val scope = rememberCoroutineScope()
+    val weggegooid by viewModel.weggegooid.collectAsState()
+    val verwijder = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { antwoord ->
+        if (antwoord.resultCode == Activity.RESULT_OK) viewModel.isWeg()
+    }
+    val zetTerug = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { antwoord ->
+        if (antwoord.resultCode == Activity.RESULT_OK) {
+            viewModel.isTerug()?.let { plek ->
+                scope.launch {
+                    // eerst moet de lijst met de teruggezette foto getekend zijn
+                    withFrameNanos { }
+                    pagerState.scrollToPage(plek)
+                }
+            }
+        }
+    }
+    LaunchedEffect(weggegooid) {
+        if (weggegooid != null) {
+            delay(TERUGZETTEN_MS)
+            viewModel.vergeetWeggegooid()
+        }
+    }
 
     val origineleViewConfig = LocalViewConfiguration.current
     val pagerViewConfig = remember(origineleViewConfig) {
@@ -184,7 +217,7 @@ fun ViewerScherm(
         }
     }
 
-    LaunchedEffect(pagerState.currentPage, pagerState.settledPage) {
+    LaunchedEffect(pagerState.currentPage, pagerState.settledPage, lijst) {
         val actieveId = gestarteVideoId
         if (actieveId != null) {
             if (lijst.getOrNull(pagerState.currentPage) != actieveId) {
@@ -302,9 +335,25 @@ fun ViewerScherm(
                     },
                     onVergelijkbaar = { onVergelijkbaar(item.id) },
                     onInfo = { toonInfo = true },
+                    onVerwijder = {
+                        // tijdens het vegen kan dit nog even de vorige foto zijn
+                        if (item.id == huidigId) {
+                            player.pause()
+                            viewModel.gaatWeg(item)
+                            verwijder.launch(prullenbakVraag(context, listOf(item), erin = true))
+                        }
+                    },
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
             }
+        }
+
+        val weg = weggegooid
+        if (weg != null) {
+            TerugzetBalk(
+                onTerugzetten = { zetTerug.launch(prullenbakVraag(context, listOf(weg.item), erin = false)) },
+                modifier = Modifier.align(Alignment.TopCenter),
+            )
         }
 
         val infoItem = huidigItem
@@ -361,6 +410,7 @@ private fun BovenBalk(item: MediaItem?, onTerug: () -> Unit, modifier: Modifier 
 
 private val ACTIEBALK_HOOGTE = 72.dp
 private const val BALKEN_WEG_MS = 2_500L
+private const val TERUGZETTEN_MS = 6_000L
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
@@ -375,6 +425,7 @@ private fun ActieBalk(
     onBewerk: (() -> Unit)?,
     onVergelijkbaar: () -> Unit,
     onInfo: () -> Unit,
+    onVerwijder: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -383,21 +434,24 @@ private fun ActieBalk(
             .background(LtcKleuren.vlak0.copy(alpha = 0.6f))
             .navigationBarsPadding()
             .height(ACTIEBALK_HOOGTE)
-            .padding(horizontal = 14.dp),
+            .padding(horizontal = 8.dp),
     ) {
-        ActieKnop("Delen", R.drawable.ic_delen, onDelen, Modifier.weight(1f))
-        if (onBewerk != null) ActieKnop("Bewerken", R.drawable.ic_bewerken, onBewerk, Modifier.weight(1f))
-        ActieKnop("Vergelijkbaar", R.drawable.ic_vergelijkbaar, onVergelijkbaar, Modifier.weight(1f))
-        ActieKnop("Info", R.drawable.ic_info, onInfo, Modifier.weight(1f))
+        ActieKnop("Delen", R.drawable.ic_delen, onDelen)
+        if (onBewerk != null) ActieKnop("Bewerken", R.drawable.ic_bewerken, onBewerk)
+        ActieKnop("Vergelijkbaar", R.drawable.ic_vergelijkbaar, onVergelijkbaar)
+        ActieKnop("Info", R.drawable.ic_info, onInfo)
+        ActieKnop("Verwijderen", R.drawable.ic_verwijderen, onVerwijder)
     }
 }
 
 @Composable
-private fun ActieKnop(label: String, @DrawableRes icoon: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun RowScope.ActieKnop(label: String, @DrawableRes icoon: Int, onClick: () -> Unit) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically),
-        modifier = modifier
+        modifier = Modifier
+            // vijf knoppen passen alleen als een lang woord meer ruimte krijgt dan een kort
+            .weight(label.length.coerceAtLeast(7).toFloat())
             .fillMaxHeight()
             .clip(RoundedCornerShape(16.dp))
             .clickable(role = Role.Button, onClick = onClick),
@@ -408,7 +462,30 @@ private fun ActieKnop(label: String, @DrawableRes icoon: Int, onClick: () -> Uni
             tint = LtcKleuren.tekst,
             modifier = Modifier.size(26.dp),
         )
-        Text(text = label, style = MaterialTheme.typography.labelMedium, color = LtcKleuren.tekst)
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = LtcKleuren.tekst,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** Even bovenin na het verwijderen. Daarna staat hij nog 30 dagen in Mappen, Prullenbak. */
+@Composable
+private fun TerugzetBalk(onTerugzetten: () -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
+            .statusBarsPadding()
+            .padding(top = 76.dp)
+            .background(LtcKleuren.vlak2, CircleShape)
+            .padding(start = 18.dp, end = 6.dp),
+    ) {
+        Text(text = "In de prullenbak", style = MaterialTheme.typography.bodyMedium, color = LtcKleuren.tekst)
+        TextButton(onClick = onTerugzetten) { Text("Terugzetten", color = LtcKleuren.accent) }
     }
 }
 

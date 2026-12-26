@@ -62,6 +62,7 @@ import nl.ltc.galerij.ui.kaart.KaartDoel
 import nl.ltc.galerij.ui.kaart.KaartScherm
 import nl.ltc.galerij.ui.mappen.MapScherm
 import nl.ltc.galerij.ui.mappen.MappenScherm
+import nl.ltc.galerij.ui.mappen.PrullenbakScherm
 import nl.ltc.galerij.ui.structuur.StructuurScherm
 import nl.ltc.galerij.ui.theme.LtcKleuren
 import nl.ltc.galerij.ui.viewer.Bron
@@ -71,6 +72,7 @@ import nl.ltc.galerij.zoek.ZoekIndexeerder
 import nl.ltc.galerij.zoek.ZoekTaak
 
 private const val ROUTE_INSTELLINGEN = "instellingen"
+private const val ROUTE_PRULLENBAK = "mappen/prullenbak"
 
 @Composable
 fun LtcApp() {
@@ -124,10 +126,11 @@ fun LtcApp() {
         containerColor = LtcKleuren.vlak0,
         topBar = {
             if (!isViewer && !isZoeken) {
-                val mapNaam = if (huidigeRoute?.startsWith("mappen/map") == true) {
-                    navBackStackEntry?.arguments?.getString("pad")?.substringAfterLast('/')
-                } else {
-                    null
+                val mapNaam = when {
+                    huidigeRoute?.startsWith("mappen/map") == true ->
+                        navBackStackEntry?.arguments?.getString("pad")?.substringAfterLast('/')
+                    huidigeRoute == ROUTE_PRULLENBAK -> "Prullenbak"
+                    else -> null
                 }
                 SchermKop(
                     titel = when {
@@ -241,7 +244,7 @@ fun LtcApp() {
                                         navController.navigate("mappen/map?pad=" + Uri.encode(doel))
                                     }
                                 }
-                                MappenScherm(onMap = onOpenMap)
+                                MappenScherm(onMap = onOpenMap, onPrullenbak = { navController.navigate(ROUTE_PRULLENBAK) })
                             }
                             Tab.STRUCTUUR -> StructuurScherm(
                                 pad = Verbergregel.BIBLIOTHEEK,
@@ -263,6 +266,7 @@ fun LtcApp() {
                         }
                     }
                     if (tab == Tab.MAPPEN) {
+                        composable(ROUTE_PRULLENBAK) { PrullenbakScherm() }
                         composable(
                             route = "mappen/map?pad={pad}",
                             arguments = listOf(navArgument("pad") { type = NavType.StringType }),

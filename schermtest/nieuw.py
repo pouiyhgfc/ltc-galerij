@@ -77,7 +77,7 @@ op('Kaart', 14); f('kaart'); op('Mappen', 3); f('mappen'); op('Camera', 3); f('m
 # taak 2: foto lichter maken en bewaren
 op('Alles', 3); tik(.5,.35,3); f('foto-geopend'); op('Bewerken', 4); f('foto-bewerken'); op('Auto', 3); f('auto-aangetikt'); op('Bewaren', .4); f('op-bewaren-getikt'); time.sleep(4); f('na-het-bewaren')
 op('Bewerken', 4); op('Auto', 2); sh('shell','input','keyevent','4'); time.sleep(1.5); f('terug-zonder-bewaren')
-if zoek1('Weggooien'): op('Weggooien', 2)
+if zoek1('Niet bewaren'): op('Niet bewaren', 2)
 for _ in range(3):
     if zoek1('Structuur'): break
     sh('shell','input','keyevent','4'); time.sleep(2)
@@ -96,7 +96,7 @@ op('Bewerken', 5); f('video-bewerken')
 for _ in range(4):
     if zoek1('Instellingen'): break
     sh('shell','input','keyevent','4'); time.sleep(1.5)
-    if zoek1('Weggooien'): op('Weggooien', 1)
+    if zoek1('Niet bewaren'): op('Niet bewaren', 1)
 op('Instellingen', 3); f('instellingen'); veeg(.5,.8,.5,.2,300,2); f('instellingen-verder')
 # rechten geweigerd
 sh('shell','pm','clear','nl.ltc.galerij'); sh('shell','am','start','-n','nl.ltc.galerij/.MainActivity'); time.sleep(6)
