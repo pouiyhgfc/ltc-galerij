@@ -510,7 +510,7 @@ private fun VideoPagina(
             }
         }
 
-        if (isActieveVideo && balkZichtbaar && !fout) {
+        if (isActieveVideo && balkZichtbaar && fout == null) {
             VideoBalk(
                 player = player,
                 speeltAf = speeltAf,
