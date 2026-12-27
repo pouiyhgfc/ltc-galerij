@@ -1,5 +1,6 @@
 package nl.ltc.galerij.ui.bewerk
 
+import nl.ltc.galerij.bewerk.AutoWaarden
 import nl.ltc.galerij.bewerk.Bewerking
 import nl.ltc.galerij.bewerk.Uitsnede
 import nl.ltc.galerij.bewerk.draaiRechts
@@ -139,5 +140,20 @@ class BewerkStaatTest {
         staat = staat.ongedaan()
         assertEquals(Bewerking(), staat.live)
         assertFalse(staat.kanOngedaan)
+    }
+
+    @Test
+    fun autoAanEnUitLaatEigenKleurStaanEnGeeftElkEenStap() {
+        val staat = BewerkStaat().pasLiveAan { it.copy(kleur = 0.35f) }.legVast()
+
+        val aan = staat.autoAan(AutoWaarden(licht = 0.5f, contrast = -0.2f))
+        assertEquals(1f, aan.live.auto, 0f)
+        assertEquals(0.5f, aan.live.licht, 0f)
+        assertEquals(0.35f, aan.live.kleur, 0f)
+        assertEquals(2, aan.geschiedenis.vorige.size)
+
+        val uit = aan.autoUit()
+        assertEquals(staat.live, uit.live)
+        assertEquals(3, uit.geschiedenis.vorige.size)
     }
 }

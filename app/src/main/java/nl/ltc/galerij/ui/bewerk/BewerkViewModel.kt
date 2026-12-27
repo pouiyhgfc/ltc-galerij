@@ -68,6 +68,12 @@ data class BewerkStaat(
         return copy(geschiedenis = nieuw, live = nieuw.huidig, bevestigSluiten = false)
     }
 
+    /** Eén tik op Auto is één stap. */
+    fun autoAan(waarden: AutoWaarden): BewerkStaat = pasLiveAan { it.metAuto(waarden, 1f) }.legVast()
+
+    /** Bij sterkte 0 doen de waarden er niet toe; na Ongedaan kunnen ze ook weg zijn. */
+    fun autoUit(): BewerkStaat = pasLiveAan { it.metAuto(AutoWaarden(), 0f) }.legVast()
+
     fun probeerTerug(): Pair<BewerkStaat, Boolean> =
         if (!heeftWijzigingen || bevestigSluiten) {
             copy(bevestigSluiten = false) to true
@@ -146,6 +152,7 @@ class BewerkViewModel(
     private var getekendeGeometrie: Bewerking? = null
     private var getekendeRechtzetBasis: Bewerking? = null
     private var tekenTaak: Job? = null
+    /** null zolang Auto niets gekozen heeft; dan doet de sterkteschuif ook niets */
     private var autoWaarden: AutoWaarden? = null
 
     init {
@@ -277,7 +284,7 @@ class BewerkViewModel(
         _staat.update { it.pasLiveAan { b -> b.copy(hooglicht = veilig) } }
     }
 
-    /** Sterkte van de automatische verbetering; zet alle kleurschuiven tegelijk. */
+    /** Sterkte van de automatische verbetering; zet alle schuiven van Auto tegelijk. */
     fun zetAuto(sterkte: Float) {
         val waarden = autoWaarden ?: return
         val veilig = sterkte.coerceIn(0f, 1f)
@@ -289,14 +296,14 @@ class BewerkViewModel(
         val voorbeeld = _voorbeeld.value ?: return
         viewModelScope.launch {
             if (_staat.value.live.auto > 0f) {
-                zetAuto(0f)
+                _staat.update { it.autoUit() }
             } else {
                 // opnieuw kijken: na bijsnijden telt alleen wat er nog op staat
                 val foto = _video.value?.let { huidigVideoBeeld(it) } ?: voorbeeld
-                autoWaarden = withContext(Dispatchers.Default) { bekijk(foto) }
-                zetAuto(1f)
+                val waarden = withContext(Dispatchers.Default) { bekijk(foto) }
+                autoWaarden = waarden
+                _staat.update { it.autoAan(waarden) }
             }
-            _staat.update { it.legVast() }
         }
     }
 
@@ -315,7 +322,7 @@ class BewerkViewModel(
         val pixels = IntArray(breedte * hoogte)
         klein.getPixels(pixels, 0, breedte, 0, 0, breedte, hoogte)
         if (klein !== foto) klein.recycle()
-        return bepaalAuto(pixels)
+        return bepaalAuto(pixels, breedte, hoogte)
     }
 
     fun zetModus(nieuw: BewerkModus) {

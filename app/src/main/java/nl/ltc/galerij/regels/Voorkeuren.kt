@@ -19,8 +19,14 @@ class Voorkeuren private constructor(context: Context) {
         _appsInAlles.value = aan
     }
 
+    /** 'Media beheren' liever niet aanzetten: dan vraagt Android bij elke foto om bevestiging */
+    var androidVraagt: Boolean
+        get() = opslag.getBoolean(ANDROID_VRAAGT, false)
+        set(aan) = opslag.edit { putBoolean(ANDROID_VRAAGT, aan) }
+
     companion object {
         private const val APPS_IN_ALLES = "apps_in_alles"
+        private const val ANDROID_VRAAGT = "android_vraagt_bij_verwijderen"
 
         @Volatile private var instantie: Voorkeuren? = null
 

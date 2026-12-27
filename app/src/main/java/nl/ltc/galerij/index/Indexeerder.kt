@@ -66,7 +66,16 @@ class Indexeerder private constructor(context: Context) {
 
                 if (opnieuw) {
                     metadataJob?.cancelAndJoin()
-                    dao.vervangAlles(lezer.lees().map { it.naarItem() })
+                    var rijen = lezer.lees()
+                    // vlak na het geven van toegang geeft Android soms nog niets terug: dan niet meteen zeggen dat er niets is
+                    var poging = 0
+                    while (rijen.isEmpty() && poging < LEEG_POGINGEN) {
+                        poging++
+                        Log.i(TAG, "nog niets gelezen, poging $poging")
+                        delay(LEEG_WACHT_MS)
+                        rijen = lezer.lees()
+                    }
+                    dao.vervangAlles(rijen.map { it.naarItem() })
                 } else {
                     stapsgewijs(laatste)
                     dao.pasOpnameTijdenToe()
@@ -175,6 +184,8 @@ class Indexeerder private constructor(context: Context) {
 
     companion object {
         private const val TAG = "LtcIndex"
+        private const val LEEG_POGINGEN = 4
+        private const val LEEG_WACHT_MS = 1_500L
         private const val SLEUTEL_VERSIE = "mediastore_versie"
         private const val SLEUTEL_GENERATIE = "mediastore_generatie"
         // elk blok ververst de open schermen, dus liever weinig grote blokken
