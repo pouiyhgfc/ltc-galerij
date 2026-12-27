@@ -87,14 +87,11 @@ for pauze in ('0.1','0.05','0.15','0.02','0.2'):
     sh('shell',f'input tap {x} {y} & sleep {pauze}; input tap {x} {y}; wait'); time.sleep(1.5)
     if not zwart(): melding('ingezoomd met', pauze); break
 veeg(.5,.35,.5,.75,250); foto('ingezoomd-veeg-1'); veeg(.5,.35,.5,.75,250); foto('ingezoomd-veeg-2'); veeg(.5,.35,.5,.75,250); foto('ingezoomd-veeg-3'); print(teksten()[:8]); terug(1)
-# 2. half omlaag met een foto
-open_foto('IMG_3-raket.jpg', 3)
+
+# 2. gewone foto: omhoog doet niets, opzij bladert, omlaag trekken, omlaag sluiten
+open_foto('IMG_3-raket.jpg', 3); melding('balken', in_viewer()); veeg(.5,.7,.5,.35,250); melding('na omhoog balken', in_viewer()); veeg(.8,.5,.2,.5,200,1.5); print(teksten()[:3]); veeg(.2,.5,.8,.53,200,1.5); print(teksten()[:3])
 def beweeg(soort, x, y): sh('shell','input','motionevent',soort,str(int(x*b)),str(int(y*h)))
 beweeg('DOWN',.5,.4)
-for y in (.42,.45,.5,.56): beweeg('MOVE',.54,y)
-foto('half-omlaag')
-for y in (.5,.45,.4): beweeg('MOVE',.5,y)
-beweeg('UP',.5,.4); time.sleep(1); f('teruggeduwd')
-# 3. twee weg, omlaag vegen, in het overzicht terugzetten
-V = zoek('Verwijderen'); tik(*V, .9); tik(*V, .5); veeg(.5,.35,.5,.8,250,.8); foto('overzicht-met-balk'); tik(.79,.83,1); foto('overzicht-terug'); time.sleep(9); print(cellen()); melding('prullenbak hoort 0', weg())
+for y in (.42,.45,.5,.56): beweeg('MOVE',.5+(y-.4)/2,y)
+foto('half-omlaag'); beweeg('UP',.58,.56); time.sleep(1.5); melding('ver getrokken: dicht', not in_viewer()); print(cellen())
 na = sommen().splitlines(); print('weg of anders', set(voor.splitlines()) - set(na)); print('CRASH', sh('logcat','-b','crash','-d')[-3000:])
