@@ -7,10 +7,10 @@ import org.junit.Test
 
 class OmlaagSluitenTest {
     @Test
-    fun alleenDuidelijkOmlaag() {
-        assertTrue(isOmlaag(Offset(4f, 20f)))
-        assertFalse("schuin is bladeren", isOmlaag(Offset(-15f, 18f)))
-        assertFalse("omhoog doet niets", isOmlaag(Offset(0f, -20f)))
+    fun schuinIsBladeren() {
+        assertTrue(isRechtop(Offset(4f, 20f)))
+        assertFalse(isRechtop(Offset(-15f, 18f)))
+        assertTrue(isRechtop(Offset(0f, -20f)))
     }
 
     @Test
