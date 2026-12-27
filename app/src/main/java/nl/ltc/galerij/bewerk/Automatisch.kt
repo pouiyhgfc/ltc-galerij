@@ -42,10 +42,47 @@ private fun rond(waarde: Float): Float = Math.round(waarde * 100f) / 100f
 
 /**
  * Bekijkt een (verkleinde) foto en kiest de schuiven, met hetzelfde recept als LTC Foto's op de laptop.
- * Bij een goede foto is alles 0. [pixels] is rij voor rij, [breedte] x [hoogte], langste zijde [AUTO_ZIJDE].
+ * Een foto die volgens dat recept al goed is, wordt licht opgefrist: wie op Auto tikt, wil iets zien gebeuren.
+ * [pixels] is rij voor rij, [breedte] x [hoogte], langste zijde [AUTO_ZIJDE].
  */
-fun bepaalAuto(pixels: IntArray, breedte: Int, hoogte: Int): AutoWaarden =
+fun bepaalAuto(pixels: IntArray, breedte: Int, hoogte: Int): AutoWaarden {
+    if (pixels.isEmpty()) return AutoWaarden()
+    val recept = laptopRecept(pixels, breedte, hoogte)
+    return if (recept.alGoed) frisOp(pixels) else recept
+}
+
+/** Precies wat de laptop zou doen; bij een goede foto is alles 0. */
+internal fun laptopRecept(pixels: IntArray, breedte: Int, hoogte: Int): AutoWaarden =
     naarTelefoon(pixels, berekenAutoVanPixels(pixels, breedte, hoogte))
+
+private val FRIS = AutoWaarden(licht = 0.04f, contrast = 0.16f, schaduw = 0.12f, hooglicht = -0.06f)
+
+/** Iets meer contrast en licht, en minder als er anders tekening in het wit verloren gaat. */
+internal fun frisOp(pixels: IntArray): AutoWaarden {
+    val eerst = deelWit(pixels, Bewerking())
+    for (sterkte in listOf(1f, 0.75f)) {
+        val poging = Bewerking().metAuto(FRIS, sterkte)
+        if (deelWit(pixels, poging) <= eerst + 0.03) return poging.alsAuto()
+    }
+    return Bewerking().metAuto(FRIS, 0.5f).alsAuto()
+}
+
+private fun Bewerking.alsAuto() = AutoWaarden(licht, contrast, schaduw, hooglicht, warmte)
+
+/** Welk deel van de pixels na [b] in een kleur helemaal wit is. */
+private fun deelWit(pixels: IntArray, b: Bewerking): Double {
+    val licht = 1f + 0.5f * b.licht
+    val contrast = 1f + 0.5f * b.contrast
+    fun na(v: Float) = ((v * licht - 0.5f) * contrast + 0.5f).coerceIn(0f, 1f)
+    val wit = pixels.count { p ->
+        val r = na(rood(p) / 255f)
+        val g = na(groen(p) / 255f)
+        val bl = na(blauw(p) / 255f)
+        val y = 0.213f * r + 0.715f * g + 0.072f * bl
+        y > 0f && max(r, max(g, bl)) * b.toon(y) / y >= 254.5f / 255f
+    }
+    return wit.toDouble() / pixels.size
+}
 
 /** Wat het recept kiest, in de schuiven van de laptop. Die rekenen anders dan de schuiven hier: zie [naarTelefoon]. */
 internal class LaptopWaarden(

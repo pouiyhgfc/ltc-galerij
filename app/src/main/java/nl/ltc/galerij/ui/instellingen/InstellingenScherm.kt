@@ -1,5 +1,6 @@
 package nl.ltc.galerij.ui.instellingen
 
+import android.content.ActivityNotFoundException
 import android.content.pm.PackageManager
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,17 +22,23 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import kotlinx.coroutines.launch
 import nl.ltc.galerij.index.IndexDatabase
 import nl.ltc.galerij.index.Indexeerder
+import nl.ltc.galerij.prullenbak.magDirect
+import nl.ltc.galerij.prullenbak.mediaBeherenScherm
 import nl.ltc.galerij.regels.Voorkeuren
 import nl.ltc.galerij.ui.alles.korteDatumTijd
 import nl.ltc.galerij.ui.mappen.formatteerAantal
@@ -66,6 +73,9 @@ fun InstellingenScherm() {
     val voorkeuren = remember(context) { Voorkeuren.van(context) }
     val appsInAlles by voorkeuren.appsInAlles.collectAsState()
     val vanApps by remember(dao) { dao.vanApps() }.collectAsState(initial = null)
+
+    var metEenTik by remember { mutableStateOf(magDirect(context)) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { metEenTik = magDirect(context) }
 
     // inlezen kan alleen met de app open; dan moet het scherm hier niet vanzelf uitgaan
     val scherm = LocalView.current
@@ -131,32 +141,18 @@ fun InstellingenScherm() {
         }
 
         Spacer(modifier = Modifier.height(24.dp))
-        Kop("Foto's van WhatsApp, Telegram en LINE")
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .toggleable(value = appsInAlles, role = Role.Switch, onValueChange = voorkeuren::zetAppsInAlles)
-                .padding(vertical = 8.dp),
-        ) {
-            Text(
-                text = "Ook in Alles tonen",
-                style = MaterialTheme.typography.bodyLarge,
-                color = LtcKleuren.tekst,
-                modifier = Modifier.weight(1f),
-            )
-            Switch(
-                checked = appsInAlles,
-                onCheckedChange = null,
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = LtcKleuren.vlak0,
-                    checkedTrackColor = LtcKleuren.accent,
-                    uncheckedThumbColor = LtcKleuren.neutraal,
-                    uncheckedTrackColor = LtcKleuren.vlak3,
-                    uncheckedBorderColor = LtcKleuren.lijn,
-                ),
-            )
+        Kop("Verwijderen")
+        SchakelRij(tekst = "Met één tik, zonder vraag van Android", aan = metEenTik) {
+            try {
+                context.startActivity(mediaBeherenScherm(context))
+            } catch (_: ActivityNotFoundException) {
+                // dit toestel kent het scherm niet; dan blijft Android het vragen
+            }
         }
+
+        Spacer(modifier = Modifier.height(24.dp))
+        Kop("Foto's van WhatsApp, Telegram en LINE")
+        SchakelRij(tekst = "Ook in Alles tonen", aan = appsInAlles, onWissel = voorkeuren::zetAppsInAlles)
         val apps = vanApps
         if (apps != null) {
             val nieuwste = apps.nieuwsteUtc
@@ -184,4 +180,33 @@ private fun Kop(tekst: String) {
 @Composable
 private fun Waarde(tekst: String) {
     Text(text = tekst, style = MaterialTheme.typography.bodyLarge, color = LtcKleuren.tekst)
+}
+
+@Composable
+private fun SchakelRij(tekst: String, aan: Boolean, onWissel: (Boolean) -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(value = aan, role = Role.Switch, onValueChange = onWissel)
+            .padding(vertical = 8.dp),
+    ) {
+        Text(
+            text = tekst,
+            style = MaterialTheme.typography.bodyLarge,
+            color = LtcKleuren.tekst,
+            modifier = Modifier.weight(1f),
+        )
+        Switch(
+            checked = aan,
+            onCheckedChange = null,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = LtcKleuren.vlak0,
+                checkedTrackColor = LtcKleuren.accent,
+                uncheckedThumbColor = LtcKleuren.neutraal,
+                uncheckedTrackColor = LtcKleuren.vlak3,
+                uncheckedBorderColor = LtcKleuren.lijn,
+            ),
+        )
+    }
 }

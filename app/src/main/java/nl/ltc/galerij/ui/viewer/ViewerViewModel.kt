@@ -43,34 +43,54 @@ class ViewerViewModel(
     /** Net naar de prullenbak: dan staat er even een knop om hem terug te zetten. */
     class Weggegooid(val item: MediaItem, val plek: Int)
 
-    private var gevraagd: Weggegooid? = null
+    /** wacht op antwoord van Android; tot dat er is, kan er niet nog een weg */
+    private var gaatWeg: Weggegooid? = null
+    private var gaatTerug: Weggegooid? = null
     private val _weggegooid = MutableStateFlow<Weggegooid?>(null)
     val weggegooid: StateFlow<Weggegooid?> = _weggegooid.asStateFlow()
 
-    /** Vlak voordat Android om bevestiging vraagt. */
-    fun gaatWeg(item: MediaItem) {
-        gevraagd = Weggegooid(item, _ids.value.orEmpty().indexOf(item.id).coerceAtLeast(0))
+    /** Vlak voor de opdracht aan Android. [direct]: er komt geen vraag, dus hij mag meteen uit beeld. */
+    fun begintWeg(item: MediaItem, direct: Boolean): Boolean {
+        if (gaatWeg != null) return false
+        val weg = Weggegooid(item, _ids.value.orEmpty().indexOf(item.id).coerceAtLeast(0))
+        gaatWeg = weg
+        if (direct) haalWeg(weg)
+        return true
     }
 
-    /** Android heeft hem in de prullenbak gezet. */
-    fun isWeg() {
-        val weg = gevraagd ?: return
-        gevraagd = null
+    /** Het antwoord van Android. Ging het niet door en was hij al uit beeld, dan komt hier de bladzijde waar hij weer staat. */
+    fun wegKlaar(gelukt: Boolean): Int? {
+        val weg = gaatWeg ?: return null
+        gaatWeg = null
+        if (gelukt) {
+            haalWeg(weg)
+            return null
+        }
+        if (_weggegooid.value === weg) _weggegooid.value = null
+        return if (weg.item.id in _ids.value.orEmpty()) null else zetOpPlek(weg)
+    }
+
+    private fun haalWeg(weg: Weggegooid) {
+        if (weg.item.id !in _ids.value.orEmpty()) return
         cache.remove(weg.item.id)
         _ids.update { it?.minus(weg.item.id) }
         _weggegooid.value = weg
     }
 
-    /** Vlak voordat Android vraagt of hij terug mag. Apart onthouden: de vraag mag langer openstaan dan de melding. */
-    fun gaatTerug(weg: Weggegooid) {
-        gevraagd = weg
+    /** Vlak voordat hij terug mag. Apart onthouden: een vraag van Android mag langer openstaan dan de melding. */
+    fun begintTerug(weg: Weggegooid) {
+        gaatTerug = weg
         _weggegooid.value = null
     }
 
     /** Android heeft hem teruggezet; geeft de bladzijde waar hij weer staat. */
-    fun isTerug(): Int? {
-        val weg = gevraagd ?: return null
-        gevraagd = null
+    fun terugKlaar(): Int? {
+        val weg = gaatTerug ?: return null
+        gaatTerug = null
+        return zetOpPlek(weg)
+    }
+
+    private fun zetOpPlek(weg: Weggegooid): Int? {
         // de index volgt pas zo; tot die tijd is dit het item
         cache.put(weg.item.id, weg.item)
         _ids.update { it?.metOp(weg.plek, weg.item.id) }

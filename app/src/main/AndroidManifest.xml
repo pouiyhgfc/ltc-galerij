@@ -2,11 +2,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Alleen lezen: foto's, video's en de GPS in de EXIF. Geen toegang tot alle bestanden. -->
+    <!-- Lezen: foto's, video's en de GPS in de EXIF. Geen toegang tot alle bestanden. -->
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
     <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
     <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
+    <!-- Verwijderen en terugzetten zonder het venster van Android. De gebruiker zet dit zelf aan; zonder kan alles ook. -->
+    <uses-permission android:name="android.permission.MANAGE_MEDIA" />
     <!-- Online kaarttegels (OpenFreeMap) voor de tab Kaart; verder geen netwerkverkeer. Zoeken gebeurt op de telefoon zelf. -->
     <uses-permission android:name="android.permission.INTERNET" />
 

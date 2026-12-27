@@ -7,7 +7,8 @@ import org.junit.Test
 class AutomatischTest {
     /** licht, contrast, schaduw, hooglicht, warmte */
     private fun controleer(naam: String, licht: Float, contrast: Float, schaduw: Float, hooglicht: Float, warmte: Float) {
-        val w = bepaalAuto(controlebeeld(naam), BEELD_BREEDTE, BEELD_HOOGTE)
+        val w = laptopRecept(controlebeeld(naam), BEELD_BREEDTE, BEELD_HOOGTE)
+        if (!w.alGoed) assertEquals(naam, w, bepaalAuto(controlebeeld(naam), BEELD_BREEDTE, BEELD_HOOGTE))
         assertEquals("$naam licht", licht, w.licht, MARGE)
         assertEquals("$naam contrast", contrast, w.contrast, MARGE)
         assertEquals("$naam schaduw", schaduw, w.schaduw, MARGE)
@@ -16,10 +17,23 @@ class AutomatischTest {
     }
 
     @Test
-    fun goedeFotosBlijvenZoalsZeZijn() {
+    fun goedeFotosVindtDeLaptopGoedEnFristDeTelefoonLichtOp() {
         for (naam in listOf("goed", "zonsondergang")) {
-            assertTrue(naam, bepaalAuto(controlebeeld(naam), BEELD_BREEDTE, BEELD_HOOGTE).alGoed)
+            val beeld = controlebeeld(naam)
+            assertTrue(naam, laptopRecept(beeld, BEELD_BREEDTE, BEELD_HOOGTE).alGoed)
+            val w = bepaalAuto(beeld, BEELD_BREEDTE, BEELD_HOOGTE)
+            assertTrue(naam, w.contrast in 0.08f..0.16f && w.licht in 0.02f..0.04f && w.schaduw in 0.06f..0.12f)
+            assertEquals(naam, 0f, w.warmte, 0f)
         }
+    }
+
+    @Test
+    fun opfrissenIsZachterAlsErAndersWitUitbijt() {
+        // een lichte foto: alles tussen 200 en 252
+        val licht = IntArray(160 * 120) { i -> (200 + i % 53).let { (0xFF shl 24) or (it shl 16) or (it shl 8) or it } }
+        val donker = IntArray(160 * 120) { i -> (20 + i % 150).let { (0xFF shl 24) or (it shl 16) or (it shl 8) or it } }
+        assertEquals(0.16f, frisOp(donker).contrast, 0f)
+        assertEquals(0.08f, frisOp(licht).contrast, 0f)
     }
 
     @Test
@@ -42,9 +56,10 @@ class AutomatischTest {
     }
 
     @Test
-    fun documentMetVeelPuurWitBlijftZoalsHetIs() {
+    fun documentMetVeelPuurWitGaatGoed() {
         val document = IntArray(160 * 120) { if (it % 12 == 0) 0xFF0D0D0D.toInt() else -1 }
-        assertTrue(bepaalAuto(document, 160, 120).alGoed)
+        assertTrue(laptopRecept(document, 160, 120).alGoed)
+        assertTrue(bepaalAuto(document, 160, 120).contrast > 0f)
     }
 
     @Test

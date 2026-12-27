@@ -95,7 +95,6 @@ fun BewerkScherm(
     val video by viewModel.video.collectAsState()
     val voortgang by viewModel.voortgang.collectAsState()
     val fotoMelding by viewModel.fotoMelding.collectAsState()
-    val autoMelding by viewModel.autoMelding.collectAsState()
     val speler = rememberVideoSpeler(video)
     val isBewaren = bewaarStatus == BewaarStatus.BEZIG || bewaarStatus == BewaarStatus.KLAAR
 
@@ -167,9 +166,9 @@ fun BewerkScherm(
     val isStaand = bijsnijdBitmap != null && bijsnijdBitmap.height > bijsnijdBitmap.width
     val melding = when (bewaarStatus) {
         BewaarStatus.KLAAR -> "Kopie bewaard in LTC Bewerkt"
-        BewaarStatus.MISLUKT -> autoMelding ?: bewaarFout
+        BewaarStatus.MISLUKT -> bewaarFout
         BewaarStatus.BEZIG -> if (video != null) "Bewaren $voortgang%, houd de app open" else null
-        BewaarStatus.NIET -> autoMelding ?: fotoMelding
+        BewaarStatus.NIET -> fotoMelding
     }
 
     val beeld: @Composable (Modifier) -> Unit = { modifier ->

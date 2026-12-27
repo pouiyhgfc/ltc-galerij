@@ -35,7 +35,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -82,7 +81,10 @@ import nl.ltc.galerij.index.effectiefMomentUtc
 import nl.ltc.galerij.index.opnameZone
 import nl.ltc.galerij.index.uri
 import nl.ltc.galerij.miniatuur.Miniatuur
+import nl.ltc.galerij.prullenbak.magDirect
+import nl.ltc.galerij.prullenbak.mediaBeherenScherm
 import nl.ltc.galerij.prullenbak.prullenbakVraag
+import nl.ltc.galerij.regels.Voorkeuren
 import nl.ltc.galerij.ui.alles.dagTekst
 import nl.ltc.galerij.ui.alles.klokTekst
 import nl.ltc.galerij.ui.theme.LtcKleuren
@@ -134,20 +136,36 @@ fun ViewerScherm(
 
     val scope = rememberCoroutineScope()
     val weggegooid by viewModel.weggegooid.collectAsState()
+    val naarPlek: (Int) -> Unit = { plek ->
+        scope.launch {
+            // eerst moet de lijst met de teruggezette foto getekend zijn
+            withFrameNanos { }
+            pagerState.scrollToPage(plek)
+        }
+    }
     val verwijder = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { antwoord ->
-        if (antwoord.resultCode == Activity.RESULT_OK) viewModel.isWeg()
+        viewModel.wegKlaar(antwoord.resultCode == Activity.RESULT_OK)?.let(naarPlek)
     }
     val zetTerug = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { antwoord ->
         if (antwoord.resultCode == Activity.RESULT_OK) {
-            viewModel.isTerug()?.let { plek ->
-                scope.launch {
-                    // eerst moet de lijst met de teruggezette foto getekend zijn
-                    withFrameNanos { }
-                    pagerState.scrollToPage(plek)
-                }
-            }
+            viewModel.terugKlaar()?.let(naarPlek)
         }
     }
+    val gooiWeg: (MediaItem) -> Unit = { item ->
+        player.pause()
+        if (viewModel.begintWeg(item, direct = magDirect(context))) {
+            verwijder.launch(prullenbakVraag(context, listOf(item), erin = true))
+        }
+    }
+    // de foto waarvoor de uitleg over 'Media beheren' openstaat
+    var uitlegVoor by rememberSaveable { mutableStateOf<Long?>(null) }
+    val mediaBeheren = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        val id = uitlegVoor
+        uitlegVoor = null
+        // hij had al op Verwijderen getikt; met het recht aan gaat dat nu door
+        if (id != null && magDirect(context)) scope.launch { viewModel.laadItem(id)?.let(gooiWeg) }
+    }
+    var toonUitleg by rememberSaveable { mutableStateOf(false) }
     // terug uit de editor: het resultaat laten zien, het origineel staat er direct naast
     LaunchedEffect(kopie) {
         if (kopie != null) {
@@ -350,9 +368,12 @@ fun ViewerScherm(
                     onVerwijder = {
                         // tijdens het vegen kan dit nog even de vorige foto zijn
                         if (item.id == huidigId) {
-                            player.pause()
-                            viewModel.gaatWeg(item)
-                            verwijder.launch(prullenbakVraag(context, listOf(item), erin = true))
+                            if (magDirect(context) || Voorkeuren.van(context).androidVraagt) {
+                                gooiWeg(item)
+                            } else {
+                                uitlegVoor = item.id
+                                toonUitleg = true
+                            }
                         }
                     },
                     modifier = Modifier.align(Alignment.BottomCenter),
@@ -364,10 +385,40 @@ fun ViewerScherm(
         if (weg != null) {
             TerugzetBalk(
                 onTerugzetten = {
-                    viewModel.gaatTerug(weg)
+                    viewModel.begintTerug(weg)
                     zetTerug.launch(prullenbakVraag(context, listOf(weg.item), erin = false))
                 },
-                modifier = Modifier.align(Alignment.TopCenter),
+                // boven de knoppen, en bij een video ook boven de tijdbalk
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(bottom = ACTIEBALK_HOOGTE + if (item?.isVideo == true) 68.dp else 12.dp),
+            )
+        }
+
+        if (toonUitleg) {
+            VerwijderUitleg(
+                onAanzetten = {
+                    toonUitleg = false
+                    try {
+                        mediaBeheren.launch(mediaBeherenScherm(context))
+                    } catch (_: ActivityNotFoundException) {
+                        // dit toestel kent het scherm niet: dan vraagt Android het zelf
+                        Voorkeuren.van(context).androidVraagt = true
+                        uitlegVoor = null
+                        huidigItem?.let(gooiWeg)
+                    }
+                },
+                onNietNu = {
+                    toonUitleg = false
+                    uitlegVoor = null
+                    Voorkeuren.van(context).androidVraagt = true
+                    huidigItem?.let(gooiWeg)
+                },
+                onSluit = {
+                    toonUitleg = false
+                    uitlegVoor = null
+                },
             )
         }
 
@@ -485,22 +536,6 @@ private fun RowScope.ActieKnop(label: String, @DrawableRes icoon: Int, onClick: 
             softWrap = false,
             overflow = TextOverflow.Ellipsis,
         )
-    }
-}
-
-/** Even bovenin na het verwijderen. Daarna staat hij nog 30 dagen in Mappen, Prullenbak. */
-@Composable
-private fun TerugzetBalk(onTerugzetten: () -> Unit, modifier: Modifier = Modifier) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier
-            .statusBarsPadding()
-            .padding(top = 76.dp)
-            .background(LtcKleuren.vlak2, CircleShape)
-            .padding(start = 18.dp, end = 6.dp),
-    ) {
-        Text(text = "In de prullenbak", style = MaterialTheme.typography.bodyMedium, color = LtcKleuren.tekst)
-        TextButton(onClick = onTerugzetten) { Text("Terugzetten", color = LtcKleuren.accent) }
     }
 }
 

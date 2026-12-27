@@ -68,9 +68,8 @@ data class BewerkStaat(
         return copy(geschiedenis = nieuw, live = nieuw.huidig, bevestigSluiten = false)
     }
 
-    /** Eén tik op Auto: een stap, of helemaal niets als de foto al goed is. */
-    fun autoAan(waarden: AutoWaarden): BewerkStaat =
-        if (waarden.alGoed) this else pasLiveAan { it.metAuto(waarden, 1f) }.legVast()
+    /** Eén tik op Auto is één stap. */
+    fun autoAan(waarden: AutoWaarden): BewerkStaat = pasLiveAan { it.metAuto(waarden, 1f) }.legVast()
 
     /** Bij sterkte 0 doen de waarden er niet toe; na Ongedaan kunnen ze ook weg zijn. */
     fun autoUit(): BewerkStaat = pasLiveAan { it.metAuto(AutoWaarden(), 0f) }.legVast()
@@ -139,10 +138,6 @@ class BewerkViewModel(
     private val _fotoMelding = MutableStateFlow<String?>(null)
     val fotoMelding: StateFlow<String?> = _fotoMelding.asStateFlow()
 
-    /** korte melding als Auto niets te verbeteren vindt */
-    private val _autoMelding = MutableStateFlow<String?>(null)
-    val autoMelding: StateFlow<String?> = _autoMelding.asStateFlow()
-
     /** waar de speler staat; het scherm houdt dit bij */
     var positieMs: Long = 0L
 
@@ -157,8 +152,6 @@ class BewerkViewModel(
     private var getekendeGeometrie: Bewerking? = null
     private var getekendeRechtzetBasis: Bewerking? = null
     private var tekenTaak: Job? = null
-    private var autoMeldingTaak: Job? = null
-
     /** null zolang Auto niets gekozen heeft; dan doet de sterkteschuif ook niets */
     private var autoWaarden: AutoWaarden? = null
 
@@ -298,7 +291,7 @@ class BewerkViewModel(
         _staat.update { it.pasLiveAan { b -> b.metAuto(waarden, veilig) } }
     }
 
-    /** Eén tik op Auto: aan, of weer uit. Is het beeld al goed, dan verandert er niets en komt er een melding. */
+    /** Eén tik op Auto: aan, of weer uit. */
     fun wisselAuto() {
         val voorbeeld = _voorbeeld.value ?: return
         viewModelScope.launch {
@@ -308,19 +301,9 @@ class BewerkViewModel(
                 // opnieuw kijken: na bijsnijden telt alleen wat er nog op staat
                 val foto = _video.value?.let { huidigVideoBeeld(it) } ?: voorbeeld
                 val waarden = withContext(Dispatchers.Default) { bekijk(foto) }
-                autoWaarden = waarden.takeUnless { it.alGoed }
+                autoWaarden = waarden
                 _staat.update { it.autoAan(waarden) }
-                if (waarden.alGoed) meldAlGoed()
             }
-        }
-    }
-
-    private fun meldAlGoed() {
-        autoMeldingTaak?.cancel()
-        autoMeldingTaak = viewModelScope.launch {
-            _autoMelding.value = if (_video.value != null) "Deze video is al goed" else "Deze foto is al goed"
-            delay(1_500)
-            _autoMelding.value = null
         }
     }
 
