@@ -78,47 +78,23 @@ def in_viewer(): return zoek1('Delen') is not None
 def melding(*a): print('>>', *a)
 sh('shell','cmd','appops','set','nl.ltc.galerij','MANAGE_MEDIA','allow')
 print(cellen())
-# 1. twee achter elkaar, daarna samen terug
-open_foto('IMG_4-voertuig.jpg'); V = zoek('Verwijderen'); tik(*V, .9); tik(*V, .5); foto('twee-weg'); melding('nog niets in prullenbak', weg())
-t = zoek1('Terugzetten'); tik(*t, 1.5) if t else melding('GEEN KNOP'); f('samen-terug'); melding('prullenbak', weg())
-# 2. twee weg, dan omlaag vegen: balk ook in het overzicht
-tik(*V, .9); tik(*V, .5); veeg(.5,.35,.5,.8,250,.8); foto('overzicht-met-balk'); print(cellen()); t = zoek1('Terugzetten'); tik(*t, 1.5) if t else melding('GEEN KNOP'); f('overzicht-terug')
-# 3. twee weg en wachten
-open_foto('IMG_4-voertuig.jpg'); tik(*V, .9); tik(*V, .5); time.sleep(11); f('balk-weg'); melding('nu 2 in prullenbak', weg())
-# 4. een weg en de app meteen dicht
-tik(*V, .4); sh('shell','am','force-stop','nl.ltc.galerij'); melding('app dicht, nog 2', weg())
-sh('shell','am','start','-W','-n','nl.ltc.galerij/.MainActivity'); time.sleep(6); f('opnieuw-open'); melding('nu 3', weg())
-# 5. trekken zonder los te laten, terugduwen
-n = cellen()[0]; open_foto(n)
+
+def zwart(y=.3):
+    foto('zoom'); m = Image.open(sorted(glob.glob(UIT+'/*zoom.png'))[-1]).convert('L'); return sum(m.crop((200,int(y*h),b-200,int(y*h)+20)).getdata()) / (20*(b-400)) < 8
+# 1. ingezoomd: schuiven, niet sluiten
+open_foto('IMG_3-raket.jpg', 3); x = int(.5*b); y = int(.5*h)
+for pauze in ('0.1','0.05','0.15','0.02','0.2'):
+    sh('shell',f'input tap {x} {y} & sleep {pauze}; input tap {x} {y}; wait'); time.sleep(1.5)
+    if not zwart(): melding('ingezoomd met', pauze); break
+veeg(.5,.35,.5,.75,250); foto('ingezoomd-veeg-1'); veeg(.5,.35,.5,.75,250); foto('ingezoomd-veeg-2'); veeg(.5,.35,.5,.75,250); foto('ingezoomd-veeg-3'); print(teksten()[:8]); terug(1)
+# 2. half omlaag met een foto
+open_foto('IMG_3-raket.jpg', 3)
 def beweeg(soort, x, y): sh('shell','input','motionevent',soort,str(int(x*b)),str(int(y*h)))
 beweeg('DOWN',.5,.4)
-for y in (.42,.45,.5,.55): beweeg('MOVE',.5,y)
+for y in (.42,.45,.5,.56): beweeg('MOVE',.54,y)
 foto('half-omlaag')
 for y in (.5,.45,.4): beweeg('MOVE',.5,y)
-beweeg('UP',.5,.4); time.sleep(1); foto('teruggeduwd'); melding('nog in viewer', in_viewer())
-# 6. omhoog en schuin sluiten niet
-veeg(.5,.7,.5,.3,250); melding('na omhoog in viewer', in_viewer())
-voor_ = [t for t in teksten()][:4]; veeg(.8,.45,.2,.55,250,1.5); melding('schuin bladert', in_viewer(), voor_, teksten()[:4])
-# 7. ingezoomd: niet sluiten
-x = int(.5*b); y = int(.45*h); sh('shell',f'input tap {x} {y} & sleep 0.12; input tap {x} {y}'); time.sleep(1.5); foto('ingezoomd'); veeg(.5,.35,.5,.7,250); foto('ingezoomd-veeg'); melding('ingezoomd in viewer', in_viewer())
-terug(1) if in_viewer() or not zoek1('Mappen') else None
-# 8. ver doorbladeren, dan omlaag: het overzicht staat bij die foto
-time.sleep(1); open_foto(cellen()[0])
-for _ in range(45): sh('shell','input','swipe',str(int(.85*b)),str(int(.4*h)),str(int(.15*b)),str(int(.4*h)),'120')
-time.sleep(1.5); laatste = [t for t in teksten() if re.match(r'(IMG|VID)', t)]; f('ver-gebladerd'); veeg(.5,.35,.5,.8,250,1.5); f('terug-bij-foto'); melding('laatste', laatste, 'zichtbaar', set(laatste) & set(cellen()))
-# 9. video: stil sluit, spelend niet
-op('Alles', 2)
-for _ in range(8):
-    if zoek1('VID_z-film.mp4'): break
-    veeg(.4,.3,.4,.8,200)
-open_foto('VID_z-film.mp4', 3); veeg(.5,.3,.5,.75,250,1.5); melding('stille video dicht', not in_viewer()); foto('video-dicht')
-open_foto('VID_z-film.mp4', 3); tik(.5,.35,1); veeg(.5,.3,.5,.75,250,.5); foto('spelende-video'); tik(.5,.3,1); melding('spelende video nog open', in_viewer() or teksten()[:6]); terug(1)
-# 10. in een map, en Structuur
-op('Mappen', 3); op('Camera', 3); c = cellen(); open_foto(c[2]); veeg(.5,.35,.5,.8,250,1.5); f('map-na-sluiten')
-op('Structuur', 3); f('structuur')
-# 11. bijwerken vanaf de vorige versie van de index
-sh('root'); time.sleep(4); sh('shell','am','force-stop','nl.ltc.galerij'); D='/data/data/nl.ltc.galerij/databases/index.db'
-print(sh('shell',f'sqlite3 {D} "select count(*) from media; select count(*) from wacht; drop table wacht; pragma user_version=4;"'))
-sh('shell','am','start','-W','-n','nl.ltc.galerij/.MainActivity'); time.sleep(5); f('na-bijwerken'); print('versie', sh('shell',f'sqlite3 {D} "pragma user_version; select count(*) from media; select count(*) from wacht;"'))
-na = sommen().splitlines(); print('weg of anders'); print('\n'.join(sorted(set(voor.splitlines()) - set(na))))
-print(sh('shell','ls -la /sdcard/DCIM/Camera | grep trashed')); print('CRASH', sh('logcat','-b','crash','-d')[-3000:])
+beweeg('UP',.5,.4); time.sleep(1); f('teruggeduwd')
+# 3. twee weg, omlaag vegen, in het overzicht terugzetten
+V = zoek('Verwijderen'); tik(*V, .9); tik(*V, .5); veeg(.5,.35,.5,.8,250,.8); foto('overzicht-met-balk'); tik(.79,.83,1); foto('overzicht-terug'); time.sleep(9); print(cellen()); melding('prullenbak hoort 0', weg())
+na = sommen().splitlines(); print('weg of anders', set(voor.splitlines()) - set(na)); print('CRASH', sh('logcat','-b','crash','-d')[-3000:])
