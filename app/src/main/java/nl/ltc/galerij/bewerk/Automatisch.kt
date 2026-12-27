@@ -109,7 +109,8 @@ internal fun berekenAutoVanPixels(data: IntArray, w: Int, h: Int): LaptopWaarden
     val m = p50 * 2.0.pow(belichting)
     // Samen hooguit 1,3: verder komen ruis en JPEG-blokjes boven.
     val rest = min(1.3 - belichting, glij(0.36, 0.20, m) * max(0.0, log2(0.40 / max(m, 0.05))))
-    val schaduwen = (rest / (1.4 * (1 - m).pow(2))).coerceIn(0.0, 0.8) * (1 - 0.75 * avond)
+    // is de helft puur wit (document, schermafbeelding), dan is m = 1 en zou hier 0 / 0 staan
+    val schaduwen = if (rest <= 0) 0.0 else (rest / (1.4 * (1 - m).pow(2))).coerceIn(0.0, 0.8) * (1 - 0.75 * avond)
     val lichteDelen = -0.5 * glij(0.70, 0.92, p95 * 2.0.pow(belichting)) * glij(0.15, 0.5, schaduwen)
 
     // Warmte: alleen als bijna het hele beeld naar dezelfde kant trekt, en dan zoveel als de minst gekleurde delen.

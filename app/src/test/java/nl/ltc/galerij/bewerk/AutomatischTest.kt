@@ -42,6 +42,12 @@ class AutomatischTest {
     }
 
     @Test
+    fun documentMetVeelPuurWitBlijftZoalsHetIs() {
+        val document = IntArray(160 * 120) { if (it % 12 == 0) 0xFF0D0D0D.toInt() else -1 }
+        assertTrue(bepaalAuto(document, 160, 120).alGoed)
+    }
+
+    @Test
     fun leegOfHeelKleinBeeldGaatGoed() {
         assertTrue(bepaalAuto(IntArray(0), 0, 0).alGoed)
         bepaalAuto(IntArray(1) { -1 }, 1, 1)
