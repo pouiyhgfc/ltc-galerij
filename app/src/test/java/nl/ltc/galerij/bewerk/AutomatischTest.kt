@@ -5,61 +5,63 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AutomatischTest {
-    private fun kleur(r: Float, g: Float = r, b: Float = r): Int {
-        fun deel(v: Float) = (v.coerceIn(0f, 1f) * 255f + 0.5f).toInt()
-        return (0xFF shl 24) or (deel(r) shl 16) or (deel(g) shl 8) or deel(b)
-    }
-
-    /** verloop van [van] naar [tot] */
-    private fun verloop(van: Float, tot: Float, r: Float = 1f, b: Float = 1f) = IntArray(10_000) { i ->
-        val y = van + (tot - van) * i / 9_999f
-        kleur(y * r, y, y * b)
-    }
-
-    @Test
-    fun goedeFotoVerandertNauwelijks() {
-        val w = bepaalAuto(verloop(0.02f, 0.97f))
-        listOf(w.licht, w.contrast, w.schaduw, w.hooglicht, w.warmte).forEach { assertEquals(0f, it, 0.2f) }
+    /** licht, contrast, schaduw, hooglicht, warmte */
+    private fun controleer(naam: String, licht: Float, contrast: Float, schaduw: Float, hooglicht: Float, warmte: Float) {
+        val w = bepaalAuto(controlebeeld(naam), BEELD_BREEDTE, BEELD_HOOGTE)
+        assertEquals("$naam licht", licht, w.licht, MARGE)
+        assertEquals("$naam contrast", contrast, w.contrast, MARGE)
+        assertEquals("$naam schaduw", schaduw, w.schaduw, MARGE)
+        assertEquals("$naam hooglicht", hooglicht, w.hooglicht, MARGE)
+        assertEquals("$naam warmte", warmte, w.warmte, MARGE)
     }
 
     @Test
-    fun donkereFotoWordtLichter() {
-        val w = bepaalAuto(verloop(0.02f, 0.5f))
-        assertTrue(w.licht > 0.4f)
-        assertTrue(w.schaduw >= 0f)
+    fun goedeFotosBlijvenZoalsZeZijn() {
+        for (naam in listOf("goed", "zonsondergang")) {
+            assertTrue(naam, bepaalAuto(controlebeeld(naam), BEELD_BREEDTE, BEELD_HOOGTE).alGoed)
+        }
     }
 
     @Test
-    fun nachtfotoBlijftDonkerderDanDagfoto() {
-        // bijna alles zwart, een paar lampen
-        val nacht = IntArray(10_000) { if (it % 50 == 0) kleur(1f) else kleur(0.03f) }
-        assertTrue(bepaalAuto(nacht).schaduw < 0.25f)
-        assertTrue(bepaalAuto(nacht).licht < 0.2f)
+    fun donkerEnTegenlicht() {
+        controleer("te_donker", 0.72f, 0f, 0.10f, 0.79f, 0f)
+        controleer("avond_met_lampen", 0.99f, -0.26f, -0.41f, 0.09f, 0f)
+        controleer("tegenlicht", -0.29f, 0.17f, 1f, 0.09f, 0f)
     }
 
     @Test
-    fun fletseFotoKrijgtContrast() {
-        assertTrue(bepaalAuto(verloop(0.3f, 0.75f)).contrast > 0.4f)
+    fun heiigEnFlets() {
+        controleer("heiig", 0f, 0.35f, -1f, -0.24f, 0f)
+        controleer("flets", 0f, 0.92f, -0.08f, 0.08f, 0f)
     }
 
     @Test
-    fun documentHoudtZijnWit() {
-        val document = IntArray(10_000) { if (it % 12 == 0) kleur(0.05f) else kleur(1f) }
-        val w = bepaalAuto(document)
-        assertEquals(0f, w.hooglicht, 0f)
-        assertTrue(w.schaduw <= 0.1f)
+    fun kleurzweemEnEgaleLucht() {
+        controleer("blauwe_zweem", 0f, 0f, 0f, 0f, 0.39f)
+        controleer("egale_lucht", 0f, 0f, 0f, 0f, 0.07f)
     }
 
     @Test
-    fun blauweZweemWordtWarmerEnZonsondergangBlijft() {
-        assertTrue(bepaalAuto(verloop(0.1f, 0.9f, r = 0.88f, b = 1.05f)).warmte > 0.05f)
-        assertEquals(0f, bepaalAuto(verloop(0.1f, 0.6f, r = 1.6f, b = 0.4f)).warmte, 0f)
+    fun leegOfHeelKleinBeeldGaatGoed() {
+        assertTrue(bepaalAuto(IntArray(0), 0, 0).alGoed)
+        bepaalAuto(IntArray(1) { -1 }, 1, 1)
+        bepaalAuto(IntArray(2) { 0xFF000000.toInt() }, 2, 1)
+    }
+
+    @Test
+    fun autoLaatEenEigenKleurStaan() {
+        val waarden = AutoWaarden(licht = 0.4f, warmte = 0.2f)
+        val eigen = Bewerking(kleur = 0.35f)
+        val aan = eigen.metAuto(waarden, 1f)
+        assertEquals(0.35f, aan.kleur, 0f)
+        assertEquals(0.4f, aan.licht, 0f)
+        assertEquals(eigen, aan.metAuto(waarden, 0f))
     }
 
     @Test
     fun sterkteNulIsWeerHetOrigineel() {
         val gedraaid = Bewerking(kwartslagen = 1, hoek = 3f)
-        val waarden = AutoWaarden(licht = 0.4f, contrast = -0.1f, schaduw = 0.3f, hooglicht = -0.2f, kleur = 0.1f, warmte = -0.1f)
+        val waarden = AutoWaarden(licht = 0.4f, contrast = -0.1f, schaduw = 0.3f, hooglicht = -0.2f, warmte = -0.1f)
         val half = gedraaid.metAuto(waarden, 0.5f)
         assertEquals(0.2f, half.licht, 0.001f)
         assertEquals(1, half.kwartslagen)
@@ -81,3 +83,5 @@ class AutomatischTest {
         }
     }
 }
+
+private const val MARGE = 0.02f

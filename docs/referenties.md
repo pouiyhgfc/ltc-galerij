@@ -21,6 +21,7 @@
 | PicQuery | github.com/greyovo/PicQuery | MIT | alleen de aanpak: CLIP met ONNX Runtime op Android |
 | ONNX Runtime Android | github.com/microsoft/onnxruntime | MIT | draait het zoekmodel |
 | FrequencyWords (nl) + opus-mt-nl-en | github.com/hermitdave/FrequencyWords, huggingface.co/Helsinki-NLP | CC-BY-SA-4.0 (lijst), Apache-2.0 (model) | woordenlijst Nederlands naar Engels; eigen verbeteringen in branch `zoekmodel` |
+| Auto-recept: eigen werk uit LTC Foto's (laptop) | github.com/pouiyhgfc/ltc-app, `static/bewerken.js` | eigen werk | recept van de Auto-knop in de foto-editor |
 | JUnit 4 | junit.org | EPL-1.0 | alleen tests |
 
 Bij code die is overgenomen uit ReFra (Apache-2.0) of Aves (BSD-3) staat een bronregel in de code.
