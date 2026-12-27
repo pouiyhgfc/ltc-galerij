@@ -68,6 +68,13 @@ data class BewerkStaat(
         return copy(geschiedenis = nieuw, live = nieuw.huidig, bevestigSluiten = false)
     }
 
+    /** Eén tik op Auto: een stap, of helemaal niets als de foto al goed is. */
+    fun autoAan(waarden: AutoWaarden): BewerkStaat =
+        if (waarden.alGoed) this else pasLiveAan { it.metAuto(waarden, 1f) }.legVast()
+
+    /** Bij sterkte 0 doen de waarden er niet toe; na Ongedaan kunnen ze ook weg zijn. */
+    fun autoUit(): BewerkStaat = pasLiveAan { it.metAuto(AutoWaarden(), 0f) }.legVast()
+
     fun probeerTerug(): Pair<BewerkStaat, Boolean> =
         if (!heeftWijzigingen || bevestigSluiten) {
             copy(bevestigSluiten = false) to true
@@ -132,6 +139,10 @@ class BewerkViewModel(
     private val _fotoMelding = MutableStateFlow<String?>(null)
     val fotoMelding: StateFlow<String?> = _fotoMelding.asStateFlow()
 
+    /** korte melding als Auto niets te verbeteren vindt */
+    private val _autoMelding = MutableStateFlow<String?>(null)
+    val autoMelding: StateFlow<String?> = _autoMelding.asStateFlow()
+
     /** waar de speler staat; het scherm houdt dit bij */
     var positieMs: Long = 0L
 
@@ -146,6 +157,9 @@ class BewerkViewModel(
     private var getekendeGeometrie: Bewerking? = null
     private var getekendeRechtzetBasis: Bewerking? = null
     private var tekenTaak: Job? = null
+    private var autoMeldingTaak: Job? = null
+
+    /** null zolang Auto niets gekozen heeft; dan doet de sterkteschuif ook niets */
     private var autoWaarden: AutoWaarden? = null
 
     init {
@@ -277,26 +291,36 @@ class BewerkViewModel(
         _staat.update { it.pasLiveAan { b -> b.copy(hooglicht = veilig) } }
     }
 
-    /** Sterkte van de automatische verbetering; zet alle kleurschuiven tegelijk. */
+    /** Sterkte van de automatische verbetering; zet alle schuiven van Auto tegelijk. */
     fun zetAuto(sterkte: Float) {
         val waarden = autoWaarden ?: return
         val veilig = sterkte.coerceIn(0f, 1f)
         _staat.update { it.pasLiveAan { b -> b.metAuto(waarden, veilig) } }
     }
 
-    /** Eén tik op Auto: aan, of weer uit. */
+    /** Eén tik op Auto: aan, of weer uit. Is het beeld al goed, dan verandert er niets en komt er een melding. */
     fun wisselAuto() {
         val voorbeeld = _voorbeeld.value ?: return
         viewModelScope.launch {
             if (_staat.value.live.auto > 0f) {
-                zetAuto(0f)
+                _staat.update { it.autoUit() }
             } else {
                 // opnieuw kijken: na bijsnijden telt alleen wat er nog op staat
                 val foto = _video.value?.let { huidigVideoBeeld(it) } ?: voorbeeld
-                autoWaarden = withContext(Dispatchers.Default) { bekijk(foto) }
-                zetAuto(1f)
+                val waarden = withContext(Dispatchers.Default) { bekijk(foto) }
+                autoWaarden = waarden.takeUnless { it.alGoed }
+                _staat.update { it.autoAan(waarden) }
+                if (waarden.alGoed) meldAlGoed()
             }
-            _staat.update { it.legVast() }
+        }
+    }
+
+    private fun meldAlGoed() {
+        autoMeldingTaak?.cancel()
+        autoMeldingTaak = viewModelScope.launch {
+            _autoMelding.value = if (_video.value != null) "Deze video is al goed" else "Deze foto is al goed"
+            delay(1_500)
+            _autoMelding.value = null
         }
     }
 
@@ -315,7 +339,7 @@ class BewerkViewModel(
         val pixels = IntArray(breedte * hoogte)
         klein.getPixels(pixels, 0, breedte, 0, 0, breedte, hoogte)
         if (klein !== foto) klein.recycle()
-        return bepaalAuto(pixels)
+        return bepaalAuto(pixels, breedte, hoogte)
     }
 
     fun zetModus(nieuw: BewerkModus) {
