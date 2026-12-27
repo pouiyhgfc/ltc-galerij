@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,12 +27,15 @@ import nl.ltc.galerij.ui.alles.FOTO_RUIMTE
 import nl.ltc.galerij.ui.alles.MaandKop
 import nl.ltc.galerij.ui.alles.miniatuurOp
 import nl.ltc.galerij.ui.alles.MiniatuurCel
+import nl.ltc.galerij.ui.alles.Terugkeer
 import nl.ltc.galerij.ui.alles.TijdlijnRij
+import nl.ltc.galerij.ui.alles.toonFoto
 import nl.ltc.galerij.ui.theme.LtcKleuren
 
 @Composable
 fun MapScherm(
     pad: String,
+    terugkeer: Terugkeer,
     onOpen: (pad: String, id: Long) -> Unit,
 ) {
     val viewModel: MapViewModel = viewModel()
@@ -46,6 +50,7 @@ fun MapScherm(
     }
 
     val gridState = rememberLazyGridState()
+    LaunchedEffect(terugkeer) { terugkeer.neem()?.let { gridState.toonFoto(rijen, it) } }
     VooruitLaden(gridState, rijen.itemCount) { index -> rijen.miniatuurOp(index) }
 
     LazyVerticalGrid(

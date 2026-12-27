@@ -15,11 +15,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -35,7 +37,9 @@ import nl.ltc.galerij.ui.alles.FOTO_KOLOMMEN
 import nl.ltc.galerij.ui.alles.FOTO_RUIMTE
 import nl.ltc.galerij.ui.alles.MaandKop
 import nl.ltc.galerij.ui.alles.MiniatuurCel
+import nl.ltc.galerij.ui.alles.Terugkeer
 import nl.ltc.galerij.ui.alles.TijdlijnRij
+import nl.ltc.galerij.ui.alles.toonFoto
 import nl.ltc.galerij.ui.mappen.MapTegel
 import nl.ltc.galerij.ui.mappen.formatteerAantal
 import nl.ltc.galerij.ui.theme.LtcKleuren
@@ -43,6 +47,7 @@ import nl.ltc.galerij.ui.theme.LtcKleuren
 @Composable
 fun StructuurScherm(
     pad: String,
+    terugkeer: Terugkeer,
     onMap: (String) -> Unit,
     onKruimel: (String) -> Unit,
     onOpen: (pad: String, id: Long) -> Unit,
@@ -76,8 +81,13 @@ fun StructuurScherm(
     val kruimels = huidigeBoom.kruimels(hier, wortel)
     val kinderen = huidigeBoom.kinderen(hier)
 
+    val gridState = rememberLazyGridState()
+    // de kruimels, de mappen en de scheiding staan boven de foto's
+    val eerder = if (kinderen.isEmpty()) 1 else kinderen.size + 2
+    LaunchedEffect(terugkeer) { terugkeer.neem()?.let { gridState.toonFoto(rijen, it, eerder) } }
     LazyVerticalGrid(
         columns = GridCells.Fixed(FOTO_KOLOMMEN * 2),
+        state = gridState,
         horizontalArrangement = Arrangement.spacedBy(FOTO_RUIMTE),
         verticalArrangement = Arrangement.spacedBy(FOTO_RUIMTE),
         modifier = Modifier.fillMaxSize(),

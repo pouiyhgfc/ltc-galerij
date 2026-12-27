@@ -53,6 +53,8 @@ class KaartViewModel(app: Application) : AndroidViewModel(app) {
 
     private var selectieJob: Job? = null
 
+    private var gekozen: List<Long> = emptyList()
+
     fun selecteerGroep(ids: List<Long>, totaal: Int) {
         val beperkt = ids.distinct().take(MAX_GROEP_ITEMS)
         if (beperkt.isEmpty()) {
@@ -60,6 +62,7 @@ class KaartViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         selectieJob?.cancel()
+        gekozen = beperkt
         selectieJob = viewModelScope.launch {
             _groep.value = withContext(Dispatchers.IO) { leesGroep(beperkt, totaal) }
         }
@@ -83,7 +86,8 @@ class KaartViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             dao.aantalItems().drop(1).collect {
                 val open = _groep.value ?: return@collect
-                val nog = withContext(Dispatchers.IO) { leesGroep(open.items.map { it.id }, open.totaal) }
+                // alles van de aangetikte plek: wat teruggezet is, komt zo ook weer terug
+                val nog = withContext(Dispatchers.IO) { leesGroep(gekozen, open.totaal) }
                 _groep.value = nog?.copy(totaal = open.totaal - (open.items.size - nog.items.size))
             }
         }

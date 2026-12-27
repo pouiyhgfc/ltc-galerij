@@ -27,9 +27,9 @@ import androidx.compose.ui.unit.dp
 import nl.ltc.galerij.R
 import nl.ltc.galerij.ui.theme.LtcKleuren
 
-/** Even bij de duim na het verwijderen. Daarna staat hij nog 30 dagen in Mappen, Prullenbak. */
+/** Even bij de duim na het verwijderen, voor alles van daarnet samen. Daarna staat het nog 30 dagen in Mappen, Prullenbak. */
 @Composable
-internal fun TerugzetBalk(onTerugzetten: () -> Unit, modifier: Modifier = Modifier) {
+internal fun TerugzetBalk(aantal: Int, onTerugzetten: () -> Unit, modifier: Modifier = Modifier) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -46,7 +46,7 @@ internal fun TerugzetBalk(onTerugzetten: () -> Unit, modifier: Modifier = Modifi
             modifier = Modifier.size(22.dp),
         )
         Text(
-            text = "In de prullenbak",
+            text = if (aantal == 1) "Verwijderd" else "$aantal verwijderd",
             style = MaterialTheme.typography.titleSmall,
             color = LtcKleuren.tekst,
             modifier = Modifier.weight(1f),

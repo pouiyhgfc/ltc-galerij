@@ -5,13 +5,17 @@ import android.util.LruCache
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import nl.ltc.galerij.index.IndexDatabase
 import nl.ltc.galerij.index.MediaItem
+import nl.ltc.galerij.prullenbak.Wachtrij
 import nl.ltc.galerij.regels.Voorkeuren
 import nl.ltc.galerij.zoek.Zoeker
 
@@ -40,71 +44,58 @@ class ViewerViewModel(
         }
     }
 
-    /** Net naar de prullenbak: dan staat er even een knop om hem terug te zetten. */
-    class Weggegooid(val item: MediaItem, val plek: Int)
+    private class Weggehaald(val item: MediaItem, val plek: Int)
 
-    /** wacht op antwoord van Android; tot dat er is, kan er niet nog een weg */
-    private var gaatWeg: Weggegooid? = null
-    private var gaatTerug: Weggegooid? = null
-    private val _weggegooid = MutableStateFlow<Weggegooid?>(null)
-    val weggegooid: StateFlow<Weggegooid?> = _weggegooid.asStateFlow()
+    /** in deze volgorde uit beeld gehaald; terugzetten gaat andersom, dan klopt elke plek weer */
+    private val weggehaald = ArrayList<Weggehaald>()
 
-    /** Vlak voor de opdracht aan Android. [direct]: er komt geen vraag, dus hij mag meteen uit beeld. */
-    fun begintWeg(item: MediaItem, direct: Boolean): Boolean {
-        if (gaatWeg != null) return false
-        val weg = Weggegooid(item, _ids.value.orEmpty().indexOf(item.id).coerceAtLeast(0))
-        gaatWeg = weg
-        if (direct) haalWeg(weg)
+    private val _naarPlek = Channel<Int>(Channel.CONFLATED)
+
+    /** de bladzijde van een net teruggezette foto */
+    val naarPlek: Flow<Int> = _naarPlek.receiveAsFlow()
+
+    init {
+        viewModelScope.launch { Wachtrij.van(app).terug.collect(::zetTerug) }
+    }
+
+    /** Uit beeld; de [Wachtrij] regelt de rest. */
+    fun haalWeg(item: MediaItem) {
+        val plek = _ids.value.orEmpty().indexOf(item.id)
+        if (plek < 0) return
+        weggehaald += Weggehaald(item, plek)
+        cache.remove(item.id)
+        _ids.update { it?.minus(item.id) }
+    }
+
+    private fun zetTerug(items: List<MediaItem>) {
+        val terug = items.mapTo(HashSet()) { it.id }
+        val hier = weggehaald.filter { it.item.id in terug }
+        if (hier.isEmpty()) return
+        weggehaald.removeAll(hier)
+        for (weg in hier.asReversed()) {
+            // de index volgt pas zo; tot die tijd is dit het item
+            cache.put(weg.item.id, weg.item)
+            _ids.update { it?.metOp(weg.plek, weg.item.id) }
+        }
+        _ids.value?.indexOf(hier.last().item.id)?.takeIf { it >= 0 }?.let(_naarPlek::trySend)
+    }
+
+    /** wacht op de vraag van Android; tot het antwoord er is, kan er niet nog een weg */
+    private var gevraagd: MediaItem? = null
+
+    fun begintVraag(item: MediaItem): Boolean {
+        if (gevraagd != null) return false
+        gevraagd = item
         return true
     }
 
-    /** Het antwoord van Android. Ging het niet door en was hij al uit beeld, dan komt hier de bladzijde waar hij weer staat. */
-    fun wegKlaar(gelukt: Boolean): Int? {
-        val weg = gaatWeg ?: return null
-        gaatWeg = null
-        if (gelukt) {
-            haalWeg(weg)
-            return null
-        }
-        if (_weggegooid.value === weg) _weggegooid.value = null
-        return if (weg.item.id in _ids.value.orEmpty()) null else zetOpPlek(weg)
-    }
-
-    private fun haalWeg(weg: Weggegooid) {
-        if (weg.item.id !in _ids.value.orEmpty()) return
-        cache.remove(weg.item.id)
-        _ids.update { it?.minus(weg.item.id) }
-        _weggegooid.value = weg
-    }
-
-    /** Vlak voordat hij terug mag. Apart onthouden: een vraag van Android mag langer openstaan dan de melding. */
-    fun begintTerug(weg: Weggegooid) {
-        gaatTerug = weg
-        _weggegooid.value = null
-    }
-
-    /** Android heeft hem teruggezet; geeft de bladzijde waar hij weer staat. */
-    fun terugKlaar(): Int? {
-        val weg = gaatTerug ?: return null
-        gaatTerug = null
-        return zetOpPlek(weg)
-    }
-
-    private fun zetOpPlek(weg: Weggegooid): Int? {
-        // de index volgt pas zo; tot die tijd is dit het item
-        cache.put(weg.item.id, weg.item)
-        _ids.update { it?.metOp(weg.plek, weg.item.id) }
-        return _ids.value?.indexOf(weg.item.id)?.takeIf { it >= 0 }
-    }
+    /** Het antwoord van Android; geeft de foto die nu echt in de prullenbak staat. */
+    fun vraagKlaar(gelukt: Boolean): MediaItem? = gevraagd.takeIf { gelukt }.also { gevraagd = null }
 
     /** Zet de net bewaarde kopie [id] voor zijn origineel [bij]; geeft de bladzijde. */
     fun toonKopie(id: Long, bij: Long?): Int? {
         _ids.update { it?.metOp(it.indexOf(bij).coerceAtLeast(0), id) }
         return _ids.value?.indexOf(id)?.takeIf { it >= 0 }
-    }
-
-    fun vergeetWeggegooid() {
-        _weggegooid.value = null
     }
 
     suspend fun laadItem(id: Long): MediaItem? {
