@@ -39,8 +39,8 @@ internal class OmlaagSluiten(private val scope: CoroutineScope) {
         .pointerInput(this) {
             awaitEachGesture {
                 val eerste = awaitFirstDown(requireUnconsumed = false)
-                if (!aan()) return@awaitEachGesture
                 var som = Offset.Zero
+                var laatste = eerste
                 do {
                     val gebeurtenis = awaitPointerEvent()
                     val vinger = gebeurtenis.changes.firstOrNull { it.id == eerste.id }
@@ -49,8 +49,13 @@ internal class OmlaagSluiten(private val scope: CoroutineScope) {
                         return@awaitEachGesture
                     }
                     som += vinger.positionChange()
+                    laatste = vinger
                 } while (som.getDistance() < viewConfiguration.touchSlop)
-                if (!isOmlaag(som) || !aan()) return@awaitEachGesture
+                // opzij is bladeren
+                if (!isRechtop(som)) return@awaitEachGesture
+                // vanaf hier is het geen tik meer, dus de balken blijven zoals ze waren
+                laatste.consume()
+                if (som.y < 0f || !aan()) return@awaitEachGesture
 
                 beweging?.cancel()
                 val snelheid = VelocityTracker()
@@ -93,8 +98,8 @@ internal class OmlaagSluiten(private val scope: CoroutineScope) {
     }
 }
 
-/** Duidelijk omlaag, dus niet schuin naar de volgende foto. */
-internal fun isOmlaag(som: Offset): Boolean = som.y > 1.5f * abs(som.x)
+/** Duidelijk omhoog of omlaag, dus niet schuin naar de volgende foto. */
+internal fun isRechtop(som: Offset): Boolean = abs(som.y) > 1.5f * abs(som.x)
 
 /** Ver genoeg, of een korte snelle veeg. Terugduwen voor het loslaten betekent: toch niet. */
 internal fun gaatDicht(afstand: Float, vaart: Float, density: Float): Boolean =
