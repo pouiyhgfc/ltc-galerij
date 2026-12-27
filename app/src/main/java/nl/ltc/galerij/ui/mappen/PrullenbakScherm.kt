@@ -37,6 +37,7 @@ import kotlinx.coroutines.withContext
 import nl.ltc.galerij.index.MediaItem
 import nl.ltc.galerij.index.MediaStoreLezer
 import nl.ltc.galerij.index.naarItem
+import nl.ltc.galerij.prullenbak.Wachtrij
 import nl.ltc.galerij.prullenbak.prullenbakVraag
 import nl.ltc.galerij.ui.alles.FOTO_KOLOMMEN
 import nl.ltc.galerij.ui.alles.FOTO_RUIMTE
@@ -58,7 +59,10 @@ fun PrullenbakScherm() {
         gekozen = gekozen intersect nieuw.mapTo(HashSet()) { it.id }
     }
     val terug = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { antwoord ->
-        if (antwoord.resultCode == Activity.RESULT_OK) ronde++
+        if (antwoord.resultCode == Activity.RESULT_OK) {
+            Wachtrij.van(context).haalTerug(items.orEmpty().filter { it.id in gekozen })
+            ronde++
+        }
     }
 
     val lijst = items ?: return

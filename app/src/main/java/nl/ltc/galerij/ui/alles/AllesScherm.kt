@@ -24,6 +24,7 @@ import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -67,7 +68,7 @@ const val FOTO_KOLOMMEN = 3
 val FOTO_RUIMTE = 3.dp
 
 @Composable
-fun AllesScherm(onOpen: (id: Long) -> Unit) {
+fun AllesScherm(terugkeer: Terugkeer, onOpen: (id: Long) -> Unit) {
     val viewModel: AllesViewModel = viewModel()
     val items = viewModel.rijen.collectAsLazyPagingItems()
     val gridState = rememberLazyGridState()
@@ -88,6 +89,7 @@ fun AllesScherm(onOpen: (id: Long) -> Unit) {
         return
     }
 
+    LaunchedEffect(terugkeer) { terugkeer.neem()?.let { gridState.toonFoto(items, it) } }
     VooruitLaden(gridState, items.itemCount) { index -> items.miniatuurOp(index) }
 
     Box(modifier = Modifier.fillMaxSize()) {

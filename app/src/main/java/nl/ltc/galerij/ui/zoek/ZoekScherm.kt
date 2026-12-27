@@ -77,6 +77,8 @@ import nl.ltc.galerij.miniatuur.Miniatuur
 import nl.ltc.galerij.ui.alles.FOTO_KOLOMMEN
 import nl.ltc.galerij.ui.alles.FOTO_RUIMTE
 import nl.ltc.galerij.ui.alles.MiniatuurCel
+import nl.ltc.galerij.ui.alles.Terugkeer
+import nl.ltc.galerij.ui.alles.toonPlek
 import nl.ltc.galerij.ui.kaart.landNaam
 import nl.ltc.galerij.ui.mappen.formatteerAantal
 import nl.ltc.galerij.ui.theme.LtcKleuren
@@ -88,7 +90,7 @@ private val VOORBEELDEN = listOf("zonsondergang", "eten", "kat", "trein", "nacht
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ZoekScherm(onTerug: () -> Unit, onOpen: (id: Long) -> Unit) {
+fun ZoekScherm(terugkeer: Terugkeer, onTerug: () -> Unit, onOpen: (id: Long) -> Unit) {
     val viewModel: ZoekViewModel = viewModel()
     val invoer by viewModel.invoer.collectAsState()
     val vraag by viewModel.vraag.collectAsState()
@@ -182,6 +184,7 @@ fun ZoekScherm(onTerug: () -> Unit, onOpen: (id: Long) -> Unit) {
             )
             else -> Resultaten(
                 staat = staat,
+                terugkeer = terugkeer,
                 onOpen = onOpen,
                 onScroll = { focusManager.clearFocus() },
             )
@@ -392,7 +395,7 @@ private fun Uitleg(titel: String, tekst: String) {
 }
 
 @Composable
-private fun Resultaten(staat: ZoekStaat, onOpen: (Long) -> Unit, onScroll: () -> Unit) {
+private fun Resultaten(staat: ZoekStaat, terugkeer: Terugkeer, onOpen: (Long) -> Unit, onScroll: () -> Unit) {
     val resultaat = staat.resultaat ?: return
     val gridState = rememberLazyGridState()
     // een nieuwe vraag begint weer bovenaan
@@ -402,6 +405,14 @@ private fun Resultaten(staat: ZoekStaat, onOpen: (Long) -> Unit, onScroll: () ->
             getoond = staat.vraag to staat.voorbeeld
             gridState.scrollToItem(0)
         }
+    }
+    LaunchedEffect(terugkeer) {
+        val id = terugkeer.neem()?.id ?: return@LaunchedEffect
+        // net als hieronder: elke groep met foto's begint met een kop
+        val rijen = listOf(resultaat.jaarOpFoto, resultaat.gevonden, resultaat.opFoto)
+            .filter { it.isNotEmpty() }
+            .flatMap { groep -> listOf(null) + groep.map { it.id } }
+        rijen.indexOf(id).takeIf { it >= 0 }?.let { gridState.toonPlek(it) }
     }
     LaunchedEffect(gridState) {
         snapshotFlow { gridState.isScrollInProgress }.filter { it }.collect { onScroll() }

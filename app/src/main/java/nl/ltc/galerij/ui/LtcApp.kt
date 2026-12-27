@@ -52,11 +52,14 @@ import kotlinx.coroutines.launch
 import nl.ltc.galerij.R
 import nl.ltc.galerij.index.IndexDatabase
 import nl.ltc.galerij.index.Indexeerder
+import nl.ltc.galerij.prullenbak.Wachtrij
+import nl.ltc.galerij.prullenbak.rememberWachtrijLoper
 import nl.ltc.galerij.regels.Verbergregel
 import nl.ltc.galerij.toegang.ToegangScherm
 import nl.ltc.galerij.toegang.ToegangStatus
 import nl.ltc.galerij.toegang.huidigeStatus
 import nl.ltc.galerij.ui.alles.AllesScherm
+import nl.ltc.galerij.ui.alles.Terugkeer
 import nl.ltc.galerij.ui.bewerk.BewerkScherm
 import nl.ltc.galerij.ui.instellingen.InstellingenScherm
 import nl.ltc.galerij.ui.kaart.KaartDoel
@@ -67,6 +70,7 @@ import nl.ltc.galerij.ui.mappen.PrullenbakScherm
 import nl.ltc.galerij.ui.structuur.StructuurScherm
 import nl.ltc.galerij.ui.theme.LtcKleuren
 import nl.ltc.galerij.ui.viewer.Bron
+import nl.ltc.galerij.ui.viewer.TerugzetBalk
 import nl.ltc.galerij.ui.viewer.ViewerScherm
 import nl.ltc.galerij.ui.zoek.ZoekScherm
 import nl.ltc.galerij.zoek.ZoekIndexeerder
@@ -114,6 +118,10 @@ fun LtcApp() {
         }
     }
 
+    val wachtrij = remember { Wachtrij.van(context) }
+    val balk by wachtrij.balk.collectAsState()
+    val zetTerug = rememberWachtrijLoper(wachtrij)
+
     val navController = rememberNavController()
     var kaartDoel by remember { mutableStateOf<KaartDoel?>(null) }
     val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -158,6 +166,12 @@ fun LtcApp() {
                         { navController.navigate(ROUTE_INSTELLINGEN) { launchSingleTop = true } }
                     },
                 )
+            }
+        },
+        // de viewer en de editor tekenen hem zelf of laten hem weg
+        snackbarHost = {
+            if (!isViewer && balk.items.isNotEmpty()) {
+                TerugzetBalk(aantal = balk.items.size, onTerugzetten = zetTerug, modifier = Modifier.padding(bottom = 12.dp))
             }
         },
         bottomBar = {
@@ -232,7 +246,8 @@ fun LtcApp() {
                     startDestination = "${tab.route}/start",
                     route = tab.route,
                 ) {
-                    composable("${tab.route}/start") {
+                    composable("${tab.route}/start") { entry ->
+                        val terugkeer = remember(entry) { Terugkeer(entry.savedStateHandle) }
                         when (tab) {
                             Tab.ALLES -> {
                                 val onOpenAlles = remember(navController) {
@@ -240,7 +255,7 @@ fun LtcApp() {
                                         navController.navigate("alles/viewer?bron=${Bron.Alles.routeWaarde()}&id=$id")
                                     }
                                 }
-                                AllesScherm(onOpen = onOpenAlles)
+                                AllesScherm(terugkeer = terugkeer, onOpen = onOpenAlles)
                             }
                             Tab.MAPPEN -> {
                                 val onOpenMap = remember(navController) {
@@ -252,6 +267,7 @@ fun LtcApp() {
                             }
                             Tab.STRUCTUUR -> StructuurScherm(
                                 pad = Verbergregel.BIBLIOTHEEK,
+                                terugkeer = terugkeer,
                                 onMap = { doel ->
                                     navController.navigate("structuur/map?pad=" + Uri.encode(doel))
                                 },
@@ -262,6 +278,7 @@ fun LtcApp() {
                             )
                             Tab.KAART -> KaartScherm(
                                 doel = kaartDoel,
+                                terugkeer = terugkeer,
                                 onDoelVerwerkt = { kaartDoel = null },
                                 onOpen = { ids, id ->
                                     navController.navigate("kaart/viewer?bron=${Bron.Lijst(ids).routeWaarde()}&id=$id")
@@ -283,6 +300,7 @@ fun LtcApp() {
                             }
                             MapScherm(
                                 pad = huidigPad,
+                                terugkeer = remember(entry) { Terugkeer(entry.savedStateHandle) },
                                 onOpen = onOpenInMap,
                             )
                         }
@@ -295,6 +313,7 @@ fun LtcApp() {
                             val huidigPad = entry.arguments?.getString("pad") ?: Verbergregel.BIBLIOTHEEK
                             StructuurScherm(
                                 pad = huidigPad,
+                                terugkeer = remember(entry) { Terugkeer(entry.savedStateHandle) },
                                 onMap = { doel ->
                                     navController.navigate("structuur/map?pad=" + Uri.encode(doel))
                                 },
@@ -320,7 +339,12 @@ fun LtcApp() {
                         ),
                     ) { entry ->
                         val kopie by entry.savedStateHandle.getStateFlow<Long?>(KOPIE, null).collectAsState()
+                        val overzicht = remember(entry) {
+                            navController.previousBackStackEntry?.let { Terugkeer(it.savedStateHandle) }
+                        }
                         ViewerScherm(
+                            onBekeken = { id, nummer -> overzicht?.onthoud(id, nummer) },
+                            onTerugzetten = zetTerug,
                             kopie = kopie,
                             onKopieGetoond = { entry.savedStateHandle[KOPIE] = null },
                             onTerug = { navController.popBackStack() },
@@ -359,8 +383,9 @@ fun LtcApp() {
                                 defaultValue = -1L
                             },
                         ),
-                    ) {
+                    ) { entry ->
                         ZoekScherm(
+                            terugkeer = remember(entry) { Terugkeer(entry.savedStateHandle) },
                             onTerug = { navController.popBackStack() },
                             onOpen = { id -> navController.navigate("${tab.route}/viewer?bron=${Bron.Zoek.routeWaarde()}&id=$id") },
                         )

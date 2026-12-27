@@ -51,34 +51,34 @@ data class KaartPunt(
 
 @Dao
 abstract class IndexDao {
-    // ---- lezen (schermen) ----
+    // ---- lezen (schermen): wat in de wachtrij voor de prullenbak staat, telt niet mee ----
 
     /** [metApps]: ook WhatsApp, Telegram en LINE */
-    @Query("SELECT * FROM media WHERE (:metApps OR verborgen = 0) ORDER BY momentUtc DESC, id DESC")
+    @Query("SELECT * FROM media WHERE (:metApps OR verborgen = 0) AND id NOT IN (SELECT id FROM wacht) ORDER BY momentUtc DESC, id DESC")
     abstract fun alles(metApps: Boolean): PagingSource<Int, MediaItem>
 
     /** alleen deze map zelf, zonder submappen */
-    @Query("SELECT * FROM media WHERE map = :map ORDER BY momentUtc DESC, id DESC")
+    @Query("SELECT * FROM media WHERE map = :map AND id NOT IN (SELECT id FROM wacht) ORDER BY momentUtc DESC, id DESC")
     abstract fun inMap(map: String): PagingSource<Int, MediaItem>
 
     /** zelfde volgorde als [alles]; voor de viewer */
-    @Query("SELECT id FROM media WHERE (:metApps OR verborgen = 0) ORDER BY momentUtc DESC, id DESC")
+    @Query("SELECT id FROM media WHERE (:metApps OR verborgen = 0) AND id NOT IN (SELECT id FROM wacht) ORDER BY momentUtc DESC, id DESC")
     abstract suspend fun idsAlles(metApps: Boolean): List<Long>
 
     /** zelfde volgorde als [inMap]; voor de viewer */
-    @Query("SELECT id FROM media WHERE map = :map ORDER BY momentUtc DESC, id DESC")
+    @Query("SELECT id FROM media WHERE map = :map AND id NOT IN (SELECT id FROM wacht) ORDER BY momentUtc DESC, id DESC")
     abstract suspend fun idsInMap(map: String): List<Long>
 
     @Query("SELECT * FROM media WHERE id = :id")
     abstract suspend fun item(id: Long): MediaItem?
 
-    @Query("SELECT id, lat, lon, momentUtc FROM media WHERE verborgen = 0 AND lat IS NOT NULL AND lon IS NOT NULL ORDER BY momentUtc DESC, id DESC")
+    @Query("SELECT id, lat, lon, momentUtc FROM media WHERE verborgen = 0 AND lat IS NOT NULL AND lon IS NOT NULL AND id NOT IN (SELECT id FROM wacht) ORDER BY momentUtc DESC, id DESC")
     abstract fun kaartPunten(): Flow<List<KaartPunt>>
 
-    @Query("SELECT * FROM media WHERE id IN (:ids) ORDER BY momentUtc DESC, id DESC")
+    @Query("SELECT * FROM media WHERE id IN (:ids) AND id NOT IN (SELECT id FROM wacht) ORDER BY momentUtc DESC, id DESC")
     abstract suspend fun itemsOpIds(ids: List<Long>): List<MediaItem>
 
-    @Query("SELECT * FROM media ORDER BY momentUtc DESC, id DESC")
+    @Query("SELECT * FROM media WHERE id NOT IN (SELECT id FROM wacht) ORDER BY momentUtc DESC, id DESC")
     abstract suspend fun alleItems(): List<MediaItem>
 
     @Query("SELECT id, naam, grootte, isVideo, duurMs FROM media ORDER BY momentUtc DESC, id DESC")
@@ -87,7 +87,7 @@ abstract class IndexDao {
     @Query("SELECT * FROM mappen ORDER BY nieuwsteUtc DESC")
     abstract fun mappen(): Flow<List<MapInfo>>
 
-    @Query("SELECT COUNT(*) FROM media")
+    @Query("SELECT COUNT(*) FROM media WHERE id NOT IN (SELECT id FROM wacht)")
     abstract fun aantalItems(): Flow<Int>
 
     @Query("SELECT COUNT(*) AS aantal, MAX(momentUtc) AS nieuwsteUtc FROM media WHERE verborgen = 1")
@@ -102,7 +102,28 @@ abstract class IndexDao {
     @Query("SELECT COUNT(*) FROM media WHERE opnameMomentUtc IS NOT NULL AND opnameMomentUtc != momentUtc")
     abstract fun aantalWachtendeTijden(): Flow<Int>
 
+    // ---- wachtrij voor de prullenbak (alleen prullenbak/Wachtrij.kt) ----
+
+    @Upsert abstract suspend fun zetWacht(rijen: List<Wacht>)
+
+    @Query("DELETE FROM wacht WHERE id IN (:ids)")
+    abstract suspend fun uitWacht(ids: List<Long>)
+
+    /** weggehaald in de app, maar nog niet in de prullenbak */
+    @Query("SELECT * FROM media WHERE id IN (SELECT id FROM wacht WHERE gedaan = 0)")
+    abstract suspend fun wachtend(): List<MediaItem>
+
     // ---- schrijven (alleen de Indexeerder) ----
+
+    @Query("DELETE FROM wacht") abstract suspend fun leegWacht()
+
+    /** uit de index, dus ook niet meer nodig in de wachtrij */
+    @Query("DELETE FROM wacht WHERE id NOT IN (SELECT id FROM media)")
+    abstract suspend fun ruimWachtOp()
+
+    /** ergens anders teruggezet */
+    @Query("DELETE FROM wacht WHERE gedaan = 1 AND id IN (:ids)")
+    abstract suspend fun wachtTerug(ids: List<Long>)
 
     @Query("SELECT COUNT(*) FROM media")
     abstract suspend fun telItems(): Int
@@ -175,6 +196,8 @@ abstract class IndexDao {
     open suspend fun vervangAlles(items: List<MediaItem>) {
         leegItems()
         leegMappen()
+        // de nummers kunnen nu van andere foto's zijn
+        leegWacht()
         items.chunked(BLOK).forEach { zetItems(it) }
         aggregeerMappen(items).chunked(BLOK).forEach { zetMappen(it) }
     }
@@ -182,7 +205,11 @@ abstract class IndexDao {
     @Transaction
     open suspend fun werkBij(nieuw: List<MediaItem>, weg: List<Long>, geraakteMappen: Set<String>) {
         weg.chunked(BLOK).forEach { verwijderItems(it) }
-        nieuw.chunked(BLOK).forEach { zetItems(it) }
+        ruimWachtOp()
+        nieuw.chunked(BLOK).forEach { blok ->
+            zetItems(blok)
+            wachtTerug(blok.map { it.id })
+        }
         for (pad in geraakteMappen) {
             val info = aggregeerMappen(itemsInMap(pad)).firstOrNull()
             if (info == null) verwijderMap(pad) else zetMappen(listOf(info))
