@@ -40,17 +40,20 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -81,6 +84,7 @@ import nl.ltc.galerij.index.effectiefMomentUtc
 import nl.ltc.galerij.index.opnameZone
 import nl.ltc.galerij.index.uri
 import nl.ltc.galerij.miniatuur.Miniatuur
+import nl.ltc.galerij.prullenbak.Wachtrij
 import nl.ltc.galerij.prullenbak.magDirect
 import nl.ltc.galerij.prullenbak.mediaBeherenScherm
 import nl.ltc.galerij.prullenbak.prullenbakVraag
@@ -100,6 +104,8 @@ fun ViewerScherm(
     onBewerk: (Long) -> Unit,
     onVergelijkbaar: (Long) -> Unit,
     onToonOpKaart: ((lat: Double, lon: Double) -> Unit)? = null,
+    onBekeken: (id: Long, nummer: Int) -> Unit = { _, _ -> },
+    onTerugzetten: () -> Unit = {},
 ) {
     val viewModel: ViewerViewModel = viewModel()
     val ids by viewModel.ids.collectAsState()
@@ -135,25 +141,33 @@ fun ViewerScherm(
     var balkenZichtbaar by rememberSaveable { mutableStateOf(true) }
 
     val scope = rememberCoroutineScope()
-    val weggegooid by viewModel.weggegooid.collectAsState()
-    val naarPlek: (Int) -> Unit = { plek ->
-        scope.launch {
+    val wachtrij = remember(context) { Wachtrij.van(context) }
+    val balk by wachtrij.balk.collectAsState()
+    LaunchedEffect(viewModel) {
+        viewModel.naarPlek.collect { plek ->
             // eerst moet de lijst met de teruggezette foto getekend zijn
             withFrameNanos { }
             pagerState.scrollToPage(plek)
         }
     }
-    val verwijder = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { antwoord ->
-        viewModel.wegKlaar(antwoord.resultCode == Activity.RESULT_OK)?.let(naarPlek)
+    // hoe je ook teruggaat, het overzicht weet waar je gebleven was
+    LaunchedEffect(pagerState.currentPage, lijst) {
+        lijst.getOrNull(pagerState.currentPage)?.let { onBekeken(it, pagerState.currentPage) }
     }
-    val zetTerug = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { antwoord ->
-        if (antwoord.resultCode == Activity.RESULT_OK) {
-            viewModel.terugKlaar()?.let(naarPlek)
+    val omlaag = rememberOmlaagSluiten()
+    val ingezoomd = remember { HashSet<Long>() }
+    val verwijder = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { antwoord ->
+        viewModel.vraagKlaar(antwoord.resultCode == Activity.RESULT_OK)?.let { item ->
+            viewModel.haalWeg(item)
+            wachtrij.legWeg(item, gedaan = true)
         }
     }
     val gooiWeg: (MediaItem) -> Unit = { item ->
         player.pause()
-        if (viewModel.begintWeg(item, direct = magDirect(context))) {
+        if (magDirect(context)) {
+            viewModel.haalWeg(item)
+            wachtrij.legWeg(item, gedaan = false)
+        } else if (viewModel.begintVraag(item)) {
             verwijder.launch(prullenbakVraag(context, listOf(item), erin = true))
         }
     }
@@ -174,12 +188,6 @@ fun ViewerScherm(
                 pagerState.scrollToPage(plek)
             }
             onKopieGetoond()
-        }
-    }
-    LaunchedEffect(weggegooid) {
-        if (weggegooid != null) {
-            delay(TERUGZETTEN_MS)
-            viewModel.vergeetWeggegooid()
         }
     }
 
@@ -284,6 +292,9 @@ fun ViewerScherm(
         value = if (huidigId != null) viewModel.laadItem(huidigId) else null
     }
 
+    val actueelId by rememberUpdatedState(huidigId)
+    val actueleOnTerug by rememberUpdatedState(onTerug)
+
     // een stilstaande video heeft altijd zijn knoppen in beeld
     val toonBalken = balkenZichtbaar || (huidigItem?.isVideo == true && !speeltAf)
 
@@ -300,7 +311,19 @@ fun ViewerScherm(
                 userScrollEnabled = !sleeptOpVideoBalk,
                 // de buren alvast laden, zodat vegen meteen de foto toont
                 beyondViewportPageCount = 1,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(
+                        remember(omlaag) {
+                            omlaag.modifier(
+                                aan = {
+                                    val kijktVideo = speeltAf && gestarteVideoId != null
+                                    !kijktVideo && !sleeptOpVideoBalk && actueelId !in ingezoomd
+                                },
+                                onSluit = { actueleOnTerug() },
+                            )
+                        },
+                    ),
             ) { pagina ->
                 CompositionLocalProvider(LocalViewConfiguration provides origineleViewConfig) {
                     val id = lijst[pagina]
@@ -311,7 +334,11 @@ fun ViewerScherm(
                     if (geladen == null) {
                         Box(modifier = Modifier.fillMaxSize())
                     } else if (!geladen.isVideo) {
-                        FotoPagina(item = geladen, onTik = { balkenZichtbaar = !balkenZichtbaar })
+                        FotoPagina(
+                            item = geladen,
+                            onTik = { balkenZichtbaar = !balkenZichtbaar },
+                            onIngezoomd = { ja -> if (ja) ingezoomd += geladen.id else ingezoomd -= geladen.id },
+                        )
                     } else {
                         val isActieveVideo = pagina == pagerState.settledPage && gestarteVideoId == geladen.id
                         VideoPagina(
@@ -343,8 +370,10 @@ fun ViewerScherm(
         }
 
         val item = huidigItem
+        // de balken gaan weg zodra je de foto omlaag trekt
+        val mee = remember(omlaag) { Modifier.graphicsLayer { alpha = omlaag.balkDoorzicht(100.dp.toPx()) } }
         if (toonBalken) {
-            BovenBalk(item = item, onTerug = onTerug, modifier = Modifier.align(Alignment.TopCenter))
+            BovenBalk(item = item, onTerug = onTerug, modifier = Modifier.align(Alignment.TopCenter).then(mee))
             if (item != null) {
                 ActieBalk(
                     onDelen = {
@@ -376,18 +405,15 @@ fun ViewerScherm(
                             }
                         }
                     },
-                    modifier = Modifier.align(Alignment.BottomCenter),
+                    modifier = Modifier.align(Alignment.BottomCenter).then(mee),
                 )
             }
         }
 
-        val weg = weggegooid
-        if (weg != null) {
+        if (balk.items.isNotEmpty()) {
             TerugzetBalk(
-                onTerugzetten = {
-                    viewModel.begintTerug(weg)
-                    zetTerug.launch(prullenbakVraag(context, listOf(weg.item), erin = false))
-                },
+                aantal = balk.items.size,
+                onTerugzetten = onTerugzetten,
                 // boven de knoppen, en bij een video ook boven de tijdbalk
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -540,8 +566,14 @@ private fun RowScope.ActieKnop(label: String, @DrawableRes icoon: Int, onClick: 
 }
 
 @Composable
-private fun FotoPagina(item: MediaItem, onTik: () -> Unit) {
+private fun FotoPagina(item: MediaItem, onTik: () -> Unit, onIngezoomd: (Boolean) -> Unit) {
     val imageState = rememberZoomableImageState()
+    // ingezoomd schuif je de foto zelf; dan sluit een veeg omlaag hem niet
+    val isIngezoomd by remember(imageState) { derivedStateOf { (imageState.zoomableState.zoomFraction ?: 0f) > 0.01f } }
+    DisposableEffect(isIngezoomd) {
+        onIngezoomd(isIngezoomd)
+        onDispose { onIngezoomd(false) }
+    }
     Box(modifier = Modifier.fillMaxSize()) {
         if (!imageState.isImageDisplayed) {
             AsyncImage(

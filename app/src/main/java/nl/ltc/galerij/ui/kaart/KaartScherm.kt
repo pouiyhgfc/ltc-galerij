@@ -38,6 +38,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import nl.ltc.galerij.index.Indexeerder
+import nl.ltc.galerij.ui.alles.Terugkeer
 import nl.ltc.galerij.ui.theme.LtcKleuren
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraUpdateFactory
@@ -67,6 +68,7 @@ data class KaartDoel(
 fun KaartScherm(
     doel: KaartDoel?,
     onDoelVerwerkt: () -> Unit,
+    terugkeer: Terugkeer,
     onOpen: (ids: List<Long>, id: Long) -> Unit,
 ) {
     val context = LocalContext.current
@@ -393,6 +395,7 @@ fun KaartScherm(
         groep?.let { open ->
             GroepPaneel(
                 groep = open,
+                terugkeer = terugkeer,
                 onSluit = viewModel::sluitGroep,
                 onOpen = onOpen,
                 modifier = Modifier.align(Alignment.BottomCenter),
