@@ -33,7 +33,7 @@ Wil je vanzelf een seintje bij een nieuwe versie? Voeg deze pagina dan toe in [O
 
 - Zoeken en tekst lezen gebeurt helemaal op je telefoon. Er is geen account, geen reclame en geen tracking.
 - Internet wordt alleen gebruikt om de kaart te laden (OpenFreeMap).
-- De app wijzigt je foto's nooit; bewerken maakt altijd een kopie. Verwijderen gaat naar de prullenbak van Android, pas nadat je het bevestigt, en is 30 dagen terug te zetten.
+- De app wijzigt je foto's nooit; bewerken maakt altijd een kopie. Verwijderen gaat naar de prullenbak van Android en is 30 dagen terug te zetten. Zet je 'Media beheren' aan, dan gaat het met één tik; anders vraagt Android elke keer om bevestiging.
 
 ---
 

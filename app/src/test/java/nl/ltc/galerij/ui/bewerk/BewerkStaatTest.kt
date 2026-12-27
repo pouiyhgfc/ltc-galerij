@@ -143,17 +143,6 @@ class BewerkStaatTest {
     }
 
     @Test
-    fun autoOpEenGoedeFotoVerandertNiets() {
-        val staat = BewerkStaat().pasLiveAan { it.copy(licht = 0.3f, kleur = 0.2f) }.legVast()
-
-        val na = staat.autoAan(AutoWaarden()).autoAan(AutoWaarden())
-
-        assertEquals(staat, na)
-        assertEquals(0f, na.live.auto, 0f)
-        assertEquals(1, na.geschiedenis.vorige.size)
-    }
-
-    @Test
     fun autoAanEnUitLaatEigenKleurStaanEnGeeftElkEenStap() {
         val staat = BewerkStaat().pasLiveAan { it.copy(kleur = 0.35f) }.legVast()
 

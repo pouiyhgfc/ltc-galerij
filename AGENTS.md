@@ -1,6 +1,6 @@
 # AGENTS.md — LTC Galerij (voor elke AI-agent: Antigravity/Gemini, Opus, Claude)
 
-Eigen Android-galerij (Kotlin + Jetpack Compose) voor één telefoon: Xiaomi Redmi Note 15 Pro 5G, HyperOS, Android 15/16. **Vooral bekijken**; de app wijzigt nooit bestaande bestanden. Enige uitzondering: de foto-editor bewaart een nieuwe kopie in `Pictures/LTC Bewerkt/` (zie `docs/superpowers/plans/2026-12-22-foto-editor.md`). Verwijderen (op verzoek van Idries, 26-12-2026) gaat alleen via `prullenbak/PrullenbakVraag.kt`: Android vraagt om bevestiging en zet het in de prullenbak. Nooit `createDeleteRequest`. Taal: Nederlands, kort en praktisch.
+Eigen Android-galerij (Kotlin + Jetpack Compose) voor één telefoon: Xiaomi Redmi Note 15 Pro 5G, HyperOS, Android 15/16. **Vooral bekijken**; de app wijzigt nooit bestaande bestanden. Enige uitzondering: de foto-editor bewaart een nieuwe kopie in `Pictures/LTC Bewerkt/` (zie `docs/superpowers/plans/2026-12-22-foto-editor.md`). Verwijderen (op verzoek van Idries, 26-12-2026) gaat alleen via `prullenbak/PrullenbakVraag.kt`: altijd naar de prullenbak. Met het recht 'Media beheren' (akkoord Idries, 27-12-2026) gebeurt dat zonder vraag van Android. Nooit `createDeleteRequest`. Taal: Nederlands, kort en praktisch.
 
 **Lees vóór je iets doet:**
 1. `OVERDRACHT.md`: de stand en de volgende stap

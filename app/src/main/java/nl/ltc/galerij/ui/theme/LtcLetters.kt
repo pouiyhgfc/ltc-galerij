@@ -1,27 +1,22 @@
 package nl.ltc.galerij.ui.theme
 
 import androidx.compose.material3.Typography
-import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import nl.ltc.galerij.R
 
-@OptIn(ExperimentalTextApi::class)
-private fun figtree(gewicht: FontWeight) = Font(
-    resId = R.font.figtree,
-    weight = gewicht,
-    variationSettings = FontVariation.Settings(FontVariation.weight(gewicht.weight)),
-)
-
-/** Licht op zwart oogt dunner dan het is: daarom begint gewone tekst bij Medium. Figtree (SIL Open Font License, zie assets/OFL-Figtree.txt). */
+/**
+ * Figtree (SIL Open Font License, zie assets/OFL-Figtree.txt), per dikte een eigen bestand. Eén variabel bestand is kleiner,
+ * maar Xiaomi past de dikte daarvan niet toe: dan is alle tekst zo dun als de dunste stand.
+ * Licht op zwart oogt dunner dan het is, daarom begint gewone tekst bij Medium.
+ */
 private val Figtree = FontFamily(
-    figtree(FontWeight.Medium),
-    figtree(FontWeight.SemiBold),
-    figtree(FontWeight.Bold),
+    Font(R.font.figtree_medium, FontWeight.Medium),
+    Font(R.font.figtree_semibold, FontWeight.SemiBold),
+    Font(R.font.figtree_bold, FontWeight.Bold),
 )
 
 private fun TextStyle.ltc(gewicht: FontWeight = FontWeight.Medium) =
