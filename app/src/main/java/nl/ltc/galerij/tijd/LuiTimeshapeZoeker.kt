@@ -15,6 +15,16 @@ class LuiTimeshapeZoeker : TijdzoneZoeker {
     @Volatile private var geladen = false
     @Volatile private var engine: TimeZoneEngine? = null
 
+    /** De tijdzones passen niet in het geheugen van deze telefoon. Dan doet hij het deze ronde zonder. */
+    @Volatile var teZwaar = false
+        private set
+
+    fun laatLos() {
+        teZwaar = true
+        geladen = true
+        engine = null
+    }
+
     override fun zoek(lat: Double, lon: Double): String? {
         val geldig = geldigeCoordinaten(lat, lon) ?: return null
         val sleutel = cacheSleutel(geldig.first, geldig.second)
@@ -23,6 +33,8 @@ class LuiTimeshapeZoeker : TijdzoneZoeker {
         val actieveEngine = zorgVoorEngine() ?: return null
         val gevonden = try {
             actieveEngine.query(geldig.first, geldig.second).map { it.id }.orElse(null)
+        } catch (fout: OutOfMemoryError) {
+            throw fout
         } catch (fout: Throwable) {
             Log.w(TAG, "tijdzone-lookup mislukt", fout)
             null
@@ -37,6 +49,10 @@ class LuiTimeshapeZoeker : TijdzoneZoeker {
             if (geladen) return engine
             engine = try {
                 TimeZoneEngine.initialize()
+            } catch (fout: OutOfMemoryError) {
+                Log.w(TAG, "te weinig geheugen voor de tijdzones", fout)
+                teZwaar = true
+                null
             } catch (fout: Throwable) {
                 Log.w(TAG, "Timeshape initialiseren mislukt", fout)
                 null

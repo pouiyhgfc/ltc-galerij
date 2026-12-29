@@ -27,6 +27,8 @@ data class MetadataBijwerking(
     val tijdzoneId: String?,
     val lat: Double?,
     val lon: Double?,
+    /** false: de plek klopt al, maar de tijd moet een volgende keer nog */
+    val klaar: Boolean = true,
 )
 
 /** Wat Android aan foto's van WhatsApp, Telegram en LINE doorgeeft. */
@@ -171,7 +173,7 @@ abstract class IndexDao {
     /** [generatie]: is het bestand tijdens het lezen veranderd, dan telt dit niet en komt het nog een keer aan de beurt. */
     @Query(
         "UPDATE media SET opnameMomentUtc = :opnameMomentUtc, tijdzoneId = :tijdzoneId, " +
-            "lat = :lat, lon = :lon, metadataGelezen = 1 WHERE id = :id AND generatie = :generatie",
+            "lat = :lat, lon = :lon, metadataGelezen = :klaar WHERE id = :id AND generatie = :generatie",
     )
     abstract suspend fun zetMetadata(
         id: Long,
@@ -180,12 +182,13 @@ abstract class IndexDao {
         tijdzoneId: String?,
         lat: Double?,
         lon: Double?,
+        klaar: Boolean,
     )
 
     @Transaction
     open suspend fun zetMetadataBlok(bijwerkingen: List<MetadataBijwerking>) {
         for (b in bijwerkingen) {
-            zetMetadata(b.id, b.generatie, b.opnameMomentUtc, b.tijdzoneId, b.lat, b.lon)
+            zetMetadata(b.id, b.generatie, b.opnameMomentUtc, b.tijdzoneId, b.lat, b.lon, b.klaar)
         }
     }
 
