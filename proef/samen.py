@@ -91,5 +91,6 @@ from kern import zelfde
 print("vingerafdruk gelijk:", tel.vingers([van])[van] == zelfde.vinger(naar))
 print("gewone app mag er niet bij:", adb("shell", "dumpsys", "package", APP).count("android.permission.DUMP") > 0)
 open_app(); time.sleep(8); adb("shell", "screencap", "-p", "/data/local/tmp/s.png")
-print(adb("logcat", "-d", "-s", "LtcIndex")[-1500:]); print("CRASH", adb("logcat", "-b", "crash", "-d")[-2500:])
-sys.exit(1 if slecht or mist or te else 0)
+print("LOG", adb("logcat", "-d", "-s", "LtcIndex", "LtcMeta", "LtcLaptop")[:3500])
+crash = adb("logcat", "-b", "crash", "-d"); print("CRASH", crash[:3500])
+sys.exit(1 if slecht or mist or te or APP in crash else 0)
