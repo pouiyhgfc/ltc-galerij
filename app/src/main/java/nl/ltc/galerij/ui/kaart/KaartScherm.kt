@@ -37,8 +37,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
+import nl.ltc.galerij.index.IndexDatabase
 import nl.ltc.galerij.index.Indexeerder
 import nl.ltc.galerij.ui.alles.Terugkeer
+import nl.ltc.galerij.ui.mappen.formatteerAantal
 import nl.ltc.galerij.ui.theme.LtcKleuren
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraUpdateFactory
@@ -79,6 +81,9 @@ fun KaartScherm(
     val punten by viewModel.punten.collectAsState()
     val geoJson by viewModel.geoJson.collectAsState()
     val metadataBezig by indexeerder.metadataBezig.collectAsState()
+    val dao = remember(context) { IndexDatabase.van(context).dao() }
+    val items by remember(dao) { dao.aantalItems() }.collectAsState(initial = 0)
+    val verrijkt by remember(dao) { dao.aantalVerrijkt() }.collectAsState(initial = 0)
     val landen by viewModel.landen.collectAsState()
     val groep by viewModel.groep.collectAsState()
 
@@ -375,6 +380,10 @@ fun KaartScherm(
                         toonGebied(listOf(land))
                     },
                 )
+                // anders lijkt het alsof dit alles is
+                if (metadataBezig && items > 0) {
+                    Mededeling("Plekken lezen: ${formatteerAantal(verrijkt)} van ${formatteerAantal(items)}. Er komen nog foto's bij.")
+                }
             } else if (punten != null) {
                 Mededeling(if (metadataBezig) "Locaties worden nog gelezen…" else "Nog geen foto's met locatie gevonden")
             }
