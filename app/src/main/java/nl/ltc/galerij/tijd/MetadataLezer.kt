@@ -7,6 +7,7 @@ import android.provider.MediaStore
 import androidx.exifinterface.media.ExifInterface
 import nl.ltc.galerij.index.mediaUri
 import java.io.FileInputStream
+import java.nio.channels.SeekableByteChannel
 
 /**
  * Leest alleen EXIF- of videometadata van één item (nooit schrijven).
@@ -44,15 +45,15 @@ class MetadataLezer(private val context: Context) {
             return RuweMetadata()
         }
         val exif = leesExifMetTerugval(origineelUri, basisUri) ?: return null
-        val latLong = exif.latLong
+        val plek = exif.latLong?.let { it[0] to it[1] } ?: leesPlekZelf(origineelUri, ::leesFotoPlek)
         return RuweMetadata(
             exifDatumOrigineel = exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL),
             exifSubSecOrigineel = exif.getAttribute(ExifInterface.TAG_SUBSEC_TIME_ORIGINAL),
             exifOffsetOrigineel = exif.getAttribute(ExifInterface.TAG_OFFSET_TIME_ORIGINAL),
             gpsDatumUtc = exif.getAttribute(ExifInterface.TAG_GPS_DATESTAMP),
             gpsTijdUtc = exif.getAttribute(ExifInterface.TAG_GPS_TIMESTAMP),
-            lat = latLong?.getOrNull(0),
-            lon = latLong?.getOrNull(1),
+            lat = plek?.first,
+            lon = plek?.second,
         )
     }
 
@@ -102,7 +103,7 @@ class MetadataLezer(private val context: Context) {
                 }
                 val datum = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DATE)
                 val locatie = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_LOCATION)
-                val coord = parseIso6709(locatie) ?: leesPlekZelf(origineelUri)
+                val coord = parseIso6709(locatie) ?: leesPlekZelf(origineelUri, ::leesVideoPlek)
                 RuweMetadata(
                     videoDatum = datum,
                     lat = coord?.first,
@@ -114,10 +115,10 @@ class MetadataLezer(private val context: Context) {
         }
     }
 
-    /** Android kent alleen de plek die telefooncamera's schrijven, niet die van Snapchat of van de laptop. */
-    private fun leesPlekZelf(uri: Uri): Pair<Double, Double>? = try {
+    /** Android leest niet elke plek: zie [leesFotoPlek] en [leesVideoPlek]. */
+    private fun leesPlekZelf(uri: Uri, lezer: (SeekableByteChannel) -> Pair<Double, Double>?): Pair<Double, Double>? = try {
         resolver.openFileDescriptor(uri, "r")?.use { pfd ->
-            FileInputStream(pfd.fileDescriptor).channel.use { leesVideoPlek(it) }
+            FileInputStream(pfd.fileDescriptor).channel.use(lezer)
         }
     } catch (_: Exception) {
         null

@@ -233,8 +233,8 @@ class Indexeerder private constructor(context: Context) {
         private const val SLEUTEL_VERSIE = "mediastore_versie"
         private const val SLEUTEL_GENERATIE = "mediastore_generatie"
         private const val SLEUTEL_LEESVERSIE = "leesversie"
-        /** 2: ook de plek in video's van Snapchat en van de laptop */
-        private const val LEESVERSIE = 2
+        /** 2: ook de plek in video's van Snapchat en van de laptop. 3: ook in foto's met een foutje in de EXIF */
+        private const val LEESVERSIE = 3
         // elk blok ververst de open schermen, dus liever weinig grote blokken
         private const val METADATA_BLOK = 500
 
