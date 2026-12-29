@@ -9,13 +9,13 @@ class BalkTest {
 
     @Test
     fun allesVanDaarnetSamen() {
-        val balk = Balk().met(item(1), false).met(item(2), false).met(item(2), false)
+        val balk = Balk().met(listOf(item(1)), false).met(listOf(item(2)), false).met(listOf(item(2)), false)
         assertEquals(listOf(1L, 2L), balk.items.map { it.id })
     }
 
     @Test
     fun wachtendEnGedaanNooitDoorElkaar() {
-        val balk = Balk().met(item(1), false).met(item(2), true)
+        val balk = Balk().met(listOf(item(1)), false).met(listOf(item(2)), true)
         assertEquals(Balk(listOf(item(2)), true), balk)
     }
 }

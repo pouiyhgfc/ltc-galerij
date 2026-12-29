@@ -1,9 +1,9 @@
 package nl.ltc.galerij.ui.alles
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
@@ -20,11 +20,12 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -37,8 +38,11 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
@@ -54,6 +58,8 @@ import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemContentType
 import androidx.paging.compose.itemKey
+import kotlin.math.abs
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import nl.ltc.galerij.index.Indexeerder
 import nl.ltc.galerij.index.opnameZone
@@ -92,7 +98,16 @@ fun AllesScherm(terugkeer: Terugkeer, onOpen: (id: Long) -> Unit) {
     LaunchedEffect(terugkeer) { terugkeer.neem()?.let { gridState.toonFoto(items, it) } }
     VooruitLaden(gridState, items.itemCount) { index -> items.miniatuurOp(index) }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    val scope = rememberCoroutineScope()
+    val sleep = remember { SleepStaat() }
+    val aantal by rememberUpdatedState(items.itemCount)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .sleepbaar(sleep) { fractie ->
+                if (aantal > 0) scope.launch { gridState.scrollToItem((fractie * (aantal - 1)).roundToInt()) }
+            },
+    ) {
         LazyVerticalGrid(
             columns = GridCells.Fixed(FOTO_KOLOMMEN),
             state = gridState,
@@ -151,6 +166,7 @@ fun AllesScherm(terugkeer: Terugkeer, onOpen: (id: Long) -> Unit) {
                 modifier = Modifier.align(Alignment.TopCenter),
             )
             SleepBalk(
+                staat = sleep,
                 items = items,
                 gridState = gridState,
                 zone = zone,
@@ -227,23 +243,73 @@ private fun maandOpgemaakt(tekst: String): AnnotatedString = buildAnnotatedStrin
     }
 }
 
+/** Waar de duim van de schuifbalk staat, en of je hem vasthebt. */
+@Stable
+private class SleepStaat {
+    var zichtbaar by mutableStateOf(false)
+    var sleept by mutableStateOf(false)
+    var fractie by mutableFloatStateOf(0f)
+    var trackBoven by mutableFloatStateOf(0f)
+    var trackHoogte by mutableIntStateOf(0)
+    var duimY by mutableIntStateOf(0)
+}
+
+/**
+ * Alleen de duim zelf pakt een sleep op, en alleen als hij in beeld is. De rest van de rand hoort gewoon bij de foto's:
+ * daar tik en scrol je zoals overal.
+ */
+private fun Modifier.sleepbaar(staat: SleepStaat, naar: (Float) -> Unit): Modifier = pointerInput(staat) {
+    val breedte = 40.dp.toPx()
+    val duim = DUIM_HOOGTE.toPx()
+    awaitEachGesture {
+        // eerder dan het raster, anders scrolt dat al
+        val eerste = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        val boven = staat.trackBoven + staat.duimY
+        val raakt = staat.zichtbaar && eerste.position.x > size.width - breedte && eerste.position.y in boven..(boven + duim)
+        if (!raakt) return@awaitEachGesture
+        val greep = eerste.position.y - boven
+        try {
+            while (true) {
+                val vinger = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == eerste.id } ?: break
+                if (!vinger.pressed) break
+                if (!staat.sleept && abs(vinger.position.y - eerste.position.y) < viewConfiguration.touchSlop) continue
+                staat.sleept = true
+                vinger.consume()
+                val ruimte = (staat.trackHoogte - duim).coerceAtLeast(1f)
+                staat.fractie = ((vinger.position.y - greep - staat.trackBoven) / ruimte).coerceIn(0f, 1f)
+                naar(staat.fractie)
+            }
+        } finally {
+            staat.sleept = false
+        }
+    }
+}
+
+private val DUIM_HOOGTE = 52.dp
+private const val DUIM_WEG_MS = 1_200L
+
 @Composable
 private fun SleepBalk(
+    staat: SleepStaat,
     items: LazyPagingItems<TijdlijnRij>,
     gridState: LazyGridState,
     zone: ZoneId,
     modifier: Modifier = Modifier,
 ) {
-    val scope = rememberCoroutineScope()
-    val actueelAantal by rememberUpdatedState(items.itemCount)
-    val density = LocalDensity.current
-    val duimHoogteDp = 52.dp
-    val duimHoogtePx = with(density) { duimHoogteDp.roundToPx() }
-
-    var trackHoogtePx by remember { mutableIntStateOf(0) }
-    var sleept by remember { mutableStateOf(false) }
-    var sleepFractie by remember { mutableFloatStateOf(0f) }
+    val duimHoogtePx = with(LocalDensity.current) { DUIM_HOOGTE.roundToPx() }
     var laatsteLabel by remember { mutableStateOf("") }
+
+    // alleen tijdens het scrollen in beeld
+    val beweegt = gridState.isScrollInProgress || staat.sleept
+    LaunchedEffect(beweegt) {
+        if (beweegt) {
+            staat.zichtbaar = true
+        } else {
+            delay(DUIM_WEG_MS)
+            staat.zichtbaar = false
+        }
+    }
+    val doorzicht by animateFloatAsState(if (staat.zichtbaar) 1f else 0f, label = "schuifbalk")
 
     val scrollFractie by remember {
         derivedStateOf {
@@ -255,17 +321,16 @@ private fun SleepBalk(
             }
         }
     }
-
-    val actieveFractie = if (sleept) sleepFractie else scrollFractie
-    val maxY = (trackHoogtePx - duimHoogtePx).coerceAtLeast(0)
-    val duimY = (actieveFractie * maxY).roundToInt().coerceIn(0, maxY)
+    val maxY = (staat.trackHoogte - duimHoogtePx).coerceAtLeast(0)
+    val duimY = ((if (staat.sleept) staat.fractie else scrollFractie) * maxY).roundToInt().coerceIn(0, maxY)
+    SideEffect { staat.duimY = duimY }
 
     val gevondenLabel by remember(items, gridState, zone) {
         derivedStateOf {
             labelBijIndex(
                 items = items,
-                doelIndex = if (sleept && items.itemCount > 0) {
-                    (sleepFractie * (items.itemCount - 1)).roundToInt().coerceIn(0, items.itemCount - 1)
+                doelIndex = if (staat.sleept && items.itemCount > 0) {
+                    (staat.fractie * (items.itemCount - 1)).roundToInt().coerceIn(0, items.itemCount - 1)
                 } else {
                     gridState.firstVisibleItemIndex
                 },
@@ -275,25 +340,17 @@ private fun SleepBalk(
     }
     gevondenLabel?.let { laatsteLabel = it }
 
-    fun verwerkSleep(yPositie: Float) {
-        val beschikbaar = (trackHoogtePx - duimHoogtePx).coerceAtLeast(1).toFloat()
-        val fractie = ((yPositie - duimHoogtePx / 2f) / beschikbaar).coerceIn(0f, 1f)
-        sleepFractie = fractie
-        val totaal = actueelAantal
-        if (totaal > 0) {
-            val doel = (fractie * (totaal - 1)).roundToInt().coerceIn(0, totaal - 1)
-            scope.launch {
-                gridState.scrollToItem(doel)
-            }
-        }
-    }
-
     Box(
         modifier = modifier
             .fillMaxHeight()
-            .padding(vertical = 8.dp),
+            .padding(vertical = 8.dp)
+            .onGloballyPositioned { plek ->
+                staat.trackHoogte = plek.size.height
+                staat.trackBoven = plek.positionInParent().y
+            }
+            .graphicsLayer { alpha = doorzicht },
     ) {
-        if (sleept && laatsteLabel.isNotEmpty()) {
+        if (staat.sleept && laatsteLabel.isNotEmpty()) {
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
@@ -309,51 +366,25 @@ private fun SleepBalk(
                 )
             }
         }
-
         Box(
+            contentAlignment = Alignment.Center,
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .fillMaxHeight()
-                .width(44.dp)
-                .systemGestureExclusion()
-                .onSizeChanged { trackHoogtePx = it.height }
-                .pointerInput(duimHoogtePx) {
-                    awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = false)
-                        sleept = true
-                        try {
-                            verwerkSleep(down.position.y)
-                            down.consume()
-                            drag(down.id) { change ->
-                                verwerkSleep(change.position.y)
-                                change.consume()
-                            }
-                        } finally {
-                            sleept = false
-                        }
-                    }
-                },
+                .offset { IntOffset(0, duimY) }
+                .width(16.dp)
+                .height(DUIM_HOOGTE),
         ) {
             Box(
-                contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .offset { IntOffset(0, duimY) }
-                    .width(16.dp)
-                    .height(duimHoogteDp),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .width(7.dp)
-                        .height(duimHoogteDp)
-                        .background(LtcKleuren.vlak0.copy(alpha = 0.5f), RoundedCornerShape(4.dp))
-                        .padding(1.dp)
-                        .background(
-                            color = if (sleept) LtcKleuren.accent else LtcKleuren.tekst,
-                            shape = RoundedCornerShape(3.dp),
-                        ),
-                )
-            }
+                    .width(7.dp)
+                    .height(DUIM_HOOGTE)
+                    .background(LtcKleuren.vlak0.copy(alpha = 0.5f), RoundedCornerShape(4.dp))
+                    .padding(1.dp)
+                    .background(
+                        color = if (staat.sleept) LtcKleuren.accent else LtcKleuren.tekst,
+                        shape = RoundedCornerShape(3.dp),
+                    ),
+            )
         }
     }
 }

@@ -15,6 +15,9 @@ import kotlinx.coroutines.delay
 
 private const val TERUGZETTEN_MS = 8_000L
 
+/** Meer in één keer weigert Android; de rest volgt meteen erna. */
+private const val MEESTE_TEGELIJK = 500
+
 /**
  * Laat de balk na 8 s rust verdwijnen en geeft dan alles samen aan Android. Ook wat bij het sluiten van de app bleef
  * liggen, gaat bij de volgende start alsnog weg. Geeft de actie van de knop Terugzetten.
@@ -47,8 +50,9 @@ fun rememberWachtrijLoper(wachtrij: Wachtrij): () -> Unit {
         if (items.isEmpty()) return@LaunchedEffect
         lifecycle.withResumed {
             if (magDirect(context)) {
-                wachtrij.gaatErin.value = items
-                erin.launch(prullenbakVraag(context, items, erin = true))
+                val deel = items.take(MEESTE_TEGELIJK)
+                wachtrij.gaatErin.value = deel
+                erin.launch(prullenbakVraag(context, deel, erin = true))
             } else {
                 // 'Media beheren' is intussen uitgezet: dan niet ineens een vraag, maar gewoon laten staan
                 wachtrij.haalTerug(items)
