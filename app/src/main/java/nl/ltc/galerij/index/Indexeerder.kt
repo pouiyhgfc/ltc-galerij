@@ -146,6 +146,8 @@ class Indexeerder private constructor(context: Context) {
                         tijdzoneId = resultaat.tijdzoneId,
                         lat = resultaat.lat,
                         lon = resultaat.lon,
+                        // zonder tijdzones is de tijd van een foto met een plek nog niet zeker
+                        klaar = !(zoeker.teZwaar && resultaat.lat != null && resultaat.tijdzoneId == null),
                     )
                 }
                 fun vanLaptop(taak: MetadataTaak) = lijst?.zoek(taak.map, taak.naam, taak.grootte)?.alsMetadata(taak.isVideo)
@@ -164,12 +166,19 @@ class Indexeerder private constructor(context: Context) {
                     val bijwerkingen = coroutineScope {
                         taken.map { taak ->
                             async<Pair<Long, MetadataBijwerking?>>(metadataDispatcher) {
-                                val zelf = metadataLezer.lees(taak.id, taak.isVideo, taak.mime)
-                                taak.id to vulAan(zelf, vanLaptop(taak))?.let { uitkomst(taak, it) }
+                                try {
+                                    val zelf = metadataLezer.lees(taak.id, taak.isVideo, taak.mime)
+                                    taak.id to vulAan(zelf, vanLaptop(taak))?.let { uitkomst(taak, it) }
+                                } catch (fout: OutOfMemoryError) {
+                                    // de tijdzones nemen veruit het meeste in; zonder gaat het lezen gewoon door
+                                    Log.w(TAG, "geheugen vol, verder zonder tijdzones", fout)
+                                    zoeker.laatLos()
+                                    taak.id to null
+                                }
                             }
                         }.awaitAll()
                     }
-                    bijwerkingen.filter { it.second == null }.mapTo(mislukt) { it.first }
+                    bijwerkingen.filter { it.second?.klaar != true }.mapTo(mislukt) { it.first }
                     dao.zetMetadataBlok(bijwerkingen.mapNotNull { it.second })
                 }
                 laptop.controleer(dao)
