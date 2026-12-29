@@ -33,6 +33,13 @@
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 
+        <!-- De LTC-app op de laptop, via de kabel. Alleen adb heeft DUMP, gewone apps niet. -->
+        <provider
+            android:name=".laptop.LaptopProvider"
+            android:authorities="${applicationId}.laptop"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
+
         <provider
             android:name="com.canhub.cropper.CropFileProvider"
             android:authorities="${applicationId}.cropper.fileprovider"

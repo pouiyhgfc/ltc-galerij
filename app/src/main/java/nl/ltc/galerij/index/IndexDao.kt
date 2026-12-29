@@ -11,6 +11,9 @@ private const val BLOK = 500 // ruim onder de SQLite-limiet voor parameters
 
 data class MetadataTaak(
     val id: Long,
+    val map: String,
+    val naam: String,
+    val grootte: Long,
     val isVideo: Boolean,
     val mime: String,
     val momentUtc: Long,
@@ -43,6 +46,14 @@ data class ZoekTaakItem(
     /** verandert als er een andere foto onder hetzelfde nummer staat */
     val kenmerk: String get() = "$naam|$grootte"
 }
+
+/** Wat de vergelijking met de laptop nodig heeft. */
+data class BibliotheekItem(
+    val map: String,
+    val naam: String,
+    val grootte: Long,
+    val plek: Boolean,
+)
 
 data class KaartPunt(
     val id: Long,
@@ -139,8 +150,19 @@ abstract class IndexDao {
     @Query("SELECT DISTINCT map FROM media WHERE id IN (:ids)")
     abstract suspend fun mappenVan(ids: List<Long>): List<String>
 
-    @Query("SELECT id, isVideo, mime, momentUtc, generatie FROM media WHERE metadataGelezen = 0 ORDER BY momentUtc DESC, id DESC LIMIT :limiet")
+    @Query("SELECT id, map, naam, grootte, isVideo, mime, momentUtc, generatie FROM media WHERE metadataGelezen = 0 ORDER BY momentUtc DESC, id DESC LIMIT :limiet")
     abstract suspend fun nogTeLezen(limiet: Int): List<MetadataTaak>
+
+    /** Alles in [map] en daaronder; [begin] is [map] met een slash erachter. */
+    @Query("SELECT map, naam, grootte, lat IS NOT NULL AS plek FROM media WHERE map = :map OR substr(map, 1, length(:begin)) = :begin")
+    abstract suspend fun inBibliotheek(map: String, begin: String): List<BibliotheekItem>
+
+    /** Al gelezen, maar zonder plek: misschien weet de laptop hem. */
+    @Query(
+        "SELECT id, map, naam, grootte, isVideo, mime, momentUtc, generatie FROM media " +
+            "WHERE metadataGelezen = 1 AND lat IS NULL AND (map = :map OR substr(map, 1, length(:begin)) = :begin)",
+    )
+    abstract suspend fun gelezenZonderPlek(map: String, begin: String): List<MetadataTaak>
 
     /** Na een verbetering in het lezen: alles zonder plek nog eens bekijken. */
     @Query("UPDATE media SET metadataGelezen = 0 WHERE lat IS NULL")
