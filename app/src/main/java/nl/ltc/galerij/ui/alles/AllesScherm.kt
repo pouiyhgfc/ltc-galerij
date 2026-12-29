@@ -261,11 +261,12 @@ private class SleepStaat {
 private fun Modifier.sleepbaar(staat: SleepStaat, naar: (Float) -> Unit): Modifier = pointerInput(staat) {
     val breedte = 40.dp.toPx()
     val duim = DUIM_HOOGTE.toPx()
+    val speling = 10.dp.toPx()
     awaitEachGesture {
         // eerder dan het raster, anders scrolt dat al
         val eerste = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
         val boven = staat.trackBoven + staat.duimY
-        val raakt = staat.zichtbaar && eerste.position.x > size.width - breedte && eerste.position.y in boven..(boven + duim)
+        val raakt = staat.zichtbaar && eerste.position.x > size.width - breedte && eerste.position.y in (boven - speling)..(boven + duim + speling)
         if (!raakt) return@awaitEachGesture
         val greep = eerste.position.y - boven
         try {
