@@ -16,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: LTC-app erbij
-        run: git clone -q --depth 1 -b "$(git ls-remote --exit-code https://github.com/pouiyhgfc/ltc-app telefoonproef > /dev/null && echo telefoonproef || echo main)" https://github.com/pouiyhgfc/ltc-app ltc-app
+        run: git clone -q --depth 1 -b "$(git ls-remote --exit-code https://github.com/pouiyhgfc/ltc-app samen > /dev/null && echo samen || echo main)" https://github.com/pouiyhgfc/ltc-app ltc-app
       - name: Zoekbestanden ophalen
         env: { GH_TOKEN: "${{ github.token }}" }
         run: hulp/zoekbestanden.sh
@@ -31,7 +31,7 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
-          pip install -q pillow piexif; sudo apt-get install -y -qq ffmpeg > /dev/null
+          pip install -q pillow piexif timezonefinder; sudo apt-get install -y -qq ffmpeg libimage-exiftool-perl > /dev/null
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/lib/android/sdk/ndk /opt/hostedtoolcache/CodeQL
       - uses: reactivecircus/android-emulator-runner@v2
         env: { SCHAAL: "0.5" }

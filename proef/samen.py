@@ -1,7 +1,7 @@
 """LTC-app (laptop) en LTC Galerij samen op een echte Android: twee exports zoals in het echt, met de galerij-app ertussen.
 Vergelijkt daarna per bestand wat de galerij-app onthield met wat erin hoort te staan. Draait in de workflow Samen."""
-import collections, glob, os, sqlite3, subprocess, sys, time
-sys.path.insert(0, "ltc-app/tests")
+import collections, glob, os, sqlite3, subprocess, sys, time, types
+sys.path[:0] = ["ltc-app/tests", "ltc-app"]
 import echte_android as ea
 
 APP = "nl.ltc.galerij"
@@ -70,6 +70,26 @@ def tussen(tel, oud):
 tel, nu, mist, te = ea.main("/tmp/proef", tussen)
 open_app(); x = wacht("na export")
 adb("shell", "input", "keyevent", "3"); time.sleep(3); open_app(); time.sleep(10); x = wacht("nog eens openen", 120)
-slecht = vergelijk(x, nu, "NA DE TWEEDE EXPORT")
+slecht = vergelijk(x, nu, "NA DE TWEEDE EXPORT, ZONDER LIJST")
+
+# en nu zoals de laptop-app het na elke export doet: kijken of Android alles ziet, en de lijst geven
+from kern import telefoonlijst
+bib = "/tmp/proef/bib"
+for p, v in nu.items():
+    q = bib + p[len(ea.BIB):]
+    os.makedirs(os.path.dirname(q), exist_ok=True); os.link(v["pad"], q)
+os.makedirs("/tmp/proef/werk", exist_ok=True)
+ctx = types.SimpleNamespace(telefoon=tel, cfg={"bibliotheek": bib, "werkmap": "/tmp/proef/werk", "exiftool": "exiftool",
+                                               "telefoon_root": "/storage/emulated/0", "telefoon_bibliotheek": "Pictures/Fotobibliotheek"})
+op_tel = {p[len(ea.BIB) + 1:]: v["g"] for p, v in nu.items()}
+adb("shell", "am", "force-stop", APP)                       # ook als de app dicht is
+t0 = time.time(); print("CONTROLE", telefoonlijst.controleer(ctx, op_tel), f"{time.time() - t0:.0f} s", flush=True)
+print("STAND", telefoonlijst.stand(tel), "nog een lijst nodig:", telefoonlijst.moet_lijst(ctx, op_tel), flush=True)
+slecht = vergelijk(index(), nu, "MET DE LIJST")
+van, naar = next(iter(nu)), next(iter(nu.values()))["pad"]
+from kern import zelfde
+print("vingerafdruk gelijk:", tel.vingers([van])[van] == zelfde.vinger(naar))
+print("gewone app mag er niet bij:", adb("shell", "dumpsys", "package", APP).count("android.permission.DUMP") > 0)
+open_app(); time.sleep(8); adb("shell", "screencap", "-p", "/data/local/tmp/s.png")
 print(adb("logcat", "-d", "-s", "LtcIndex")[-1500:]); print("CRASH", adb("logcat", "-b", "crash", "-d")[-2500:])
 sys.exit(1 if slecht or mist or te else 0)
