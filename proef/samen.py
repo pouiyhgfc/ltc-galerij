@@ -32,6 +32,7 @@ def wacht(tekst, hoogstens=900):
     while time.time() - t0 < hoogstens:
         time.sleep(15)
         x = index(); nu = (len(x), sum(r["metadataGelezen"] for r in x.values()), sum(r["lat"] is not None for r in x.values()))
+        if nu[0] and nu[0] == nu[2] == 0: continue
         print(f"  {tekst} {time.time() - t0:.0f} s: {nu[0]} items, {nu[1]} gelezen, {nu[2]} met plek", flush=True)
         stil = stil + 1 if nu == vorig else 0
         vorig = nu
