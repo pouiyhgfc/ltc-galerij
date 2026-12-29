@@ -34,7 +34,9 @@ class LuiTimeshapeZoeker : TijdzoneZoeker {
         val gevonden = try {
             actieveEngine.query(geldig.first, geldig.second).map { it.id }.orElse(null)
         } catch (fout: OutOfMemoryError) {
-            throw fout
+            Log.w(TAG, "geheugen vol, verder zonder tijdzones", fout)
+            laatLos()
+            return null
         } catch (fout: Throwable) {
             Log.w(TAG, "tijdzone-lookup mislukt", fout)
             null
