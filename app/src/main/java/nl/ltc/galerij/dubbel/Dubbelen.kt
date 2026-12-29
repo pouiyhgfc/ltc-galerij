@@ -118,10 +118,10 @@ internal fun tijdPast(a: MediaItem, b: MediaItem): Boolean {
 /** De plek in de Fotobibliotheek blijft, want die houdt de laptop bij. Daarna de oudste. */
 private val BESTE_KOPIE = compareByDescending<MediaItem> { it.inBibliotheek }.thenBy { it.vanApp }.thenBy { it.id }
 
-/** De scherpste blijft; is dat gelijk, dan die in de Fotobibliotheek en die met een plek erin. */
+/** De scherpste blijft; is dat gelijk, dan die met een plek erin, en daarna die in de Fotobibliotheek. */
 private val BESTE_FOTO = compareByDescending<MediaItem> { it.breedte.toLong() * it.hoogte }
-    .thenByDescending { it.inBibliotheek }
     .thenByDescending { it.lat != null }
+    .thenByDescending { it.inBibliotheek }
     .thenBy { it.vanApp }
     .thenByDescending { it.grootte }
     .thenBy { it.id }
@@ -168,6 +168,17 @@ fun aangevinkt(groepen: List<DubbelGroep>, keuze: Map<Long, Boolean>): Set<Long>
         weg.mapNotNullTo(uit) { item -> item.id.takeIf { it != blijft } }
     }
     return uit
+}
+
+/**
+ * Wat 'Alles aan' aanvinkt: alles behalve de beste. Heeft die geen plek, dan blijft een versie die er wel een heeft ook
+ * staan, anders raakt de plek ongemerkt kwijt.
+ */
+fun mindere(groep: DubbelGroep): Set<Long> {
+    val beste = groep.items.first()
+    return groep.items.drop(1)
+        .filter { it.id in groep.kopieen || it.lat == null || beste.lat != null }
+        .mapTo(HashSet()) { it.id }
 }
 
 /** Een tik op [id]. Is hij de laatste die overbleef, dan blijft de beste van de andere. Geeft de nieuwe keuze voor de groep. */
