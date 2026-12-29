@@ -2,6 +2,7 @@ package nl.ltc.galerij.ui.instellingen
 
 import android.content.ActivityNotFoundException
 import android.content.pm.PackageManager
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,7 +13,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
@@ -28,13 +31,16 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import kotlinx.coroutines.launch
+import nl.ltc.galerij.R
 import nl.ltc.galerij.index.IndexDatabase
 import nl.ltc.galerij.index.Indexeerder
 import nl.ltc.galerij.laptop.Laptop
@@ -49,7 +55,7 @@ import nl.ltc.galerij.zoek.ZoekIndexeerder
 import java.time.ZoneId
 
 @Composable
-fun InstellingenScherm() {
+fun InstellingenScherm(onDubbel: () -> Unit) {
     val context = LocalContext.current
     val appVersie = remember(context) {
         try {
@@ -97,6 +103,32 @@ fun InstellingenScherm() {
             uitleg = "Met dit scherm open (het blijft aan) gaat het het snelst. Is de app dicht, dan gaat het in stukjes verder; " +
                 "aan de lader het vlotst. Documenten en bonnetjes gaan voor. Alles blijft op je telefoon.",
         )
+
+        Spacer(modifier = Modifier.height(24.dp))
+        Kop("Opruimen")
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(role = Role.Button, onClick = onDubbel)
+                .padding(vertical = 12.dp),
+        ) {
+            Text(
+                text = "Dubbele foto's zoeken",
+                style = MaterialTheme.typography.bodyLarge,
+                color = LtcKleuren.tekst,
+                modifier = Modifier.weight(1f),
+            )
+            // de pijl terug, maar dan de andere kant op
+            Icon(
+                painter = painterResource(R.drawable.ic_terug),
+                contentDescription = null,
+                tint = LtcKleuren.neutraal,
+                modifier = Modifier
+                    .size(20.dp)
+                    .rotate(180f),
+            )
+        }
 
         Spacer(modifier = Modifier.height(24.dp))
         Kop("Versie")

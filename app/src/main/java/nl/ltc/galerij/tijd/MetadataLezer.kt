@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.provider.MediaStore
+import android.util.Log
 import androidx.exifinterface.media.ExifInterface
 import nl.ltc.galerij.index.mediaUri
 import java.io.FileInputStream
@@ -16,7 +17,15 @@ class MetadataLezer(private val context: Context) {
     private val resolver = context.contentResolver
 
     /** null = het bestand was nu niet te openen; later opnieuw proberen. */
-    fun lees(id: Long, isVideo: Boolean, mime: String): RuweMetadata? {
+    fun lees(id: Long, isVideo: Boolean, mime: String): RuweMetadata? = try {
+        leesOfFout(id, isVideo, mime)
+    } catch (fout: Exception) {
+        // één lastig bestand houdt de rest nooit tegen
+        Log.w("LtcMeta", "item $id niet te lezen", fout)
+        null
+    }
+
+    private fun leesOfFout(id: Long, isVideo: Boolean, mime: String): RuweMetadata? {
         val basisUri = mediaUri(id, isVideo)
         val origineelUri = probeerOrigineleUri(basisUri)
         return if (isVideo) {
@@ -117,9 +126,8 @@ class MetadataLezer(private val context: Context) {
 
     /** Android leest niet elke plek: zie [leesFotoPlek] en [leesVideoPlek]. */
     private fun leesPlekZelf(uri: Uri, lezer: (SeekableByteChannel) -> Pair<Double, Double>?): Pair<Double, Double>? = try {
-        resolver.openFileDescriptor(uri, "r")?.use { pfd ->
-            FileInputStream(pfd.fileDescriptor).channel.use(lezer)
-        }
+        // alleen pfd sluiten: sluit het kanaal hem ook, dan gaat hetzelfde bestand twee keer dicht en stopt Android de app
+        resolver.openFileDescriptor(uri, "r")?.use { pfd -> lezer(FileInputStream(pfd.fileDescriptor).channel) }
     } catch (_: Exception) {
         null
     }
