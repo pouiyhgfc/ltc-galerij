@@ -24,3 +24,8 @@
   1. Idries test de nieuwe release op de telefoon (via de vaste downloadlink) en meldt eventuele issues. Als alles bevalt mag de oude Aves-app (`deckers.thibault.aves.ltc`) van de telefoon verwijderd worden.
   2. **Fase 4 — Juiste tijden:** EXIF/video-achtergrondronde en offline GPS-tijdzone.
   3. **Fase 5 — Kaart-tab:** MapLibre + clustering (eerst online, daarna fase 6 offline).
+
+## Plekken in video's (29 dec 2026)
+- Android leest in video's alleen het `©xyz`-blok van telefooncamera's. Snapchat gebruikt `loci`, de LTC-app op de laptop (ExifTool, Keys) `location.ISO6709`. `tijd/VideoPlek.kt` leest die erbij; op 1709 echte video's gecontroleerd tegen ExifTool, 0 verschillen.
+- `LEESVERSIE` in `Indexeerder`: ophogen als het lezen van plekken beter wordt; dan wordt alles zonder plek één keer opnieuw gelezen.
+- Tijden en plekken lezen gaat door als de app dicht is (`ZoekTaak`), en de kaart zegt hoeveel er nog komt. Een bestand dat even niet te openen is, komt de volgende keer opnieuw aan de beurt.

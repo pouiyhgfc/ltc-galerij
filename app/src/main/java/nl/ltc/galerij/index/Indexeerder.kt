@@ -104,27 +104,41 @@ class Indexeerder private constructor(context: Context) {
     /** Index leegmaken en alles opnieuw inlezen (knop in Instellingen). */
     suspend fun opnieuwInlezen() = bijwerken(volledig = true)
 
+    /** Leest de tijden en plekken af die nog moeten, ook als de app dicht is (zie ZoekTaak). */
+    fun leesVerder(naAfloop: () -> Unit) {
+        startMetadataRonde()
+        metadataJob?.invokeOnCompletion { naAfloop() } ?: naAfloop()
+    }
+
+    @Synchronized
     private fun startMetadataRonde() {
         if (metadataJob?.isActive == true) return
         metadataJob = scope.launch {
             _metadataBezig.value = true
             try {
+                if (stand.getInt(SLEUTEL_LEESVERSIE, 1) < LEESVERSIE) {
+                    dao.leesZonderPlekOpnieuw()
+                    stand.edit { putInt(SLEUTEL_LEESVERSIE, LEESVERSIE) }
+                }
                 val zoeker = LuiTimeshapeZoeker()
+                // niet te openen: deze ronde overslaan, de volgende keer opnieuw
+                val mislukt = HashSet<Long>()
                 while (true) {
-                    val taken = dao.nogTeLezen(METADATA_BLOK)
+                    val taken = dao.nogTeLezen(METADATA_BLOK + mislukt.size).filter { it.id !in mislukt }
                     if (taken.isEmpty()) break
                     val bijwerkingen = coroutineScope {
                         taken.map { taak ->
-                            async(metadataDispatcher) {
-                                val ruw = metadataLezer.lees(taak.id, taak.isVideo, taak.mime)
+                            async<Pair<Long, MetadataBijwerking?>>(metadataDispatcher) {
+                                val ruw = metadataLezer.lees(taak.id, taak.isVideo, taak.mime) ?: return@async taak.id to null
                                 val resultaat = bepaalTijd(
                                     isVideo = taak.isVideo,
                                     huidigeMomentUtc = taak.momentUtc,
                                     meta = ruw,
                                     zoekTijdzone = zoeker::zoek,
                                 )
-                                MetadataBijwerking(
+                                taak.id to MetadataBijwerking(
                                     id = taak.id,
+                                    generatie = taak.generatie,
                                     opnameMomentUtc = resultaat.momentUtc.takeIf { it != taak.momentUtc },
                                     tijdzoneId = resultaat.tijdzoneId,
                                     lat = resultaat.lat,
@@ -133,7 +147,8 @@ class Indexeerder private constructor(context: Context) {
                             }
                         }.awaitAll()
                     }
-                    dao.zetMetadataBlok(bijwerkingen)
+                    bijwerkingen.filter { it.second == null }.mapTo(mislukt) { it.first }
+                    dao.zetMetadataBlok(bijwerkingen.mapNotNull { it.second })
                 }
             } catch (fout: SecurityException) {
                 Log.w(TAG, "geen toegang tijdens metadata-ronde", fout)
@@ -188,6 +203,9 @@ class Indexeerder private constructor(context: Context) {
         private const val LEEG_WACHT_MS = 1_500L
         private const val SLEUTEL_VERSIE = "mediastore_versie"
         private const val SLEUTEL_GENERATIE = "mediastore_generatie"
+        private const val SLEUTEL_LEESVERSIE = "leesversie"
+        /** 2: ook de plek in video's van Snapchat en van de laptop */
+        private const val LEESVERSIE = 2
         // elk blok ververst de open schermen, dus liever weinig grote blokken
         private const val METADATA_BLOK = 500
 

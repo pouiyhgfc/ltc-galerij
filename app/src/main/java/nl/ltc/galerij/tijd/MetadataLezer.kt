@@ -6,6 +6,7 @@ import android.net.Uri
 import android.provider.MediaStore
 import androidx.exifinterface.media.ExifInterface
 import nl.ltc.galerij.index.mediaUri
+import java.io.FileInputStream
 
 /**
  * Leest alleen EXIF- of videometadata van één item (nooit schrijven).
@@ -13,7 +14,8 @@ import nl.ltc.galerij.index.mediaUri
 class MetadataLezer(private val context: Context) {
     private val resolver = context.contentResolver
 
-    fun lees(id: Long, isVideo: Boolean, mime: String): RuweMetadata {
+    /** null = het bestand was nu niet te openen; later opnieuw proberen. */
+    fun lees(id: Long, isVideo: Boolean, mime: String): RuweMetadata? {
         val basisUri = mediaUri(id, isVideo)
         val origineelUri = probeerOrigineleUri(basisUri)
         return if (isVideo) {
@@ -37,11 +39,11 @@ class MetadataLezer(private val context: Context) {
         uri
     }
 
-    private fun leesFoto(mime: String, origineelUri: Uri, basisUri: Uri): RuweMetadata {
+    private fun leesFoto(mime: String, origineelUri: Uri, basisUri: Uri): RuweMetadata? {
         if (mime.equals("image/gif", ignoreCase = true) || mime.equals("image/svg+xml", ignoreCase = true)) {
             return RuweMetadata()
         }
-        val exif = leesExifMetTerugval(origineelUri, basisUri) ?: return RuweMetadata()
+        val exif = leesExifMetTerugval(origineelUri, basisUri) ?: return null
         val latLong = exif.latLong
         return RuweMetadata(
             exifDatumOrigineel = exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL),
@@ -89,7 +91,7 @@ class MetadataLezer(private val context: Context) {
         }
     }
 
-    private fun leesVideo(origineelUri: Uri, basisUri: Uri): RuweMetadata {
+    private fun leesVideo(origineelUri: Uri, basisUri: Uri): RuweMetadata? {
         return try {
             MediaMetadataRetriever().use { retriever ->
                 try {
@@ -100,7 +102,7 @@ class MetadataLezer(private val context: Context) {
                 }
                 val datum = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DATE)
                 val locatie = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_LOCATION)
-                val coord = parseIso6709(locatie)
+                val coord = parseIso6709(locatie) ?: leesPlekZelf(origineelUri)
                 RuweMetadata(
                     videoDatum = datum,
                     lat = coord?.first,
@@ -108,7 +110,16 @@ class MetadataLezer(private val context: Context) {
                 )
             }
         } catch (_: Exception) {
-            RuweMetadata()
+            null
         }
+    }
+
+    /** Android kent alleen de plek die telefooncamera's schrijven, niet die van Snapchat of van de laptop. */
+    private fun leesPlekZelf(uri: Uri): Pair<Double, Double>? = try {
+        resolver.openFileDescriptor(uri, "r")?.use { pfd ->
+            FileInputStream(pfd.fileDescriptor).channel.use { leesVideoPlek(it) }
+        }
+    } catch (_: Exception) {
+        null
     }
 }
