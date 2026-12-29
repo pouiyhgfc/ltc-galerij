@@ -22,8 +22,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import nl.ltc.galerij.laptop.Laptop
+import nl.ltc.galerij.laptop.vulAan
 import nl.ltc.galerij.tijd.LuiTimeshapeZoeker
 import nl.ltc.galerij.tijd.MetadataLezer
+import nl.ltc.galerij.tijd.RuweMetadata
 import nl.ltc.galerij.tijd.bepaalTijd
 
 /**
@@ -35,6 +38,7 @@ class Indexeerder private constructor(context: Context) {
     private val dao = IndexDatabase.van(app).dao()
     private val lezer = MediaStoreLezer(app)
     private val metadataLezer = MetadataLezer(app)
+    private val laptop = Laptop.van(app)
     private val metadataDispatcher = Dispatchers.IO.limitedParallelism(4)
     private val stand = app.getSharedPreferences("index", Context.MODE_PRIVATE)
     private val slot = Mutex()
@@ -104,6 +108,12 @@ class Indexeerder private constructor(context: Context) {
     /** Index leegmaken en alles opnieuw inlezen (knop in Instellingen). */
     suspend fun opnieuwInlezen() = bijwerken(volledig = true)
 
+    /** Er is een nieuwe lijst van de laptop: een ronde die al liep kent die nog niet. */
+    suspend fun metNieuweLijst() {
+        metadataJob?.cancelAndJoin()
+        bijwerken()
+    }
+
     /** Leest de tijden en plekken af die nog moeten, ook als de app dicht is (zie ZoekTaak). */
     fun leesVerder(naAfloop: () -> Unit) {
         startMetadataRonde()
@@ -121,6 +131,31 @@ class Indexeerder private constructor(context: Context) {
                     stand.edit { putInt(SLEUTEL_LEESVERSIE, LEESVERSIE) }
                 }
                 val zoeker = LuiTimeshapeZoeker()
+                val lijst = laptop.lijst()
+                fun uitkomst(taak: MetadataTaak, ruw: RuweMetadata): MetadataBijwerking {
+                    val resultaat = bepaalTijd(
+                        isVideo = taak.isVideo,
+                        huidigeMomentUtc = taak.momentUtc,
+                        meta = ruw,
+                        zoekTijdzone = zoeker::zoek,
+                    )
+                    return MetadataBijwerking(
+                        id = taak.id,
+                        generatie = taak.generatie,
+                        opnameMomentUtc = resultaat.momentUtc.takeIf { it != taak.momentUtc },
+                        tijdzoneId = resultaat.tijdzoneId,
+                        lat = resultaat.lat,
+                        lon = resultaat.lon,
+                    )
+                }
+                fun vanLaptop(taak: MetadataTaak) = lijst?.zoek(taak.map, taak.naam, taak.grootte)?.alsMetadata(taak.isVideo)
+
+                // wat al gelezen is en geen plek had, maar volgens de laptop wel: dat hoeft niet opnieuw uit het bestand
+                if (lijst != null) {
+                    dao.gelezenZonderPlek(lijst.map, "${lijst.map}/")
+                        .mapNotNull { taak -> vanLaptop(taak)?.takeIf { it.lat != null }?.let { uitkomst(taak, it) } }
+                        .chunked(METADATA_BLOK).forEach { dao.zetMetadataBlok(it) }
+                }
                 // niet te openen: deze ronde overslaan, de volgende keer opnieuw
                 val mislukt = HashSet<Long>()
                 while (true) {
@@ -129,27 +164,15 @@ class Indexeerder private constructor(context: Context) {
                     val bijwerkingen = coroutineScope {
                         taken.map { taak ->
                             async<Pair<Long, MetadataBijwerking?>>(metadataDispatcher) {
-                                val ruw = metadataLezer.lees(taak.id, taak.isVideo, taak.mime) ?: return@async taak.id to null
-                                val resultaat = bepaalTijd(
-                                    isVideo = taak.isVideo,
-                                    huidigeMomentUtc = taak.momentUtc,
-                                    meta = ruw,
-                                    zoekTijdzone = zoeker::zoek,
-                                )
-                                taak.id to MetadataBijwerking(
-                                    id = taak.id,
-                                    generatie = taak.generatie,
-                                    opnameMomentUtc = resultaat.momentUtc.takeIf { it != taak.momentUtc },
-                                    tijdzoneId = resultaat.tijdzoneId,
-                                    lat = resultaat.lat,
-                                    lon = resultaat.lon,
-                                )
+                                val zelf = metadataLezer.lees(taak.id, taak.isVideo, taak.mime)
+                                taak.id to vulAan(zelf, vanLaptop(taak))?.let { uitkomst(taak, it) }
                             }
                         }.awaitAll()
                     }
                     bijwerkingen.filter { it.second == null }.mapTo(mislukt) { it.first }
                     dao.zetMetadataBlok(bijwerkingen.mapNotNull { it.second })
                 }
+                laptop.controleer(dao)
             } catch (fout: SecurityException) {
                 Log.w(TAG, "geen toegang tijdens metadata-ronde", fout)
             } finally {
@@ -159,11 +182,17 @@ class Indexeerder private constructor(context: Context) {
     }
 
     private suspend fun stapsgewijs(laatste: Long) {
-        val nieuw = lezer.lees(sinds = laatste).map { it.naarItem() }
+        var nieuw = lezer.lees(sinds = laatste).map { it.naarItem() }
         val inIndex = dao.alleIds().toHashSet()
         val opTelefoon = lezer.alleIds()
         // weg: verdwenen of in de prullenbak
         val weg = inIndex.filterTo(HashSet()) { it !in opTelefoon }
+        // vangnet: iets wat Android wel heeft en de index niet, en dat niet als nieuw gemeld werd
+        val gemist = opTelefoon - inIndex - nieuw.mapTo(HashSet()) { it.id }
+        if (gemist.isNotEmpty()) {
+            Log.w(TAG, "${gemist.size} gemist, alles opnieuw vergelijken")
+            nieuw = nieuw + lezer.lees().map { it.naarItem() }.filter { it.id in gemist }
+        }
         if (nieuw.isEmpty() && weg.isEmpty()) return
 
         // ook de oude map van verplaatste of verwijderde items opnieuw tellen

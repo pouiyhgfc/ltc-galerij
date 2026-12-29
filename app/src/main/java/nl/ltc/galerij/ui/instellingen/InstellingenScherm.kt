@@ -37,6 +37,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import kotlinx.coroutines.launch
 import nl.ltc.galerij.index.IndexDatabase
 import nl.ltc.galerij.index.Indexeerder
+import nl.ltc.galerij.laptop.Laptop
 import nl.ltc.galerij.prullenbak.magDirect
 import nl.ltc.galerij.prullenbak.mediaBeherenScherm
 import nl.ltc.galerij.regels.Voorkeuren
@@ -66,6 +67,7 @@ fun InstellingenScherm() {
     val mappen by remember(dao) { dao.aantalMappen() }.collectAsState(initial = 0)
     val verrijkt by remember(dao) { dao.aantalVerrijkt() }.collectAsState(initial = 0)
     val wachtendeTijden by remember(dao) { dao.aantalWachtendeTijden() }.collectAsState(initial = 0)
+    val laptopStand by remember(context) { Laptop.van(context).stand }.collectAsState()
     val bezig by indexeerder.bezig.collectAsState()
     val metadataBezig by indexeerder.metadataBezig.collectAsState()
     val zoekVoortgang by remember(context) { ZoekIndexeerder.van(context).voortgang }.collectAsState()
@@ -138,6 +140,25 @@ fun InstellingenScherm() {
             ) {
                 Text("Volgorde toepassen")
             }
+        }
+
+        laptopStand?.let { stand ->
+            Spacer(modifier = Modifier.height(24.dp))
+            Kop("Laptop")
+            Waarde(
+                if (stand.ontbreekt.isEmpty()) {
+                    "Alle ${formatteerAantal(stand.verwacht)} foto's en video's van je laptop staan hier"
+                } else {
+                    "${formatteerAantal(stand.ontbreekt.size)} van de ${formatteerAantal(stand.verwacht)} foto's en video's van je laptop ontbreken"
+                },
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "Op de kaart: ${formatteerAantal(stand.plekGevonden)} van ${formatteerAantal(stand.plekVerwacht)}. " +
+                    "Lijst van ${stand.gemaakt.take(16).replace('T', ' ')}.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = LtcKleuren.neutraal,
+            )
         }
 
         Spacer(modifier = Modifier.height(24.dp))
