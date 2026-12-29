@@ -46,9 +46,9 @@ class Wachtrij private constructor(context: Context) {
     var gaatEruit: List<MediaItem> = emptyList()
 
     /** Meteen uit beeld. [gedaan]: Android heeft het zelf gevraagd en hem al in de prullenbak gezet. */
-    fun legWeg(item: MediaItem, gedaan: Boolean) {
-        _balk.update { it.met(item, gedaan) }
-        scope.launch { slot.withLock { dao.zetWacht(listOf(Wacht(item.id, gedaan))) } }
+    fun legWeg(items: List<MediaItem>, gedaan: Boolean) {
+        _balk.update { it.met(items, gedaan) }
+        scope.launch { slot.withLock { dao.zetWacht(items.map { Wacht(it.id, gedaan) }) } }
     }
 
     fun haalTerug(items: List<MediaItem>) {
@@ -93,9 +93,6 @@ class Wachtrij private constructor(context: Context) {
 
 /** De foto's waar de knop Terugzetten over gaat, in de volgorde waarin ze verwijderd zijn. */
 data class Balk(val items: List<MediaItem> = emptyList(), val gedaan: Boolean = false) {
-    fun met(item: MediaItem, isGedaan: Boolean): Balk = when {
-        isGedaan != gedaan -> Balk(listOf(item), isGedaan)
-        items.any { it.id == item.id } -> this
-        else -> copy(items = items + item)
-    }
+    fun met(nieuw: List<MediaItem>, isGedaan: Boolean): Balk =
+        if (isGedaan != gedaan) Balk(nieuw, isGedaan) else copy(items = (items + nieuw).distinctBy { it.id })
 }

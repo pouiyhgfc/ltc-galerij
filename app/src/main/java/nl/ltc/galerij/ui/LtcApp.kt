@@ -61,6 +61,7 @@ import nl.ltc.galerij.toegang.huidigeStatus
 import nl.ltc.galerij.ui.alles.AllesScherm
 import nl.ltc.galerij.ui.alles.Terugkeer
 import nl.ltc.galerij.ui.bewerk.BewerkScherm
+import nl.ltc.galerij.ui.dubbel.DubbelScherm
 import nl.ltc.galerij.ui.instellingen.InstellingenScherm
 import nl.ltc.galerij.ui.kaart.KaartDoel
 import nl.ltc.galerij.ui.kaart.KaartScherm
@@ -77,6 +78,7 @@ import nl.ltc.galerij.zoek.ZoekIndexeerder
 import nl.ltc.galerij.zoek.ZoekTaak
 
 private const val ROUTE_INSTELLINGEN = "instellingen"
+private const val ROUTE_DUBBEL = "instellingen/dubbel"
 private const val ROUTE_PRULLENBAK = "mappen/prullenbak"
 
 /** De editor geeft hiermee aan de viewer door welke kopie net bewaard is. */
@@ -142,6 +144,7 @@ fun LtcApp() {
                     huidigeRoute?.startsWith("mappen/map") == true ->
                         navBackStackEntry?.arguments?.getString("pad")?.substringAfterLast('/')
                     huidigeRoute == ROUTE_PRULLENBAK -> "Prullenbak"
+                    huidigeRoute == ROUTE_DUBBEL -> "Dubbele foto's"
                     else -> null
                 }
                 SchermKop(
@@ -155,12 +158,12 @@ fun LtcApp() {
                     } else {
                         null
                     },
-                    onZoek = if (isInstellingen) {
+                    onZoek = if (isInstellingen || huidigeRoute == ROUTE_DUBBEL) {
                         null
                     } else {
                         { navController.navigate("${(actieveTab ?: Tab.ALLES).route}/zoek") { launchSingleTop = true } }
                     },
-                    onInstellingen = if (isInstellingen) {
+                    onInstellingen = if (isInstellingen || huidigeRoute == ROUTE_DUBBEL) {
                         null
                     } else {
                         { navController.navigate(ROUTE_INSTELLINGEN) { launchSingleTop = true } }
@@ -407,7 +410,12 @@ fun LtcApp() {
                 }
             }
             composable(ROUTE_INSTELLINGEN) {
-                InstellingenScherm()
+                InstellingenScherm(onDubbel = { navController.navigate(ROUTE_DUBBEL) { launchSingleTop = true } })
+            }
+            composable(ROUTE_DUBBEL) {
+                DubbelScherm(
+                    onBekijk = { ids, id -> navController.navigate("alles/viewer?bron=${Bron.Lijst(ids).routeWaarde()}&id=$id") },
+                )
             }
         }
     }

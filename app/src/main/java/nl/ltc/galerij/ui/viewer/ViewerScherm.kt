@@ -159,14 +159,14 @@ fun ViewerScherm(
     val verwijder = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { antwoord ->
         viewModel.vraagKlaar(antwoord.resultCode == Activity.RESULT_OK)?.let { item ->
             viewModel.haalWeg(item)
-            wachtrij.legWeg(item, gedaan = true)
+            wachtrij.legWeg(listOf(item), gedaan = true)
         }
     }
     val gooiWeg: (MediaItem) -> Unit = { item ->
         player.pause()
         if (magDirect(context)) {
             viewModel.haalWeg(item)
-            wachtrij.legWeg(item, gedaan = false)
+            wachtrij.legWeg(listOf(item), gedaan = false)
         } else if (viewModel.begintVraag(item)) {
             verwijder.launch(prullenbakVraag(context, listOf(item), erin = true))
         }

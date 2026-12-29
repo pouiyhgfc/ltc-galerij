@@ -104,6 +104,10 @@ fun formatteerGrootteMb(grootteBytes: Long): String {
     return "$geheel,$rest MB"
 }
 
+/** "4,2 MB", en vanaf 1000 MB "2,1 GB". */
+fun formatteerGrootte(bytes: Long): String =
+    if (bytes < 1000L * 1024 * 1024) formatteerGrootteMb(bytes) else formatteerGrootteMb(bytes / 1024).replace("MB", "GB")
+
 fun formatteerAfmetingen(breedte: Int, hoogte: Int): String? =
     if (breedte > 0 && hoogte > 0) "$breedte × $hoogte" else null
 
