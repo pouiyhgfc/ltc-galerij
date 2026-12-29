@@ -114,7 +114,7 @@ fun LtcApp() {
         onStopOrDispose {
             werk.cancel()
             zoekIndexeerder.stop()
-            if (!zoekIndexeerder.voortgang.value.klaar) ZoekTaak.plan(context)
+            if (!zoekIndexeerder.voortgang.value.klaar || indexeerder.metadataBezig.value) ZoekTaak.plan(context)
         }
     }
 

@@ -14,10 +14,12 @@ data class MetadataTaak(
     val isVideo: Boolean,
     val mime: String,
     val momentUtc: Long,
+    val generatie: Long,
 )
 
 data class MetadataBijwerking(
     val id: Long,
+    val generatie: Long,
     val opnameMomentUtc: Long?,
     val tijdzoneId: String?,
     val lat: Double?,
@@ -137,15 +139,21 @@ abstract class IndexDao {
     @Query("SELECT DISTINCT map FROM media WHERE id IN (:ids)")
     abstract suspend fun mappenVan(ids: List<Long>): List<String>
 
-    @Query("SELECT id, isVideo, mime, momentUtc FROM media WHERE metadataGelezen = 0 ORDER BY momentUtc DESC, id DESC LIMIT :limiet")
+    @Query("SELECT id, isVideo, mime, momentUtc, generatie FROM media WHERE metadataGelezen = 0 ORDER BY momentUtc DESC, id DESC LIMIT :limiet")
     abstract suspend fun nogTeLezen(limiet: Int): List<MetadataTaak>
 
+    /** Na een verbetering in het lezen: alles zonder plek nog eens bekijken. */
+    @Query("UPDATE media SET metadataGelezen = 0 WHERE lat IS NULL")
+    abstract suspend fun leesZonderPlekOpnieuw()
+
+    /** [generatie]: is het bestand tijdens het lezen veranderd, dan telt dit niet en komt het nog een keer aan de beurt. */
     @Query(
         "UPDATE media SET opnameMomentUtc = :opnameMomentUtc, tijdzoneId = :tijdzoneId, " +
-            "lat = :lat, lon = :lon, metadataGelezen = 1 WHERE id = :id",
+            "lat = :lat, lon = :lon, metadataGelezen = 1 WHERE id = :id AND generatie = :generatie",
     )
     abstract suspend fun zetMetadata(
         id: Long,
+        generatie: Long,
         opnameMomentUtc: Long?,
         tijdzoneId: String?,
         lat: Double?,
@@ -155,7 +163,7 @@ abstract class IndexDao {
     @Transaction
     open suspend fun zetMetadataBlok(bijwerkingen: List<MetadataBijwerking>) {
         for (b in bijwerkingen) {
-            zetMetadata(b.id, b.opnameMomentUtc, b.tijdzoneId, b.lat, b.lon)
+            zetMetadata(b.id, b.generatie, b.opnameMomentUtc, b.tijdzoneId, b.lat, b.lon)
         }
     }
 
