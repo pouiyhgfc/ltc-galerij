@@ -19,6 +19,7 @@ import nl.ltc.galerij.dubbel.DubbelGroep
 import nl.ltc.galerij.dubbel.DubbelVoortgang
 import nl.ltc.galerij.dubbel.DubbelZoeker
 import nl.ltc.galerij.dubbel.aangevinkt
+import nl.ltc.galerij.dubbel.mindere
 import nl.ltc.galerij.dubbel.wissel
 import nl.ltc.galerij.index.IndexDatabase
 
@@ -64,8 +65,11 @@ class DubbelViewModel(app: Application) : AndroidViewModel(app) {
 
     fun tik(groep: DubbelGroep, id: Long) = keuze.update { it + wissel(groep, staat.value.weg, id) }
 
-    /** Alles behalve de beste aan, of alles uit. */
+    /** Alles wat minder is aan (zie [mindere]), of alles uit. */
     fun zetAlles(welke: List<DubbelGroep>, aan: Boolean) = keuze.update { oud ->
-        oud + welke.flatMap { groep -> groep.items.mapIndexed { i, item -> item.id to (aan && i > 0) } }
+        oud + welke.flatMap { groep ->
+            val minder = mindere(groep)
+            groep.items.map { it.id to (aan && it.id in minder) }
+        }
     }
 }

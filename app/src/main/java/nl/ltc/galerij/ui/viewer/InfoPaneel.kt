@@ -151,6 +151,9 @@ fun InfoPaneel(
             if (item.isVideo && duurMs != null && duurMs >= 0L) {
                 InfoRij("Duur", formatteerDuur(duurMs))
             }
+            if (formatteerCoordinaten(item.lat, item.lon) == null) {
+                InfoRij("Locatie", if (item.metadataGelezen) "Zit niet in dit bestand" else "Wordt nog gelezen")
+            }
             formatteerCoordinaten(item.lat, item.lon)?.let {
                 InfoRij("Locatie", it)
                 val coord = geldigeCoordinaten(item.lat, item.lon)

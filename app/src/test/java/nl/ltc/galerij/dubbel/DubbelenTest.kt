@@ -76,6 +76,25 @@ class DubbelenTest {
     }
 
     @Test
+    fun bijGelijkeScherpteBlijftDieMetPlek() {
+        val zonder = item(1, bibliotheek)
+        val met = item(2).copy(lat = 25.0, lon = 121.5)
+        val beeld = vinger(512, 384)
+        val groepen = zoekGroepen(listOf(zonder, met), emptyMap(), mapOf(1L to beeld, 2L to beeld))
+        assertEquals(listOf(listOf(2L, 1L)), ids(groepen))
+        assertEquals(setOf(1L), mindere(groepen.single()))
+    }
+
+    @Test
+    fun allesAanGooitNooitDeEnigePlekWeg() {
+        val scherp = item(1)
+        val kleinMetPlek = item(2, breedte = 1600).copy(lat = 25.0, lon = 121.5)
+        val kleinZonder = item(3, breedte = 1600)
+        val groep = DubbelGroep(listOf(scherp, kleinMetPlek, kleinZonder), false, emptySet())
+        assertEquals(setOf(3L), mindere(groep))
+    }
+
+    @Test
     fun erBlijftAltijdEenOver() {
         val groep = DubbelGroep(listOf(item(1), item(2), item(3)), true, setOf(2L, 3L))
         assertEquals(setOf(2L, 3L), aangevinkt(listOf(groep), mapOf(1L to true)))
