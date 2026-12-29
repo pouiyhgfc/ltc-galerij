@@ -101,18 +101,12 @@ def groot():  # echte uitslag volgens de bestanden zelf
     for r_ in voor.splitlines(): c.setdefault(r_.split('  ')[0], []).append(r_.split('  ')[1])
     return {k: v for k, v in c.items() if len(v) > 1}
 melding('precies gelijk volgens sha256: groepen', len(groot()), 'weg', sum(len(v)-1 for v in groot().values()))
-op('Instellingen', 2.5); f('instellingen'); op("Dubbele foto's zoeken", 1); foto('zoekt'); time.sleep(12); f('dubbel-boven'); melding([t for t in teksten() if 'prullenbak' in t])
-for k_ in range(9):
-    if zoek1('Lijkt hetzelfde'): break
-    veeg(.5,.75,.5,.25,350)
-veeg(.5,.7,.5,.45,400); f('lijkt'); veeg(.5,.75,.5,.3,350); f('lijkt-2'); melding([t for t in teksten() if 'prullenbak' in t])
-p = zoek('Groot bekijken'); tik(*p, 3); f('groot-bekijken'); terug(1); time.sleep(1); f('weer-terug')
-for k_ in range(10): veeg(.5,.3,.5,.8,250,.4)
-kn = next((t for t in teksten() if 'naar de prullenbak' in t), None); p = zoek(kn); tik(*p, 1); foto('weg-met-balk'); melding('nog niets weg', len(sommen().splitlines()) - len(voor.splitlines()))
-time.sleep(12); f('na-opruimen'); na = sommen().splitlines(); w = set(voor.splitlines()) - set(na); melding('weg', len(w)); print('\n'.join(sorted(w)))
-over = {x.split('  ')[0] for x in na}; melding('elke inhoud bestaat nog', all(x.split('  ')[0] in over for x in w)); melding('uit de Fotobibliotheek weg', [x for x in w if 'Fotobibliotheek' in x and '/WA' not in x][:9])
-# schuifbalk: rustig, tikken bij de rand, en slepen aan de duim
-terug(2); op('Alles', 2); foto('alles-rust'); tik(.97,.4,2); melding('tik bij rand opent foto', zoek1('Delen') is not None); foto('rand-tik'); terug(1)
-veeg(.97,.7,.97,.4,300,.3); foto('rand-scrol'); print(teksten()[:4])
-veeg(.4,.6,.4,.5,200,.1); foto('duim-in-beeld')
+
+def beweeg(soort, x, y): sh('shell','input','motionevent',soort,str(int(x*b)),str(int(y*h)))
+print('boven', cellen()[:3]); veeg(.4,.6,.4,.45,200,0); x_, y_ = .985, .205
+sh('shell', ' ; '.join(f'input motionevent {s_} {int(x_*b)} {int(q*h)}' for s_, q in [('DOWN',y_),('MOVE',y_+.02),('MOVE',.35),('MOVE',.5),('MOVE',.6)])); foto('sleept'); beweeg('UP',x_,.6); time.sleep(1); print('na slepen', cellen()[:3]); foto('na-slepen'); time.sleep(1.5); foto('rust')
+op('Instellingen', 2.5); op("Dubbele foto's zoeken", 10)
+alles = []
+for k_ in range(9): alles += [t for t in cellen() if t not in alles]; veeg(.5,.7,.5,.35,400)
+melding('twee vlak na elkaar staan er niet bij', [t for t in alles if '20261003' in t], 'whatsapp wel', [t for t in alles if '20261001' in t or 'WA0009' in t]); f('onderaan')
 print('CRASH', sh('logcat','-b','crash','-d')[-3000:]); print(sh('shell','logcat -d -s LtcDubbel')[-1500:])
