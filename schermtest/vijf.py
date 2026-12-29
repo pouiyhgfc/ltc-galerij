@@ -104,11 +104,11 @@ melding('precies gelijk volgens sha256: groepen', len(groot()), 'weg', sum(len(v
 
 def beweeg(soort, x, y): sh('shell','input','motionevent',soort,str(int(x*b)),str(int(y*h)))
 
-def duim(naam):
-    foto(naam); m = Image.open(sorted(glob.glob(UIT+'/*'+naam+'.png'))[-1]).convert('RGB'); x = int(.981*b)
-    rij = [q for q in range(int(.13*h), int(.88*h)) if min(m.getpixel((x, q))) > 215]
-    return (min(rij) + max(rij)) // 2 if len(rij) > 60 else None
-veeg(.4,.6,.4,.4,200,0); d = duim('duim'); print('duim op', d, 'boven', None); 
-veeg(.4,.6,.4,.5,200,0)
-sh('shell', ' ; '.join(f'input motionevent {s_} {int(.985*b)} {int(q)}' for s_, q in [('DOWN',(d or .22*h)+20),('MOVE',(d or .22*h)+60),('MOVE',.4*h),('MOVE',.5*h),('MOVE',.6*h)])); foto('sleept'); beweeg('UP',.985,.6); time.sleep(.3); foto('na-slepen'); print('na slepen', cellen()[:3]); time.sleep(1.5); foto('rust')
+
+for n_, start in enumerate((.175, .19, .205)):
+    # klein stukje heen en weer scrollen, dan staat de duim bijna bovenaan in beeld
+    veeg(.4,.6,.4,.5,200,0)
+    sh('shell', ' ; '.join(f'input motionevent {s_} {int(.985*b)} {int(q*h)}' for s_, q in [('DOWN',start),('MOVE',start+.02),('MOVE',.3),('MOVE',.4),('MOVE',.5)])); foto(f'sleept{n_}'); beweeg('UP',.985,.5); time.sleep(.5); print('start', start, 'na slepen', cellen()[:3]); foto(f'na{n_}')
+    for k_ in range(6): veeg(.4,.3,.4,.8,150,.3)
+    time.sleep(1.5)
 print('CRASH', sh('logcat','-b','crash','-d')[-3000:]); print(sh('shell','logcat -d -s LtcDubbel')[-1500:])
