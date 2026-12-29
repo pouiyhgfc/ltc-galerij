@@ -103,10 +103,12 @@ def groot():  # echte uitslag volgens de bestanden zelf
 melding('precies gelijk volgens sha256: groepen', len(groot()), 'weg', sum(len(v)-1 for v in groot().values()))
 
 def beweeg(soort, x, y): sh('shell','input','motionevent',soort,str(int(x*b)),str(int(y*h)))
-print('boven', cellen()[:3]); veeg(.4,.6,.4,.45,200,0); x_, y_ = .985, .205
-sh('shell', ' ; '.join(f'input motionevent {s_} {int(x_*b)} {int(q*h)}' for s_, q in [('DOWN',y_),('MOVE',y_+.02),('MOVE',.35),('MOVE',.5),('MOVE',.6)])); foto('sleept'); beweeg('UP',x_,.6); time.sleep(1); print('na slepen', cellen()[:3]); foto('na-slepen'); time.sleep(1.5); foto('rust')
-op('Instellingen', 2.5); op("Dubbele foto's zoeken", 10)
-alles = []
-for k_ in range(9): alles += [t for t in cellen() if t not in alles]; veeg(.5,.7,.5,.35,400)
-melding('twee vlak na elkaar staan er niet bij', [t for t in alles if '20261003' in t], 'whatsapp wel', [t for t in alles if '20261001' in t or 'WA0009' in t]); f('onderaan')
+
+def duim(naam):
+    foto(naam); m = Image.open(sorted(glob.glob(UIT+'/*'+naam+'.png'))[-1]).convert('RGB'); x = int(.981*b)
+    rij = [q for q in range(int(.13*h), int(.88*h)) if min(m.getpixel((x, q))) > 215]
+    return (min(rij) + max(rij)) // 2 if len(rij) > 60 else None
+veeg(.4,.6,.4,.4,200,0); d = duim('duim'); print('duim op', d, 'boven', None); 
+veeg(.4,.6,.4,.5,200,0)
+sh('shell', ' ; '.join(f'input motionevent {s_} {int(.985*b)} {int(q)}' for s_, q in [('DOWN',(d or .22*h)+20),('MOVE',(d or .22*h)+60),('MOVE',.4*h),('MOVE',.5*h),('MOVE',.6*h)])); foto('sleept'); beweeg('UP',.985,.6); time.sleep(.3); foto('na-slepen'); print('na slepen', cellen()[:3]); time.sleep(1.5); foto('rust')
 print('CRASH', sh('logcat','-b','crash','-d')[-3000:]); print(sh('shell','logcat -d -s LtcDubbel')[-1500:])
