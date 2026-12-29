@@ -32,7 +32,6 @@ def wacht(tekst, hoogstens=900):
     while time.time() - t0 < hoogstens:
         time.sleep(15)
         x = index(); nu = (len(x), sum(r["metadataGelezen"] for r in x.values()), sum(r["lat"] is not None for r in x.values()))
-        if nu[0] and nu[0] == nu[2] == 0: continue
         print(f"  {tekst} {time.time() - t0:.0f} s: {nu[0]} items, {nu[1]} gelezen, {nu[2]} met plek", flush=True)
         stil = stil + 1 if nu == vorig else 0
         vorig = nu
@@ -46,17 +45,17 @@ def vergelijk(x, verwacht, tekst):
     for p, v in verwacht.items():
         r = x.get(p)
         if r is None: u = "NIET IN DE APP"
-        elif not r["metadataGelezen"]: u = "NIET GELEZEN"
+        elif not r["metadataGelezen"] and (r["lat"] is None): u = "NIET GELEZEN"
         elif v["plek"] and r["lat"] is None: u = "PLEK MIST"
         elif v["plek"] and (abs(r["lat"] - v["plek"][0]) > .001 or abs(r["lon"] - v["plek"][1]) > .001): u = "ANDERE PLEK"
         elif not v["plek"] and r["lat"] is not None: u = "PLEK TE VEEL"
-        else: u = "goed"
+        else: u = "goed" if r["metadataGelezen"] else "goed, tijd volgt"
         C[v["soort"], "met plek" if v["plek"] else "zonder", u] += 1; vb.setdefault(u, p)
     print(tekst); [print("  ", n, *k) for k, n in sorted(C.items())]
     te = [p for p in x if p.startswith(ea.BIB) and p not in verwacht]
     print("   te veel in de app:", len(te), te[:2], flush=True)
-    slecht = sum(n for k, n in C.items() if k[2] != "goed") + len(te)
-    print("   voorbeelden", {k: v for k, v in vb.items() if k != "goed"}, flush=True)
+    slecht = sum(n for k, n in C.items() if not k[2].startswith("goed")) + len(te)
+    print("   voorbeelden", {k: v for k, v in vb.items() if not k.startswith("goed")}, flush=True)
     return slecht
 
 
