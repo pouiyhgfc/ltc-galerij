@@ -123,7 +123,7 @@ fun DubbelScherm(onBekijk: (ids: List<Long>, id: Long) -> Unit) {
             )
             deel(
                 titel = "Lijkt hetzelfde",
-                uitleg = "Dezelfde foto, maar bijvoorbeeld kleiner of via WhatsApp. De beste staat vooraan. Kijk zelf wat weg mag.",
+                uitleg = "Dezelfde foto, maar bijvoorbeeld kleiner of via WhatsApp. De beste staat vooraan. Alleen precieze kopieën zijn al aangevinkt; de rest kies je zelf.",
                 groepen = lijkt,
                 weg = staat.weg,
                 viewModel = viewModel,
