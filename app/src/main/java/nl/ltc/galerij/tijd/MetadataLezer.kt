@@ -41,6 +41,38 @@ class MetadataLezer(private val context: Context) {
         return leesExifMetTerugval(probeerOrigineleUri(basisUri), basisUri)
     }
 
+    /** Voor Info: rechtstreeks uit het bestand, ook als de index nog niet zover is. null = niet te openen. */
+    fun leesVoorInfo(id: Long, isVideo: Boolean, mime: String): Bestandsgegevens? = try {
+        val basisUri = mediaUri(id, isVideo)
+        val origineelUri = probeerOrigineleUri(basisUri)
+        if (isVideo) {
+            leesVideo(origineelUri, basisUri)?.let { ruw ->
+                val moment = when (val datum = parseVideoDatum(ruw.videoDatum)) {
+                    is VideoDatum.MetOffset -> datum.instantMs
+                    is VideoDatum.Utc -> datum.instantMs
+                    null -> null
+                }
+                Bestandsgegevens(videoMomentUtc = moment, plek = geldigeCoordinaten(ruw.lat, ruw.lon))
+            }
+        } else {
+            val exif = if (zonderExif(mime)) null else leesExifMetTerugval(origineelUri, basisUri)
+            when {
+                exif != null -> fotogegevens(
+                    tag = exif::getAttribute,
+                    plek = exif.latLong?.let { geldigeCoordinaten(it[0], it[1]) } ?: leesPlekZelf(origineelUri, ::leesFotoPlek),
+                )
+                // wel te openen, maar een soort waar geen gegevens in kunnen
+                else -> resolver.openFileDescriptor(basisUri, "r")?.use { Bestandsgegevens() }
+            }
+        }
+    } catch (fout: Exception) {
+        Log.w("LtcMeta", "item $id niet te lezen voor Info", fout)
+        null
+    }
+
+    private fun zonderExif(mime: String) =
+        mime.equals("image/gif", ignoreCase = true) || mime.equals("image/svg+xml", ignoreCase = true)
+
     private fun probeerOrigineleUri(uri: Uri): Uri = try {
         MediaStore.setRequireOriginal(uri)
     } catch (_: UnsupportedOperationException) {
@@ -50,9 +82,7 @@ class MetadataLezer(private val context: Context) {
     }
 
     private fun leesFoto(mime: String, origineelUri: Uri, basisUri: Uri): RuweMetadata? {
-        if (mime.equals("image/gif", ignoreCase = true) || mime.equals("image/svg+xml", ignoreCase = true)) {
-            return RuweMetadata()
-        }
+        if (zonderExif(mime)) return RuweMetadata()
         val exif = leesExifMetTerugval(origineelUri, basisUri) ?: return null
         val plek = exif.latLong?.let { it[0] to it[1] } ?: leesPlekZelf(origineelUri, ::leesFotoPlek)
         return RuweMetadata(

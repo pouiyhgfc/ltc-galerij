@@ -152,7 +152,7 @@ private fun parseGpsTijdComponenten(tijd: String): TijdComponenten? {
     return TijdComponenten(uur, minuut, seconde, nano)
 }
 
-private fun parseRationalOfDouble(tekst: String): Double? {
+internal fun parseRationalOfDouble(tekst: String): Double? {
     REGEX_GPS_RATIONAL.matchEntire(tekst)?.let { match ->
         val teller = match.groupValues[1].toDoubleOrNull() ?: return null
         val noemer = match.groupValues[2].toDoubleOrNull() ?: return null
