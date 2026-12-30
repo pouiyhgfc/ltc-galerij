@@ -170,7 +170,7 @@ fun infoPlek(item: MediaItem, bestand: Bestandsgegevens?): Pair<Double, Double>?
 fun uitlegZonderGegevens(item: MediaItem, bestand: Bestandsgegevens?): String? =
     if (bestand?.leeg == true && item.map.contains("whatsapp", ignoreCase = true)) {
         "In dit bestand zitten geen datum, camera of plek. WhatsApp haalt die weg bij een gewone foto. " +
-            "Laat hem sturen als document, dan blijft alles erin."
+            "Bij sturen als document blijven ze er meestal in."
     } else {
         null
     }
