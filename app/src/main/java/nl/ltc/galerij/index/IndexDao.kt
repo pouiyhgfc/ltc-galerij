@@ -37,6 +37,8 @@ data class AppFotos(
     val nieuwsteUtc: Long?,
 )
 
+data class DagTijd(val momentUtc: Long, val tijdzoneId: String?)
+
 /** Wat het zoeken van een item moet weten. */
 data class ZoekTaakItem(
     val id: Long,
@@ -95,6 +97,10 @@ abstract class IndexDao {
 
     @Query("SELECT * FROM media WHERE id NOT IN (SELECT id FROM wacht) ORDER BY momentUtc DESC, id DESC")
     abstract suspend fun alleItems(): List<MediaItem>
+
+    /** Zoeken gebruikt de opnametijd als die er al is; de kalender dus ook. */
+    @Query("SELECT COALESCE(opnameMomentUtc, momentUtc) AS momentUtc, tijdzoneId FROM media WHERE id NOT IN (SELECT id FROM wacht)")
+    abstract suspend fun dagTijden(): List<DagTijd>
 
     @Query("SELECT id, naam, grootte, isVideo, duurMs FROM media ORDER BY momentUtc DESC, id DESC")
     abstract suspend fun zoekTaken(): List<ZoekTaakItem>
