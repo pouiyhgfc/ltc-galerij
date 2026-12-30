@@ -1,0 +1,47 @@
+name: Info
+on:
+  push:
+    branches: [ "proef-info" ]
+permissions:
+  contents: read
+jobs:
+  info:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix: { versie: [nu, nieuw] }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - if: matrix.versie == 'nu'
+        run: git checkout -q origin/main -- app
+      - if: matrix.versie == 'nu'
+        run: git diff --name-only --diff-filter=D origin/main HEAD; rm -f app/src/main/java/nl/ltc/galerij/tijd/Bestandsgegevens.kt app/src/test/java/nl/ltc/galerij/ui/viewer/InfoRegelsTest.kt
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: hulp/zoekbestanden.sh
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "9.9.4" }
+      - env: { LTC_ABI: x86_64 }
+        run: gradle --no-daemon -q assembleRelease
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          pip install -q pillow piexif; sudo apt-get install -y -qq libimage-exiftool-perl > /dev/null
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/lib/android/sdk/ndk /opt/hostedtoolcache/CodeQL
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 4096M
+          disk-size: 4096M
+          emulator-boot-timeout: 400
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: python3 proef/info.py
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "beelden-${{ matrix.versie }}", path: beelden }

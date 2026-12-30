@@ -1,0 +1,78 @@
+"""Wat laat Info zien bij foto's uit WhatsApp? Verzonnen foto's op een nagebootste telefoon; print de teksten van het scherm."""
+import functools, glob, os, re, struct, subprocess, time
+from PIL import Image
+print = functools.partial(print, flush=True)
+APP = "nl.ltc.galerij"; os.makedirs("beelden", exist_ok=True); os.makedirs("f", exist_ok=True)
+
+
+def adb(*a, b=False):
+    r = subprocess.run(["adb", *a], capture_output=True, timeout=600)
+    return r.stdout if b else (r.stdout + r.stderr).decode(errors="replace").strip()
+
+
+VOL = ["-Make=Merk", "-Model=Toestel 5", "-LensModel=Hoofdcamera", "-DateTimeOriginal=2026:05:04 18:30:00", "-OffsetTimeOriginal=+09:00", "-FNumber=1.8",
+       "-ExposureTime=1/120", "-ISO=100", "-FocalLength=5.4", "-FocalLengthIn35mmFormat=24"]
+PLEK = ["-GPSLatitude=10.5", "-GPSLatitudeRef=N", "-GPSLongitude=20.25", "-GPSLongitudeRef=E"]
+for i, n in enumerate(("VOL", "PIEXIF", "LEEG", "KAAL", "NIEUW")):
+    Image.new("RGB", (1200, 900), (40 * i, 120, 200 - 30 * i)).save(f"f/{n}.jpg", quality=85)
+for n in ("VOL", "LEEG", "NIEUW"):
+    subprocess.run(["exiftool", "-q", "-overwrite_original", *VOL, *PLEK, f"f/{n}.jpg"], check=True)
+import piexif
+piexif.insert(piexif.dump({"0th": {271: "Merk", 272: "Toestel 5"}, "Exif": {36867: "2026:05:04 18:30:00"},
+                           "GPS": {1: "N", 2: ((10, 1), (30, 1), (0, 1)), 3: "E", 4: ((20, 1), (15, 1), (0, 1))}}), "f/PIEXIF.jpg")
+# zoals Android de plek leegmaakt: het vak blijft, de cijfers worden nul
+b = bytearray(open("f/LEEG.jpg", "rb").read()); eind = "<" if b[b.find(b"Exif\0\0") + 6:][:2] == b"II" else ">"
+for g in (10, 20):
+    k = b.find(struct.pack(eind + "II", g, 1)); assert k > 0; b[k:k + 24] = bytes(24)
+open("f/LEEG.jpg", "wb").write(b)
+print(subprocess.run(["exiftool", "-G1", "-GPSLatitude", "-Model", "-DateTimeOriginal", "f"], capture_output=True, text=True).stdout)
+
+W = "/sdcard/Android/media/com.whatsapp/WhatsApp/Media"
+for _ in range(60):
+    if "ok" in adb("shell", "mkdir -p /sdcard/DCIM/x && echo ok"): break
+    time.sleep(2)
+adb("shell", f"mkdir -p '{W}/WhatsApp Documents' '{W}/WhatsApp Images'")
+for n in ("VOL", "PIEXIF", "LEEG"): print(adb("push", f"f/{n}.jpg", f"{W}/WhatsApp Documents/{n}.jpg")[-60:])
+adb("push", "f/KAAL.jpg", f"{W}/WhatsApp Images/KAAL.jpg")
+adb("shell", "content", "call", "--uri", "content://media", "--method", "scan_volume", "--arg", "external_primary"); time.sleep(6)
+print(adb("install", "-r", glob.glob("app/build/outputs/apk/release/*.apk")[0])[-60:])
+for r in ("READ_MEDIA_IMAGES", "READ_MEDIA_VIDEO", "READ_MEDIA_VISUAL_USER_SELECTED", "ACCESS_MEDIA_LOCATION"):
+    adb("shell", "pm", "grant", APP, f"android.permission.{r}")
+
+
+def knopen():
+    adb("shell", "rm -f /sdcard/u.xml; uiautomator dump /sdcard/u.xml"); x = adb("shell", "cat", "/sdcard/u.xml"); uit = []
+    for m in re.finditer(r'<node [^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x):
+        a, c, d, e = map(int, m.groups())
+        for t in re.findall(r'(?:text|content-desc)="([^"]+)"', m.group(0)): uit.append((t, (a + d) // 2, (c + e) // 2))
+    return uit
+
+
+def tik(tekst, w=2.5):
+    for _ in range(6):
+        k = knopen()
+        for t, x, y in k:
+            if t == "Wait": adb("shell", "input", "tap", str(x), str(y)); time.sleep(4)
+        raak = [(x, y) for t, x, y in k if t == tekst or t.startswith(tekst + ".") or t.startswith(tekst + ",")]
+        if raak: adb("shell", "input", "tap", *map(str, raak[0])); time.sleep(w); return True
+        time.sleep(2)
+    print("NIET GEVONDEN", tekst, [t for t, _, _ in k][:40]); return False
+
+
+def foto(n): open(f"beelden/{n}.png", "wb").write(adb("exec-out", "screencap", "-p", b=True))
+
+
+def info(n):
+    if not tik(n): return
+    tik("Info", 4); foto(n); print("INFO", n, "|", " | ".join(t for t, _, _ in knopen())); adb("shell", "input", "keyevent", "4"); time.sleep(1.5)
+    adb("shell", "input", "keyevent", "4"); time.sleep(2)
+
+
+adb("shell", "am", "start", "-W", "-n", f"{APP}/.MainActivity"); time.sleep(20)
+tik("Mappen"); tik("WhatsApp Documents")
+for n in ("VOL", "PIEXIF", "LEEG"): info(n)
+adb("push", "f/NIEUW.jpg", f"{W}/WhatsApp Documents/NIEUW.jpg")          # net binnengekomen terwijl de app open staat
+adb("shell", "content", "call", "--uri", "content://media", "--method", "scan_volume", "--arg", "external_primary"); time.sleep(3)
+info("NIEUW")
+adb("shell", "input", "keyevent", "4"); time.sleep(2); tik("WhatsApp Images"); info("KAAL")
+print("CRASH", adb("logcat", "-b", "crash", "-d")[-1500:]); print(adb("logcat", "-d", "-s", "LtcMeta", "LtcIndex")[-1500:])
