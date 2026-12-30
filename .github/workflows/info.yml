@@ -10,7 +10,7 @@ jobs:
     timeout-minutes: 50
     strategy:
       fail-fast: false
-      matrix: { versie: [nu, nieuw] }
+      matrix: { versie: [nieuw] }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }

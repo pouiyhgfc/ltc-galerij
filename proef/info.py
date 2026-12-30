@@ -34,7 +34,14 @@ for _ in range(60):
 adb("shell", f"mkdir -p '{W}/WhatsApp Documents' '{W}/WhatsApp Images'")
 for n in ("VOL", "PIEXIF", "LEEG"): print(adb("push", f"f/{n}.jpg", f"{W}/WhatsApp Documents/{n}.jpg")[-60:])
 adb("push", "f/KAAL.jpg", f"{W}/WhatsApp Images/KAAL.jpg")
-adb("shell", "content", "call", "--uri", "content://media", "--method", "scan_volume", "--arg", "external_primary"); time.sleep(6)
+# pas verder als Android de vier foto's echt kent
+for _ in range(20):
+    adb("shell", "content", "call", "--uri", "content://media", "--method", "scan_volume", "--arg", "external_primary"); time.sleep(4)
+    q = adb("shell", "content", "query", "--uri", "content://media/external/images/media", "--projection", "_display_name")
+    if q.count("Row:") >= 4: break
+    for n in ("VOL", "PIEXIF", "LEEG"): adb("push", f"f/{n}.jpg", f"{W}/WhatsApp Documents/{n}.jpg")
+    adb("push", "f/KAAL.jpg", f"{W}/WhatsApp Images/KAAL.jpg")
+print("MediaStore:", q)
 print(adb("install", "-r", glob.glob("app/build/outputs/apk/release/*.apk")[0])[-60:])
 for r in ("READ_MEDIA_IMAGES", "READ_MEDIA_VIDEO", "READ_MEDIA_VISUAL_USER_SELECTED", "ACCESS_MEDIA_LOCATION"):
     adb("shell", "pm", "grant", APP, f"android.permission.{r}")
