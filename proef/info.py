@@ -69,10 +69,15 @@ def tik(tekst, w=2.5):
 def foto(n): open(f"beelden/{n}.png", "wb").write(adb("exec-out", "screencap", "-p", b=True))
 
 
-def info(n):
+def terug_tot(tekst):
+    for _ in range(6):
+        if any(t.startswith(tekst) for t, _, _ in knopen()) and not any(t == "Info" or t == "Close sheet" for t, _, _ in knopen()): return
+        adb("shell", "input", "keyevent", "4"); time.sleep(2.5)
+
+
+def info(n, lijst="Mappen"):
     if not tik(n): return
-    tik("Info", 4); foto(n); print("INFO", n, "|", " | ".join(t for t, _, _ in knopen())); adb("shell", "input", "keyevent", "4"); time.sleep(1.5)
-    adb("shell", "input", "keyevent", "4"); time.sleep(2)
+    tik("Info", 5); foto(n); print("INFO", n, "|", " | ".join(t for t, _, _ in knopen())); terug_tot(lijst)
 
 
 adb("shell", "am", "start", "-W", "-n", f"{APP}/.MainActivity"); time.sleep(20)
@@ -81,5 +86,5 @@ for n in ("VOL", "PIEXIF", "LEEG"): info(n)
 adb("push", "f/NIEUW.jpg", f"{W}/WhatsApp Documents/NIEUW.jpg")          # net binnengekomen terwijl de app open staat
 adb("shell", "content", "call", "--uri", "content://media", "--method", "scan_volume", "--arg", "external_primary"); time.sleep(3)
 info("NIEUW")
-adb("shell", "input", "keyevent", "4"); time.sleep(2); tik("WhatsApp Images"); info("KAAL")
+adb("shell", "input", "keyevent", "4"); time.sleep(2.5); tik("Mappen"); tik("WhatsApp Images"); info("KAAL")
 print("CRASH", adb("logcat", "-b", "crash", "-d")[-1500:]); print(adb("logcat", "-d", "-s", "LtcMeta", "LtcIndex")[-1500:])
