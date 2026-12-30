@@ -81,10 +81,13 @@ def info(n, lijst="Mappen"):
 
 
 adb("shell", "am", "start", "-W", "-n", f"{APP}/.MainActivity"); time.sleep(20)
-tik("Mappen"); tik("WhatsApp Documents")
-for n in ("VOL", "PIEXIF", "LEEG"): info(n)
-adb("push", "f/NIEUW.jpg", f"{W}/WhatsApp Documents/NIEUW.jpg")          # net binnengekomen terwijl de app open staat
-adb("shell", "content", "call", "--uri", "content://media", "--method", "scan_volume", "--arg", "external_primary"); time.sleep(3)
-info("NIEUW")
-adb("shell", "input", "keyevent", "4"); time.sleep(2.5); tik("Mappen"); tik("WhatsApp Images"); info("KAAL")
-print("CRASH", adb("logcat", "-b", "crash", "-d")[-1500:]); print(adb("logcat", "-d", "-s", "LtcMeta", "LtcIndex")[-1500:])
+tik("Zoeken", 4); foto("k0-zoek"); print("ZOEK", [t for t, _, _ in knopen()][:30])
+tik("Datum", 3); foto("k1-datum"); tik("Kies dagen…", 4); foto("k2-kalender"); print("KAL", [t for t, _, _ in knopen()][:20])
+def titel(): return next((t for t, _, _ in knopen() if re.fullmatch(r"[a-z]+ \d{4}", t)), "?")
+for _ in range(2): tik("Vorige maand", 1.5)
+print("MAAND", titel())
+tik(titel(), 2); foto("k4-maanden"); tik("mei", 3); print("NA MEI", titel())
+tik("6 mei 2026", 1.5); tik("4 mei 2026", 1.5); foto("k5-reeks"); print("REEKS", [t for t, _, _ in knopen()][:12])
+k = [(x, y) for t, x, y in knopen() if t == "Zoeken"]; adb("shell", "input", "tap", *map(str, max(k, key=lambda p: p[1]))); time.sleep(5)
+foto("k6-uitslag"); print("UITSLAG", [t for t, _, _ in knopen()][:25])
+print("CRASH", adb("logcat", "-b", "crash", "-d")[-1500:])
