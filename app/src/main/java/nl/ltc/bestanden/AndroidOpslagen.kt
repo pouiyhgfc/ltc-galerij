@@ -32,7 +32,7 @@ class AndroidOpslagen(context: Context) : Opslagen {
             id = naam,
             naam = beheerNaam(volume.uuid, wortel),
             wortel = wortel,
-            isFat = true, // exFAT en FAT32 weigeren dezelfde tekens
+            isFat = true,
             verwijderbaar = true,
         )
     }.sortedBy { it.verwijderbaar }

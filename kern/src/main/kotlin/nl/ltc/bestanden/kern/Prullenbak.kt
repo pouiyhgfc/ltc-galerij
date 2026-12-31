@@ -56,7 +56,8 @@ class Prullenbak(private val opslagen: Opslagen, private val nu: () -> Long = Sy
             opdrachtId = opdrachtId,
         )
         val item = PrulItem(meta, File(itemsMap(opslag), meta.id), File(File(itemsMap(opslag), meta.id), INHOUD), opslag)
-        if (!item.map.mkdirs()) throw KanNietWegFout("De prullenbak kan niet gemaakt worden")
+        maakBak(opslag)
+        if (!item.map.mkdir()) throw KanNietWegFout("De prullenbak kan niet gemaakt worden")
         try {
             FileOutputStream(File(item.map, META)).use {
                 it.write(json.encodeToString(PrulMeta.serializer(), meta).toByteArray())
@@ -80,6 +81,8 @@ class Prullenbak(private val opslagen: Opslagen, private val nu: () -> Long = Sy
     /** Zet terug op de oude plek of op [doel]. Gooit [BestaatAlFout] als daar al iets staat. */
     fun zetTerug(item: PrulItem, doel: File? = null): File {
         val naar = doel ?: item.oudePlek ?: throw KanNietWegFout("De oude plek is onbekend")
+        // is de stick eruit, dan zou mkdirs zijn map opnieuw maken op de verkeerde opslag
+        if (!item.opslag.wortel.isDirectory) throw KanNietWegFout("De opslag is er niet meer")
         val ouder = naar.absoluteFile.parentFile
         if (!ouder.isDirectory && !ouder.mkdirs()) throw KanNietWegFout("De map ${ouder.name} kan niet gemaakt worden")
         Hernoemer.hernoem(item.inhoud, naar)
@@ -94,12 +97,15 @@ class Prullenbak(private val opslagen: Opslagen, private val nu: () -> Long = Sy
         ruimLegeItemMap(item)
     }
 
-    private fun itemsMap(opslag: Opslag): File {
-        val bak = File(opslag.wortel, PRULLENBAK_MAP)
-        val items = File(bak, "items")
-        // .nomedia: anders laten galerij-apps de weggegooide foto's zien
-        if (items.isDirectory || items.mkdirs()) File(bak, ".nomedia").let { if (!it.exists()) runCatching { it.createNewFile() } }
-        return items
+    private fun itemsMap(opslag: Opslag) = File(File(opslag.wortel, PRULLENBAK_MAP), "items")
+
+    private fun maakBak(opslag: Opslag) {
+        if (!opslag.wortel.isDirectory) throw KanNietWegFout("De opslag is er niet meer")
+        val items = itemsMap(opslag)
+        if (!items.isDirectory && !items.mkdirs()) throw KanNietWegFout("De prullenbak kan niet gemaakt worden")
+        // anders laten galerij-apps de weggegooide foto's zien
+        val geenMedia = File(items.parentFile, ".nomedia")
+        if (!geenMedia.exists()) runCatching { geenMedia.createNewFile() }
     }
 
     private fun leesMeta(map: File, opslag: Opslag): PrulMeta? = try {

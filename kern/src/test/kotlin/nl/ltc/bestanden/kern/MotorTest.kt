@@ -115,7 +115,7 @@ class MotorTest {
         assertTrue(krap.maak(Opdracht.nieuw(Soort.KOPIEER, listOf(File(a, "los").path), File(a, "m").path)) is PlanUitkomst.Geweigerd)
         val stick = proefMap()
         val metStick = Omgeving(a, stick, bFat = true)
-        assertNotNull(metStick.weigering(Soort.KOPIEER, listOf(f("tijd 12:30.txt")), stick))
+        assertNotNull(metStick.weigering(Soort.KOPIEER, listOf(f("reis.")), stick))
     }
 
     @Test fun naarEigenMapGeeftTweedeKopie() {
@@ -158,6 +158,27 @@ class MotorTest {
         }
     }
 
+    @Test fun tweeBronnenOverschrijvenElkaarNiet() {
+        for (soort in Soort.entries) {
+            val o = Omgeving(); val a = o.a
+            val bronnen = listOf(File(a, "een/x.jpg").maak("1"), File(a, "twee/X.jpg").maak("2"))
+            File(a, "naar/x.jpg").maak("oud")
+            o.doe(soort, bronnen, File(a, "naar")) { if (it.magOverschrijven) Keuze.OVERSCHRIJVEN else it.standaard }
+            assertEquals(setOf("1", "2"), File(a, "naar").listFiles()!!.map { it.readText() }.toSet())
+            assertEquals(listOf("oud"), o.prullenbak.alles(o.opslagA).map { it.inhoud.readText() })
+        }
+    }
+
+    @Test fun mapEnIetsDaaruitAllebeiGekozen() {
+        f("van/m/x"); f("van/m/y")
+        val v = o.doe(Soort.VERPLAATS, listOf(File(a, "van/m/x"), File(a, "van/m")), d("naar"))
+        assertEquals(emptyList<Any>(), v.mislukt); assertEquals(setOf("m/x", "m/y"), File(a, "naar").foto().keys)
+    }
+
+    @Test fun kijkenMaaktGeenPrullenbak() {
+        assertTrue(o.prullenbak.alles(o.opslagA).isEmpty()); assertEquals(0, a.list()!!.size)
+    }
+
     @Test fun bestandTegenoverMap() {
         f("van/x", "bestand"); f("naar/x/y", "in map")
         o.doe(Soort.KOPIEER, listOf(File(a, "van/x")), File(a, "naar")) { assertFalse(it.magOverschrijven); Keuze.BEIDE }
@@ -188,8 +209,7 @@ class MotorTest {
 
     @Test fun logboekNegeertHalveRegel() {
         val opdracht = Opdracht.nieuw(Soort.KOPIEER, listOf("/a"), "/b")
-        o.logboek.begin(opdracht)
-        o.logboek.tijdelijk(opdracht.id, File("/a"), File("/b/tmp"))
+        o.logboek.begin(opdracht, listOf(File("/a") to File("/b/tmp")))
         FileOutputStream(File(o.logMap, "${opdracht.id}.opdracht"), true).use { it.write("""{"wat":"klaar","bron":"/a""".toByteArray()) }
         assertEquals(listOf(OpenOpdracht(opdracht, listOf(File("/a") to File("/b/tmp")), emptyList())), o.logboek.open())
         assertThrows(java.io.IOException::class.java) { o.logboek.begin(opdracht) }
@@ -197,13 +217,12 @@ class MotorTest {
 
     @Test fun herstelBewaartEnigExemplaar() {
         val opdracht = Opdracht.nieuw(Soort.VERPLAATS, listOf(File(a, "weg").path), d("naar").path)
-        o.logboek.begin(opdracht)
         val metBron = f("naar/$TIJDELIJK_BEGIN${opdracht.id}-1"); val zonderBron = f("naar/$TIJDELIJK_BEGIN${opdracht.id}-2")
-        o.logboek.tijdelijk(opdracht.id, f("bron"), metBron)
-        o.logboek.tijdelijk(opdracht.id, File(a, "weg"), zonderBron)
+        o.logboek.begin(opdracht, listOf(f("bron") to metBron, File(a, "weg.jpg") to zonderBron))
         val v = Herstel(o.logboek, o.prullenbak, o.opslagen).voerUit().single()
-        assertFalse(metBron.exists()); assertTrue(zonderBron.exists())
-        assertEquals(listOf(zonderBron), v.enigExemplaar)
+        assertFalse(metBron.exists()); assertFalse(zonderBron.exists())
+        assertEquals(listOf(File(a, "naar/weg (gered).jpg")), v.gered); assertTrue(v.gered.single().exists())
+        assertTrue(o.logboek.open().isEmpty())
     }
 
     private fun zip(naam: String, vararg regels: Pair<String, String>) = File(a, naam).also { doel ->

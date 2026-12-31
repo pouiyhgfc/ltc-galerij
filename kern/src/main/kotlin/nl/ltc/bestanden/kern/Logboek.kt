@@ -23,18 +23,16 @@ class Logboek(private val map: File) {
     @Serializable
     private data class Regel(val wat: String, val bron: String, val naar: String)
 
-    fun begin(opdracht: Opdracht) {
+    /** [tijdelijk]: elke bron met het tijdelijke bestand dat ervoor gemaakt gaat worden. In één keer, want elke regel apart bewaren kost tijd. */
+    fun begin(opdracht: Opdracht, tijdelijk: List<Pair<File, File>> = emptyList()) {
         map.mkdirs()
         val bestand = bestand(opdracht.id)
         if (!bestand.createNewFile()) throw IOException("Deze opdracht staat al in het logboek")
-        schrijf(bestand, Json.encodeToString(Opdracht.serializer(), opdracht))
+        schrijf(bestand, (listOf(Json.encodeToString(Opdracht.serializer(), opdracht)) + tijdelijk.map { (bron, tmp) -> tekst(Regel(TIJDELIJK, bron.path, tmp.path)) }).joinToString("\n"))
     }
 
-    /** Vóór het tijdelijke bestand wordt gemaakt. */
-    fun tijdelijk(id: String, bron: File, tijdelijk: File) = regel(id, Regel(TIJDELIJK, bron.path, tijdelijk.path))
-
     /** Als de kopie zijn echte naam heeft, en vóór de bron weg mag. */
-    fun kopieKlaar(id: String, bron: File, doel: File) = regel(id, Regel(KLAAR, bron.path, doel.path))
+    fun kopieKlaar(id: String, bron: File, doel: File) = schrijf(bestand(id), tekst(Regel(KLAAR, bron.path, doel.path)))
 
     fun klaar(id: String) {
         bestand(id).delete()
@@ -54,7 +52,7 @@ class Logboek(private val map: File) {
         OpenOpdracht(opdracht, soort(TIJDELIJK), soort(KLAAR))
     }
 
-    private fun regel(id: String, regel: Regel) = schrijf(bestand(id), Json.encodeToString(Regel.serializer(), regel))
+    private fun tekst(regel: Regel) = Json.encodeToString(Regel.serializer(), regel)
 
     private fun schrijf(bestand: File, tekst: String) = FileOutputStream(bestand, true).use {
         it.write((tekst + "\n").toByteArray())

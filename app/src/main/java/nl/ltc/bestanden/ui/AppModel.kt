@@ -29,6 +29,7 @@ import nl.ltc.bestanden.kern.Conflict
 import nl.ltc.bestanden.kern.Keuze
 import nl.ltc.bestanden.kern.MapLezer
 import nl.ltc.bestanden.kern.Opdracht
+import nl.ltc.bestanden.kern.Plan
 import nl.ltc.bestanden.kern.RijSoort
 import nl.ltc.bestanden.kern.Soort
 import nl.ltc.bestanden.kern.Sortering
@@ -218,8 +219,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         when (val uitkomst = motor.verken(opdracht)) {
             is Verkenning.Geweigerd -> return uitkomst.uitleg
             is Verkenning.Goed ->
-                if (uitkomst.conflicten.isEmpty() || uitkomst.conflicten.all { !it.magOverschrijven && it.standaard == Keuze.BEIDE }) {
-                    start(opdracht, emptyMap())
+                if (uitkomst.conflicten.all { !it.magOverschrijven && it.standaard == Keuze.BEIDE }) {
+                    start(opdracht, emptyMap(), uitkomst.plan)
                 } else {
                     venster = Venster.Conflicten(opdracht, uitkomst.conflicten)
                 }
@@ -227,8 +228,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         return null
     }
 
-    fun start(opdracht: Opdracht, keuzes: Map<Conflict, Keuze>) {
-        motor.start(opdracht, keuzes)
+    fun start(opdracht: Opdracht, keuzes: Map<Conflict, Keuze>, plan: Plan? = null) {
+        motor.start(opdracht, keuzes, plan)
         paneel.kiesNiets()
         venster = null
     }

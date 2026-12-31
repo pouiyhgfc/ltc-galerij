@@ -26,8 +26,7 @@ class Zip(private val logboek: Logboek, private val opslagen: Opslagen, private 
         val opFat = opslagen.van(naar)?.isFat ?: throw ZipFout("De doelmap is er niet meer")
         val opdracht = Opdracht.nieuw(Soort.KOPIEER, listOf(zip.path), naar.path)
         val tijdelijk = Kopieerder().tijdelijkPad(naar, opdracht.id, 0)
-        logboek.begin(opdracht)
-        logboek.tijdelijk(opdracht.id, zip, tijdelijk)
+        logboek.begin(opdracht, listOf(zip to tijdelijk))
         try {
             openZip(zip) { bestand ->
                 val regels = bestand.entries().asSequence().toList()
@@ -93,7 +92,7 @@ class Zip(private val logboek: Logboek, private val opslagen: Opslagen, private 
         try {
             ZipFile(zip).use(wat)
         } catch (fout: ZipException) {
-            if (fout is ZipException && ("bad entry name" in fout.message.orEmpty() || "invalid CEN" in fout.message.orEmpty())) {
+            if ("bad entry name" in fout.message.orEmpty() || "invalid CEN" in fout.message.orEmpty()) {
                 ZipFile(zip, Charset.forName("IBM437")).use(wat) // oude zips zonder UTF-8-namen
             } else {
                 throw fout

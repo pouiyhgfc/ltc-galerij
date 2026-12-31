@@ -23,7 +23,8 @@ enum class Keuze { OVERSLAAN, BEIDE, OVERSCHRIJVEN }
 data class Conflict(val bron: File, val doel: File, val magOverschrijven: Boolean, val standaard: Keuze)
 
 sealed interface Verkenning {
-    data class Goed(val conflicten: List<Conflict>) : Verkenning
+    /** [plan] is er meteen als er niets te vragen valt. */
+    data class Goed(val conflicten: List<Conflict>, val plan: Plan?) : Verkenning
     data class Geweigerd(val uitleg: String) : Verkenning
 }
 
@@ -32,7 +33,7 @@ sealed interface Handeling {
     data class HernoemGeheel(val bron: File, val doel: File) : Handeling
 
     /** [hernoemen]: verplaatsen op dezelfde opslag. [vervangt]: het bestaande doel gaat eerst naar de prullenbak. */
-    data class Bestand(val bron: File, val doel: File, val grootte: Long, val hernoemen: Boolean, val vervangt: Boolean) : Handeling
+    data class Bestand(val bron: File, val doel: File, val hernoemen: Boolean, val vervangt: Boolean) : Handeling
     data class RuimLegeMap(val bron: File) : Handeling
 }
 
@@ -53,19 +54,16 @@ sealed interface PlanUitkomst {
 class PlanMaker(private val opslagen: Opslagen, private val vrij: (File) -> Long = File::getUsableSpace) {
 
     /** Welke vragen moet de gebruiker eerst beantwoorden? */
-    fun verken(opdracht: Opdracht): Verkenning = try {
-        Verkenning.Goed(Werk(opdracht, null).apply { loop() }.conflicten)
+    fun verken(opdracht: Opdracht, gestopt: () -> Boolean = { false }): Verkenning = try {
+        val werk = Werk(opdracht, null, gestopt).apply { loop() }
+        Verkenning.Goed(werk.conflicten, if (werk.conflicten.isEmpty()) werk.plan() else null)
     } catch (fout: Weigering) {
         Verkenning.Geweigerd(fout.uitleg)
     }
 
     /** Met de antwoorden: alle stappen, met definitieve doelpaden. */
     fun maak(opdracht: Opdracht, keuzes: Map<Conflict, Keuze> = emptyMap()): PlanUitkomst = try {
-        val werk = Werk(opdracht, keuzes).apply { loop() }
-        if (werk.bytes > 0 && vrij(werk.doelMap) < werk.bytes + MARGE) {
-            throw Weigering("Er is te weinig ruimte op ${werk.doelOpslag.naam}.")
-        }
-        PlanUitkomst.Goed(Plan(opdracht, werk.handelingen, werk.overgeslagen, werk.bytes, werk.andereOpslag))
+        PlanUitkomst.Goed(Werk(opdracht, keuzes) { false }.apply { loop() }.plan())
     } catch (fout: Weigering) {
         PlanUitkomst.Geweigerd(fout.uitleg)
     }
@@ -75,7 +73,7 @@ class PlanMaker(private val opslagen: Opslagen, private val vrij: (File) -> Long
     /** Wat er al staat onder een naam. [bestand] is null als deze opdracht de naam net zelf heeft vergeven. */
     private class Bezet(val bestand: File?)
 
-    private inner class Werk(val opdracht: Opdracht, val keuzes: Map<Conflict, Keuze>?) {
+    private inner class Werk(val opdracht: Opdracht, val keuzes: Map<Conflict, Keuze>?, val gestopt: () -> Boolean) {
         val doelMap = File(opdracht.doelMap)
         val doelOpslag = opslagen.van(doelMap) ?: throw Weigering("De doelmap is er niet meer.")
         val handelingen = ArrayList<Handeling>()
@@ -85,10 +83,16 @@ class PlanMaker(private val opslagen: Opslagen, private val vrij: (File) -> Long
         var andereOpslag = false
         private val namen = HashMap<String, HashMap<String, Bezet>>()
 
+        fun plan(): Plan {
+            if (bytes > 0 && vrij(doelMap) < bytes + MARGE) throw Weigering("Er is te weinig ruimte op ${doelOpslag.naam}.")
+            return Plan(opdracht, handelingen, overgeslagen, bytes, andereOpslag)
+        }
+
         fun loop() {
             if (!doelMap.isDirectory) throw Weigering("De doelmap is er niet meer.")
             if (!doelMap.canWrite()) throw Weigering("In ${doelMap.name} mag niets bewaard worden.")
-            val bronnen = opdracht.bronnen.map(::File)
+            // een map en iets daaruit allebei gekozen: de map neemt het al mee
+            val bronnen = opdracht.bronnen.filter { pad -> opdracht.bronnen.none { it != pad && pad.ligtIn(it) } }.map(::File)
             for (bron in bronnen) if (isZelfdeOfEronder(doelMap, bron)) throw Weigering("${bron.name} kan niet in zichzelf.")
             val teDoen = if (opdracht.soort == Soort.VERPLAATS) bronnen.filterNot { zelfde(it.absoluteFile.parentFile, doelMap) } else bronnen
             if (teDoen.isEmpty()) throw Weigering("Dit staat al in ${doelMap.name}.")
@@ -97,6 +101,7 @@ class PlanMaker(private val opslagen: Opslagen, private val vrij: (File) -> Long
         }
 
         private fun verwerk(bron: File, naar: File, zelfdeOpslag: Boolean) {
+            if (gestopt()) throw java.util.concurrent.CancellationException("gestopt")
             val a = attributen(bron) ?: return
             val bezet = namenIn(naar)[NaamRegels.sleutel(bron.name)]
             if (bezet == null) return nieuw(bron, a, File(naar, bron.name), zelfdeOpslag)
@@ -125,7 +130,11 @@ class PlanMaker(private val opslagen: Opslagen, private val vrij: (File) -> Long
                     val naam = NaamRegels.genummerd(bron.name, a.isDirectory) { it in namenIn(naar) }
                     nieuw(bron, a, File(naar, naam), zelfdeOpslag)
                 }
-                Keuze.OVERSCHRIJVEN -> bestand(bron, a, daar, zelfdeOpslag, vervangt = true)
+                Keuze.OVERSCHRIJVEN -> {
+                    bestand(bron, a, daar, zelfdeOpslag, vervangt = true)
+                    // een tweede bron met deze naam mag de eerste niet ook overschrijven
+                    namenIn(naar)[NaamRegels.sleutel(daar.name)] = Bezet(null)
+                }
             }
         }
 
@@ -151,7 +160,7 @@ class PlanMaker(private val opslagen: Opslagen, private val vrij: (File) -> Long
                 if (a.size() > doelOpslag.maxBestand) throw Weigering("${bron.name} is te groot voor deze USB-stick (hooguit 4 GB per bestand).")
                 bytes += a.size()
             }
-            handelingen += Handeling.Bestand(bron, doel, a.size(), hernoemen, vervangt)
+            handelingen += Handeling.Bestand(bron, doel, hernoemen, vervangt)
         }
 
         private fun controleerNaam(doel: File) {

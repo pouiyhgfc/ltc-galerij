@@ -32,7 +32,12 @@ class Uitvoerder(
         val geraakt = LinkedHashSet<File>()
         var gelukt = 0
         var einde: String? = null
-        logboek.begin(plan.opdracht)
+        logboek.begin(
+            plan.opdracht,
+            plan.handelingen.withIndex().mapNotNull { (nummer, stap) ->
+                (stap as? Handeling.Bestand)?.takeIf { !it.hernoemen }?.let { it.bron to kopieerder.tijdelijkPad(it.doel.absoluteFile.parentFile, id, nummer) }
+            },
+        )
         for ((nummer, stap) in plan.handelingen.withIndex()) {
             if (gestopt()) {
                 einde = GESTOPT
@@ -42,6 +47,8 @@ class Uitvoerder(
                 when (stap) {
                     is Handeling.MaakMap -> {
                         if (!stap.doel.isDirectory && !stap.doel.mkdir()) throw IOException("De map kan niet gemaakt worden")
+                        // een nieuwe map moet zelf ook vaststaan vóór er een origineel weg mag
+                        if (verplaats && plan.andereOpslag) syncMap(stap.doel.absoluteFile.parentFile)
                         geraakt += stap.doel
                     }
                     is Handeling.HernoemGeheel -> {
@@ -56,7 +63,7 @@ class Uitvoerder(
                         if (stap.hernoemen) {
                             zetNeer(stap.bron, stap, id)
                         } else {
-                            kopieer(stap, nummer, plan, verplaats, bytesKlaar, gestopt)
+                            kopieer(stap, nummer, plan, verplaats, geraakt, bytesKlaar, gestopt)
                         }
                         if (verplaats) geraakt += stap.bron
                         geraakt += stap.doel
@@ -76,19 +83,19 @@ class Uitvoerder(
                     is Handeling.RuimLegeMap -> stap.bron
                 }
                 mislukt += waarover to uitleg(fout)
-                einde = waaromStoppen(fout, doelMap)
+                einde = waaromStoppen(fout, doelMap, plan.opdracht.bronnen)
                 if (einde != null) break
             }
         }
-        logboek.klaar(id)
+        // is de opslag weg, dan ruimt het herstel op zodra hij terug is
+        if (einde != OPSLAG_WEG) logboek.klaar(id)
         return Verslag(gelukt, plan.overgeslagen, mislukt, einde, geraakt)
     }
 
-    private fun kopieer(stap: Handeling.Bestand, nummer: Int, plan: Plan, verplaats: Boolean, bytesKlaar: (Long) -> Unit, gestopt: () -> Boolean) {
+    private fun kopieer(stap: Handeling.Bestand, nummer: Int, plan: Plan, verplaats: Boolean, geraakt: MutableSet<File>, bytesKlaar: (Long) -> Unit, gestopt: () -> Boolean) {
         val id = plan.opdracht.id
         val map = stap.doel.absoluteFile.parentFile
         val tijdelijk = kopieerder.tijdelijkPad(map, id, nummer)
-        logboek.tijdelijk(id, stap.bron, tijdelijk)
         val stand = kopieerder.schrijf(stap.bron, tijdelijk, plan.andereOpslag, bytesKlaar, gestopt)
         try {
             zetNeer(tijdelijk, stap, id)
@@ -96,6 +103,7 @@ class Uitvoerder(
             tijdelijk.delete()
             throw fout
         }
+        geraakt += stap.doel
         if (!verplaats) return
         // pas als de kopie zeker staat, mag de bron weg
         if (!syncMap(map)) throw IOException("Gekopieerd, maar het origineel blijft staan: deze opslag kan niet bevestigen dat de kopie bewaard is")
@@ -119,9 +127,9 @@ class Uitvoerder(
         opStap(Stap.HERNOEMD)
     }
 
-    private fun waaromStoppen(fout: IOException, doelMap: File): String? = when {
+    private fun waaromStoppen(fout: IOException, doelMap: File, bronnen: List<String>): String? = when {
         fout.isVol() -> "De opslag is vol."
-        opslagen.van(doelMap)?.wortel?.isDirectory != true || !doelMap.isDirectory -> "De opslag is er niet meer."
+        !doelMap.isDirectory || (bronnen.map { opslagen.van(File(it)) } + opslagen.van(doelMap)).toSet().any { it?.wortel?.isDirectory != true } -> OPSLAG_WEG
         else -> null
     }
 
@@ -135,6 +143,7 @@ class Uitvoerder(
 
     private companion object {
         const val GESTOPT = "Gestopt."
+        const val OPSLAG_WEG = "De opslag is er niet meer."
     }
 }
 

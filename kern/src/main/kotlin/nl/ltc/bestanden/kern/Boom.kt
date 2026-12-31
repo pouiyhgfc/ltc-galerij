@@ -68,12 +68,12 @@ class Boom(private val lezer: MapLezer, weergave: Weergave = Weergave()) {
         publiceer()
     }
 
-    /** Dicht wordt open, open wordt de huidige map, en de huidige map gaat dicht. */
-    suspend fun tik(pad: String) {
+    /** Een dichte map gaat open en een open map gaat dicht. Met [eerstKiezen] wordt een open map eerst de huidige. */
+    suspend fun tik(pad: String, eerstKiezen: Boolean = false) {
         val moetLezen = synchronized(slot) {
             when {
                 pad !in open -> true
-                pad != huidig -> { huidig = pad; publiceer(); false }
+                eerstKiezen && pad != huidig -> { huidig = pad; publiceer(); false }
                 else -> { sluit(pad); publiceer(); false }
             }
         }
@@ -161,12 +161,10 @@ class Boom(private val lezer: MapLezer, weergave: Weergave = Weergave()) {
     }
 
     private fun kinderen(map: String, diepte: Int, naar: MutableList<BoomRij>) {
-        val items = when (val wat = inhoud[map]) {
-            is MapInhoud.Goed -> wat.items
-            MapInhoud.GeenToegang -> return melding(map, "Geen toegang", diepte, naar)
-            else -> return
-        }
-        if (items.isEmpty()) return melding(map, "Lege map", diepte, naar)
+        val wat = inhoud[map]
+        if (wat == MapInhoud.GeenToegang) return melding(map, "Geen toegang", diepte, naar)
+        val items = (wat as? MapInhoud.Goed ?: return).items
+        if (items.isEmpty()) return melding(map, if (wat.verborgen == 0) "Lege map" else "Alleen verborgen bestanden", diepte, naar)
         for (item in items) {
             val isOpen = item.isMap && item.pad in open
             naar += BoomRij(

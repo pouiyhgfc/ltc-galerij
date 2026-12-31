@@ -55,6 +55,7 @@ import nl.ltc.bestanden.R
 import nl.ltc.bestanden.kern.RijSoort
 import nl.ltc.bestanden.kern.Soort
 import nl.ltc.bestanden.openen.deelBestanden
+import nl.ltc.bestanden.openen.openBestand
 import nl.ltc.bestanden.ui.mappen.MappenScherm
 import nl.ltc.bestanden.ui.theme.LtcKleuren
 import nl.ltc.bestanden.ui.vensters.FavorietenScherm
@@ -177,6 +178,7 @@ private fun KeuzeBalk(model: AppModel) = Balk {
             )
             if (paden.size == 1) keuze("Hernoemen") { model.venster = Venster.Hernoem(paden.single()) }
             if (alleenBestanden) keuze("Delen") { context.deelBestanden(paden) }
+            if (alleenBestanden && paden.size == 1) keuze("Openen met") { context.openBestand(paden.single(), kies = true) }
             if (paden.size == 1 && !alleenBestanden) {
                 keuze(if (paden.single() in model.favorieten) "Uit favorieten" else "Bij favorieten") {
                     model.wisselFavoriet(paden.single())
@@ -275,7 +277,7 @@ private fun HerstelRegel(model: AppModel) {
     val open by model.motor.teHerstellen.collectAsStateWithLifecycle()
     if (open.isEmpty()) return
     val dubbel = open.sumOf { it.dubbel.size }
-    val enig = open.sumOf { it.enigExemplaar.size }
+    val gered = open.flatMap { it.gered }
     Column(
         verticalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier.fillMaxWidth().background(LtcKleuren.vlak4, RoundedCornerShape(18.dp)).padding(18.dp),
@@ -284,7 +286,7 @@ private fun HerstelRegel(model: AppModel) {
         Uitleg(
             listOfNotNull(
                 if (dubbel > 0) "${aantalTekst(dubbel)} staat nu op allebei de plekken. Er is niets kwijt." else null,
-                if (enig > 0) "${aantalTekst(enig)} is alleen nog als tijdelijk bestand bewaard." else null,
+                if (gered.isNotEmpty()) "Van ${aantalTekst(gered.size)} was het origineel weg. De kopie heet nu ${gered.first().name} en kan onvolledig zijn." else null,
             ).joinToString(" "),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

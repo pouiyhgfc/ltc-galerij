@@ -39,12 +39,13 @@ private fun mime(naam: String): String = when (val e = extensie(naam)) {
 
 private fun Context.adres(pad: String): Uri = FileProvider.getUriForFile(this, "$packageName.bestanden", File(pad))
 
-fun Context.openBestand(pad: String) {
+/** [kies]: altijd vragen met welke app. */
+fun Context.openBestand(pad: String, kies: Boolean = false) {
     val vraag = Intent(Intent.ACTION_VIEW)
         .setDataAndType(adres(pad), mime(pad))
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
     try {
-        startActivity(vraag)
+        startActivity(if (kies) Intent.createChooser(vraag, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) else vraag)
     } catch (_: ActivityNotFoundException) {
         Toast.makeText(this, "Je hebt geen app die dit kan openen", Toast.LENGTH_SHORT).show()
     }

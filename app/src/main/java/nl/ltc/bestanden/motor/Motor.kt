@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import nl.ltc.bestanden.kern.BestaatAlFout
@@ -29,6 +30,7 @@ import nl.ltc.bestanden.kern.Logboek
 import nl.ltc.bestanden.kern.NaamRegels
 import nl.ltc.bestanden.kern.Opdracht
 import nl.ltc.bestanden.kern.Opslagen
+import nl.ltc.bestanden.kern.Plan
 import nl.ltc.bestanden.kern.PlanMaker
 import nl.ltc.bestanden.kern.PlanUitkomst
 import nl.ltc.bestanden.kern.PrulItem
@@ -90,9 +92,8 @@ class Motor(private val context: Context, private val opslagen: Opslagen) {
     /** Bij het openen van de app, vóór er iets anders kan beginnen. */
     fun begin() = werk.launch {
         val verslagen = herstel.voerUit()
-        val terug = verslagen.flatMap { it.teruggezet }
-        if (terug.isNotEmpty()) meld(terug)
-        _herstel.value = verslagen.filter { it.dubbel.isNotEmpty() || it.enigExemplaar.isNotEmpty() }
+        meld(verslagen.filter { !it.wacht }.flatMap { it.geraakt })
+        _herstel.value = verslagen.filter { it.dubbel.isNotEmpty() || it.gered.isNotEmpty() }
     }
 
     fun rondHerstelAf(keuze: DubbelKeuze) = werk.launch {
@@ -102,15 +103,16 @@ class Motor(private val context: Context, private val opslagen: Opslagen) {
         meld(open.flatMap { v -> v.dubbel.flatMap { listOf(it.first, it.second) } })
     }
 
-    suspend fun verken(opdracht: Opdracht): Verkenning = withContext(Dispatchers.IO) { planMaker.verken(opdracht) }
+    suspend fun verken(opdracht: Opdracht): Verkenning = withContext(Dispatchers.IO) { planMaker.verken(opdracht) { !isActive } }
 
-    fun start(opdracht: Opdracht, keuzes: Map<Conflict, Keuze>) = werk.launch {
+    /** [kant]: het plan, als dat er al ligt. */
+    fun start(opdracht: Opdracht, keuzes: Map<Conflict, Keuze>, kant: Plan? = null) = werk.launch {
         stop = false
         val doel = File(opdracht.doelMap).name
         val verplaats = opdracht.soort == Soort.VERPLAATS
         _bezig.value = Bezig("${if (verplaats) "Verplaatsen" else "Kopiëren"} naar $doel")
         try {
-            val plan = when (val uitkomst = planMaker.maak(opdracht, keuzes)) {
+            val plan = kant ?: when (val uitkomst = planMaker.maak(opdracht, keuzes)) {
                 is PlanUitkomst.Geweigerd -> return@launch zeg(uitkomst.uitleg)
                 is PlanUitkomst.Goed -> uitkomst.plan
             }

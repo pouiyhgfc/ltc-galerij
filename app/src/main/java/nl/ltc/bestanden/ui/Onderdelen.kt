@@ -8,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -75,7 +76,7 @@ fun Knop(@DrawableRes icoon: Int, naam: String, onClick: () -> Unit, kleur: Colo
 
 /** Een heel scherm over de tabs heen. */
 @Composable
-fun VolScherm(titel: String, onTerug: () -> Unit, knoppen: @Composable RowScope.() -> Unit = {}, inhoud: @Composable () -> Unit) {
+fun VolScherm(titel: String, onTerug: () -> Unit, knoppen: @Composable RowScope.() -> Unit = {}, inhoud: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxSize().background(LtcKleuren.vlak0).navigationBarsPadding()) {
         Kop(titel, onTerug, knoppen)
         inhoud()

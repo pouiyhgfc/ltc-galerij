@@ -51,7 +51,7 @@ Dunne letters; een sleepbalk aan de zijkant die per ongeluk beweegt (GAL, 29 dec
 | Navigatie | eigen tabwissel in één scherm | Navigation Compose | vier tabs en een paar vensters; scheelt een bibliotheek |
 | Instellingen en favorieten | `SharedPreferences` | DataStore, Room | een handvol waarden |
 | Achtergrond | voorgronddienst `dataSync` | WorkManager, `mediaProcessing` | past bij kopiëren; limiet 6 uur per dag |
-| Echt niet-overschrijven in één stap (`renameat2`) | nu niet | klein stukje C++ (zoals TW) | winst is een fractie van een seconde risico; kost NDK. Heroverwegen als het ooit misgaat |
+| Echt niet-overschrijven in één stap | nu niet | `renameat2` | Android weigert dat op de telefoonopslag (FuseDaemon, `do_rename`). Alternatief zonder C++: de naam eerst bezetten met `createNewFile`; kan na uitval een leeg bestand achterlaten |
 
 ## 6. Skills en hulpmiddelen
 Nuttig en gebruikt: `referenties-eerst`, `vergelijk-eerst`, `taken-verdelen`, `superpowers:test-driven-development`, `superpowers:systematic-debugging`, `superpowers:verification-before-completion`.
@@ -59,5 +59,10 @@ Later: `buitenstaander-test` (vóór delen met vrienden), `code-onderhoud` (na d
 Ontbreekt nog: een vaste werkwijze voor schermtests op een Android in de cloud (staat nu los in branches van GAL). Kandidaat voor een eigen skill als het hier werkt.
 Ontbreekt in de werkomgeving: Android SDK (bouwen gaat via GitHub Actions), een eigen repo (kan Claude niet aanmaken), toegang tot zijn telefoon.
 
-## 7. Niet bewezen
+## 7. Gevonden door de controle-agent, nagespeeld en hersteld
+Twee bronnen met dezelfde naam overschreven elkaar bij "overschrijven". Logboek ging dicht als de stick eruit was. Een gered tijdelijk bestand bleef onzichtbaar. Eén bestand op slot blokkeerde het hele herstel. Gelukte kopie werd niet gemeld aan andere apps als het vervolg mislukte. "Lege map" bij alleen verborgen bestanden. Map en inhoud allebei gekozen gaf dubbel werk. Tekens als `:` mogen op de telefoon ook niet. Elke logregel apart bewaren kostte onnodig tijd. Kijken in de prullenbak maakte op elke stick een map aan.
+Gevonden door de proef op echte FAT: alleen hoofdletters wijzigen deed niets, zonder fout.
+Bewust zo gelaten: verplaatste foto's krijgen in MediaStore een nieuw nummer, dus LTC Galerij bekijkt ze opnieuw voor het zoeken. Zonder de vlag is kopiëren van veel kleine bestanden een paar keer trager.
+
+## 8. Niet bewezen
 Stroomuitval en een losgetrokken stick; gedrag van HyperOS; snelheid op zijn toestel; of `fsync` op een map op een USB-stick werkt.

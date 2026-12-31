@@ -55,17 +55,21 @@ class LezenTest {
         assertEquals(listOf("0Telefoon", "1a", "2b", "3c.txt", "1z.txt"), rijen())
         assertEquals(File(map, "a/b").path, boom.staat.value.huidigeMap)
 
-        // een open map die niet de huidige is, wordt eerst de huidige en blijft open
-        boom.tik(File(map, "a").path)
+        // bij het kiezen van een doelmap wordt een open map eerst de huidige en blijft hij open
+        boom.tik(File(map, "a").path, eerstKiezen = true)
         assertEquals(5, rijen().size)
         assertEquals(File(map, "a").path, boom.staat.value.huidigeMap)
 
         // andere app gooit de huidige map weg
-        boom.tik(File(map, "a/b").path)
+        boom.tik(File(map, "a/b").path, eerstKiezen = true)
         File(map, "a/b").deleteRecursively()
         boom.ververs()
         assertEquals(listOf("0Telefoon", "1a", "2Lege map", "1z.txt"), rijen())
         assertEquals(File(map, "a").path, boom.staat.value.huidigeMap)
+
+        File(map, "a/.geheim").maak("x")
+        boom.ververs()
+        assertEquals("Alleen verborgen bestanden", boom.staat.value.rijen[2].naam)
 
         assertTrue(boom.terug())
         assertEquals(listOf("0Telefoon", "1a", "1z.txt"), rijen())
@@ -90,9 +94,9 @@ class LezenTest {
     }
 
     @Test fun naamRegels() {
-        for (slecht in listOf("", " ", ".", "..", "a/b", "é".repeat(128), PRULLENBAK_MAP)) assertNotNull(slecht, NaamRegels.fout(slecht, false))
-        for (goed in listOf("foto 😀.jpg", "a:b.txt", "é".repeat(127))) assertNull(goed, NaamRegels.fout(goed, false))
-        assertNotNull(NaamRegels.fout("a:b.txt", true))
+        for (slecht in listOf("", " ", ".", "..", "a/b", "é".repeat(128), PRULLENBAK_MAP, "a:b.txt", "wat?")) assertNotNull(slecht, NaamRegels.fout(slecht, false))
+        for (goed in listOf("foto 😀.jpg", "punt.", "é".repeat(127))) assertNull(goed, NaamRegels.fout(goed, false))
+        assertNotNull(NaamRegels.fout("punt.", true))
         fun nr(naam: String, isMap: Boolean, vararg bezet: String) =
             NaamRegels.genummerd(naam, isMap) { it in bezet.map(NaamRegels::sleutel) }
         assertEquals("a (2).txt", nr("a.txt", false, "A.TXT"))

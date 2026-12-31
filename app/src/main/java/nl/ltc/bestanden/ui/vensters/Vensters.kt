@@ -144,7 +144,7 @@ private fun DoelScherm(model: AppModel, venster: Venster.Doel, sluit: () -> Unit
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(if (rij.huidig) LtcKleuren.vlak3 else Color.Transparent)
-                        .clickable { scope.launch { boom.tik(rij.pad) } }
+                        .clickable { scope.launch { boom.tik(rij.pad, eerstKiezen = true) } }
                         .heightIn(min = 50.dp)
                         .padding(start = 16.dp + 18.dp * rij.diepte, end = 14.dp),
                 ) {

@@ -206,7 +206,7 @@ private fun PaneelLijst(model: AppModel, paneel: Paneel, lijst: LazyListState, m
     val staat by paneel.boom.staat.collectAsStateWithLifecycle()
     ToonGeopendeMap(paneel, lijst)
 
-    val onTik = remember(model, paneel) { { rij: BoomRij -> model.wordActief(paneel.nummer); model.tik(rij, context::openBestand) } }
+    val onTik = remember(model, paneel) { { rij: BoomRij -> model.wordActief(paneel.nummer); model.tik(rij) { pad -> context.openBestand(pad) } } }
     val onKies = remember(model, paneel) {
         { rij: BoomRij ->
             tril.performHapticFeedback(HapticFeedbackType.LongPress)

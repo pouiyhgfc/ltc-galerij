@@ -26,7 +26,8 @@ data class Weergave(
 )
 
 sealed interface MapInhoud {
-    data class Goed(val items: List<Item>) : MapInhoud
+    /** [verborgen]: hoeveel er is weggelaten omdat de naam met een punt begint. */
+    data class Goed(val items: List<Item>, val verborgen: Int = 0) : MapInhoud
     data object GeenToegang : MapInhoud
     data object Weg : MapInhoud
 }
@@ -39,14 +40,15 @@ class MapLezer {
     fun lees(map: File, weergave: Weergave = Weergave()): MapInhoud {
         val namen = map.list()
             ?: return if (Files.notExists(map.toPath())) MapInhoud.Weg else MapInhoud.GeenToegang
-        val zichtbaar = namen.filter { !isEigenBestand(it) && (weergave.metVerborgen || !it.startsWith('.')) }
+        val alles = namen.filterNot(::isEigenBestand)
+        val zichtbaar = if (weergave.metVerborgen) alles else alles.filterNot { it.startsWith('.') }
         val items = arrayOfNulls<Item>(zichtbaar.size)
         val reeks = IntStream.range(0, zichtbaar.size)
         // het opslagproces beantwoordt meerdere vragen tegelijk; bij een kleine map kost verdelen meer dan het oplevert
         (if (zichtbaar.size >= VEEL) reeks.parallel() else reeks).forEach { i ->
             items[i] = item(File(map, zichtbaar[i]))
         }
-        return MapInhoud.Goed(items.filterNotNull().sortedWith(vergelijker(weergave)))
+        return MapInhoud.Goed(items.filterNotNull().sortedWith(vergelijker(weergave)), alles.size - zichtbaar.size)
     }
 
     companion object {

@@ -67,10 +67,10 @@ class UitvalTest {
         }
         toets("vlak na de uitval")
         val herstel = Herstel(o.logboek, o.prullenbak, o.opslagen)
-        val eerste = herstel.voerUit()
+        herstel.voerUit()
         toets("na herstel")
         val rommel = (o.a.walkTopDown() + o.b!!.walkTopDown()).filter { it.name.startsWith(TIJDELIJK_BEGIN) }.toList()
-        assertEquals("$wat: rommel", eerste.flatMap { it.enigExemplaar }, rommel)
+        assertEquals("$wat: rommel", emptyList<File>(), rommel)
         val stand = o.a.foto() to o.b.foto()
         herstel.voerUit()
         assertEquals("$wat: twee keer herstellen verandert iets", stand, o.a.foto() to o.b.foto())
@@ -149,6 +149,39 @@ class UitvalTest {
         val v = o.doe(Soort.VERPLAATS, listOf(x), stick, Uitvoerder(o.logboek, o.prullenbak, o.opslagen, syncMap = { false }))
         assertEquals(1, v.mislukt.size)
         assertTrue(x.exists()); assertEquals("x", File(stick, "x").readText())
+        // andere apps moeten de kopie wel te zien krijgen
+        assertTrue(File(stick, "x") in v.geraakt)
+    }
+
+    /** De stick eruit midden in een opdracht en later weer erin. */
+    @Test fun stickEruitEnWeerErin() {
+        for (stap in listOf(Stap.TMP_HALF, Stap.OUD_IN_PRULLENBAK)) {
+            leegStick()
+            val s = File(stick, "stick").apply { mkdir() }
+            val weg = File(stick, "weg")
+            val o = Omgeving(proefMap(), s, bFat = true)
+            val bron = File(o.a, "x").maak("").apply { writeBytes(ByteArray(3_000_000) { 1 }) }
+            File(s, "x").maak("oud")
+            val u = Uitvoerder(o.logboek, o.prullenbak, o.opslagen, opStap = { if (it == stap) check(s.renameTo(weg)) })
+            val v = o.doe(Soort.VERPLAATS, listOf(bron), s, u) { Keuze.OVERSCHRIJVEN }
+            assertEquals("De opslag is er niet meer.", v.gestopt)
+            assertTrue(Herstel(o.logboek, o.prullenbak, o.opslagen).voerUit().single().wacht)
+            check(weg.renameTo(s))
+            Herstel(o.logboek, o.prullenbak, o.opslagen).voerUit()
+            assertTrue(bron.exists()); assertEquals("oud", File(s, "x").readText())
+            assertTrue(s.list()!!.none { it.startsWith(TIJDELIJK_BEGIN) }); assertTrue(o.logboek.open().isEmpty())
+        }
+    }
+
+    @Test fun bronStickEruit() {
+        leegStick()
+        val s = File(stick, "stick").apply { mkdir() }
+        val o = Omgeving(s, proefMap())
+        repeat(50) { File(s, "m/f$it").maak("x") }
+        var n = 0
+        val u = Uitvoerder(o.logboek, o.prullenbak, o.opslagen, opStap = { if (it == Stap.HERNOEMD && ++n == 3) s.renameTo(File(stick, "weg")) })
+        val v = o.doe(Soort.KOPIEER, listOf(File(s, "m")), o.b!!, u)
+        assertEquals("De opslag is er niet meer.", v.gestopt); assertEquals(1, v.mislukt.size)
     }
 
     @Test fun bronVerandertVlakVoorHetWissen() {
@@ -174,12 +207,11 @@ class UitvalTest {
         leegStick()
         val o = Omgeving(proefMap(), stick, bFat = true)
         val opdracht = Opdracht.nieuw(Soort.VERPLAATS, listOf(File(o.a, "x").maak("x").path), stick.path)
-        o.logboek.begin(opdracht)
         val tmp = File(stick, "$TIJDELIJK_BEGIN${opdracht.id}-0").maak("half")
-        o.logboek.tijdelijk(opdracht.id, File(o.a, "x"), tmp)
+        o.logboek.begin(opdracht, listOf(File(o.a, "x") to tmp))
         val herstel = Herstel(o.logboek, o.prullenbak, o.opslagen)
         o.opslagen.haalWeg(o.opslagB!!)
-        assertTrue(herstel.voerUit().single().wachtOpOpslag)
+        assertTrue(herstel.voerUit().single().wacht)
         assertTrue(tmp.exists()); assertEquals(1, o.logboek.open().size)
     }
 

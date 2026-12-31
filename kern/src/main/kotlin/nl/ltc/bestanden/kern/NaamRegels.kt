@@ -4,7 +4,8 @@ import java.util.Locale
 
 object NaamRegels {
     private const val MAX_BYTES = 255
-    private const val FAT_VERBODEN = "\\:*?\"<>|"
+    /** Ook op de telefoon zelf: Android weigert deze tekens op gedeelde opslag. */
+    private const val VERBODEN = "\\:*?\"<>|"
 
     /** Uitleg wat er mis is met een naam, of null als hij goed is. */
     fun fout(naam: String, opFat: Boolean): String? = when {
@@ -13,7 +14,7 @@ object NaamRegels {
         '/' in naam || '\u0000' in naam -> "Een naam mag geen / bevatten."
         isEigenBestand(naam) -> "Deze naam gebruikt de app zelf."
         naam.toByteArray().size > MAX_BYTES -> "Deze naam is te lang."
-        opFat && naam.any { it in FAT_VERBODEN || it < ' ' } -> "Op een USB-stick mag een naam geen $FAT_VERBODEN bevatten."
+        naam.any { it in VERBODEN || it < ' ' } -> "Een naam mag geen $VERBODEN bevatten."
         opFat && (naam.endsWith('.') || naam.endsWith(' ')) -> "Op een USB-stick mag een naam niet eindigen op een punt of spatie."
         else -> null
     }
