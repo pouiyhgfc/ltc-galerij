@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="nl.ltc.bestanden.kern.LezenTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-31T14:25:44.823Z" hostname="runnervmtxfie" time="0.706">
+  <properties/>
+  <testcase name="naamRegels" classname="nl.ltc.bestanden.kern.LezenTest" time="0.033"/>
+  <testcase name="wegEnGeenToegang" classname="nl.ltc.bestanden.kern.LezenTest" time="0.002"/>
+  <testcase name="zoekenEnRuimte" classname="nl.ltc.bestanden.kern.LezenTest" time="0.222"/>
+  <testcase name="boomOpenDichtEnVerversen" classname="nl.ltc.bestanden.kern.LezenTest" time="0.015"/>
+  <testcase name="boomToontDiepeMapEnOnthoudt" classname="nl.ltc.bestanden.kern.LezenTest" time="0.004"/>
+  <testcase name="verborgenEnEigenBestanden" classname="nl.ltc.bestanden.kern.LezenTest" time="0.001"/>
+  <testcase name="tienduizendBestanden" classname="nl.ltc.bestanden.kern.LezenTest" time="0.421"/>
+  <testcase name="mappenEerstEnGetallenOpWaarde" classname="nl.ltc.bestanden.kern.LezenTest" time="0.002"/>
+  <system-out><![CDATA[10.000 bestanden gelezen en gesorteerd in 144 ms
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

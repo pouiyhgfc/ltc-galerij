@@ -1,0 +1,146 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.9.4/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :kern:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :kern:compileKotlin UP-TO-DATE
+> Task :kern:compileJava NO-SOURCE
+> Task :kern:processResources NO-SOURCE
+> Task :kern:classes UP-TO-DATE
+> Task :kern:jar UP-TO-DATE
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preReleaseBuild UP-TO-DATE
+> Task :app:generateReleaseBuildConfig
+> Task :app:generateReleaseResources
+> Task :app:packageReleaseResources
+> Task :app:processReleaseNavigationResources
+> Task :app:javaPreCompileRelease
+> Task :app:extractProguardFiles
+> Task :app:extractDeepLinksRelease
+> Task :app:parseReleaseLocalResources
+
+> Task :app:processReleaseMainManifest
+/home/runner/work/ltc-galerij/ltc-galerij/app/src/main/AndroidManifest.xml:14:5-87 Warning:
+	uses-permission#android.permission.INTERNET was tagged at AndroidManifest.xml:14 to remove other declarations but no other declaration present
+/home/runner/work/ltc-galerij/ltc-galerij/app/src/main/AndroidManifest.xml:15:5-99 Warning:
+	uses-permission#android.permission.ACCESS_NETWORK_STATE was tagged at AndroidManifest.xml:15 to remove other declarations but no other declaration present
+
+> Task :app:mergeReleaseJniLibFolders
+> Task :app:generateReleaseRFile
+> Task :app:mergeReleaseNativeLibs
+
+> Task :app:stripReleaseDebugSymbols
+Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so. Run with --info option to learn more.
+
+> Task :app:extractReleaseNativeSymbolTables
+> Task :app:mergeReleaseNativeDebugMetadata NO-SOURCE
+> Task :app:checkReleaseDuplicateClasses
+> Task :app:mergeReleaseArtProfile
+> Task :app:checkReleaseAarMetadata
+> Task :app:mapReleaseSourceSetPaths
+> Task :app:compileReleaseNavigationResources
+> Task :app:mergeReleaseResources
+> Task :app:createReleaseCompatibleScreenManifests
+> Task :app:processReleaseManifest
+> Task :app:processReleaseManifestForPackage
+> Task :app:processReleaseResources
+> Task :app:mergeReleaseStartupProfile
+> Task :app:generateReleaseAssets UP-TO-DATE
+> Task :app:mergeReleaseAssets
+> Task :app:compressReleaseAssets
+> Task :app:extractReleaseVersionControlInfo
+> Task :app:collectReleaseDependencies
+> Task :app:sdkReleaseDependencyData
+> Task :app:validateSigningRelease
+> Task :app:writeReleaseAppMetadata
+> Task :app:writeReleaseSigningConfigVersions
+
+> Task :app:compileReleaseKotlin
+w: file:///home/runner/work/ltc-galerij/ltc-galerij/app/src/main/java/nl/ltc/bestanden/motor/OpdrachtDienst.kt:90:13 Unused return value of 'runCatching'.
+
+> Task :app:compileReleaseJavaWithJavac
+> Task :app:generateReleaseLintReportModel
+> Task :app:expandReleaseArtProfileWildcards
+> Task :app:mergeReleaseGeneratedProguardFiles
+> Task :app:compressReleaseJavaRes
+> Task :app:mergeReleaseJavaResource
+> Task :app:lintAnalyzeRelease
+> Task :app:minifyReleaseWithR8
+
+> Task :app:lintReportRelease
+Wrote HTML report to file:///home/runner/work/ltc-galerij/ltc-galerij/app/build/reports/lint-results-release.html
+Wrote SARIF report to file:///home/runner/work/ltc-galerij/ltc-galerij/app/build/reports/lint-results-release.sarif
+Lint found 1 error, 9 warnings and 2 hints. First failure:
+/home/runner/work/ltc-galerij/ltc-galerij/app/src/main/java/nl/ltc/bestanden/ui/vensters/Tabs.kt:125: Error: StateFlow.value should not be called within composition [StateFlowValueCalledInComposition from androidx.compose.runtime]
+This issue has been automatically fixed.
+    val map = model.paneel.boom.staat.value.huidigeMap
+                                      ~~~~~
+
+
+> Task :app:lintRelease FAILED
+Lint found 1 error, 9 warnings, 2 hints. First failure:
+
+/home/runner/work/ltc-galerij/ltc-galerij/app/src/main/java/nl/ltc/bestanden/ui/vensters/Tabs.kt:125: Error: StateFlow.value should not be called within composition [StateFlowValueCalledInComposition from androidx.compose.runtime]
+    val map = model.paneel.boom.staat.value.huidigeMap
+                                      ~~~~~
+
+   Explanation for issues of type "StateFlowValueCalledInComposition":
+   Calling StateFlow.value within composition will not observe changes to the
+   StateFlow, so changes might not be reflected within the composition.
+   Instead you should use stateFlow.collectAsState() to observe changes to the
+   StateFlow, and recompose when it changes.
+
+   Vendor: Jetpack Compose
+   Identifier: androidx.compose.runtime
+   Feedback: https://issuetracker.google.com/issues/new?component=612128
+
+
+The full lint text report is located at:
+  /home/runner/work/ltc-galerij/ltc-galerij/app/build/intermediates/lint_intermediate_text_report/release/lintReportRelease/lint-results-release.txt
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1798727183944.json
+
+[Incubating] Problems report is available at: file:///home/runner/work/ltc-galerij/ltc-galerij/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:lintRelease' (registered by plugin 'com.android.internal.application').
+> Lint found errors in the project; aborting build.
+  
+  Fix the issues identified by lint, or create a baseline to see only new errors.
+  To create a baseline, run `gradlew updateLintBaseline` after adding the following to the module's build.gradle file:
+  ```
+  android {
+      lint {
+          baseline = file("lint-baseline.xml")
+      }
+  }
+  ```
+  For more details, see https://developer.android.com/studio/write/lint#snapshot
+  
+  Lint found 1 error, 9 warnings, 2 hints. First failure:
+  
+  /home/runner/work/ltc-galerij/ltc-galerij/app/src/main/java/nl/ltc/bestanden/ui/vensters/Tabs.kt:125: Error: StateFlow.value should not be called within composition [StateFlowValueCalledInComposition from androidx.compose.runtime]
+      val map = model.paneel.boom.staat.value.huidigeMap
+                                        ~~~~~
+  
+     Explanation for issues of type "StateFlowValueCalledInComposition":
+     Calling StateFlow.value within composition will not observe changes to the
+     StateFlow, so changes might not be reflected within the composition.
+     Instead you should use stateFlow.collectAsState() to observe changes to the
+     StateFlow, and recompose when it changes.
+  
+     Vendor: Jetpack Compose
+     Identifier: androidx.compose.runtime
+     Feedback: https://issuetracker.google.com/issues/new?component=612128
+  
+  
+  The full lint text report is located at:
+    /home/runner/work/ltc-galerij/ltc-galerij/app/build/intermediates/lint_intermediate_text_report/release/lintReportRelease/lint-results-release.txt
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+> Get more help at https://help.gradle.org.
+
+BUILD FAILED in 3m 37s
+46 actionable tasks: 44 executed, 2 up-to-date

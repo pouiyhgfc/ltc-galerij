@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="nl.ltc.bestanden.kern.proef.UitvalTest" tests="9" skipped="0" failures="0" errors="0" timestamp="2026-12-31T14:25:46.743Z" hostname="runnervmtxfie" time="32.33">
+  <properties/>
+  <testcase name="andereHoofdletters" classname="nl.ltc.bestanden.kern.proef.UitvalTest" time="0.094"/>
+  <testcase name="afgebrokenOpWillekeurigMoment" classname="nl.ltc.bestanden.kern.proef.UitvalTest" time="23.078"/>
+  <testcase name="herstelWachtOpDeStick" classname="nl.ltc.bestanden.kern.proef.UitvalTest" time="0.009"/>
+  <testcase name="bronStickEruit" classname="nl.ltc.bestanden.kern.proef.UitvalTest" time="0.013"/>
+  <testcase name="stickEruitEnWeerErin" classname="nl.ltc.bestanden.kern.proef.UitvalTest" time="0.146"/>
+  <testcase name="bronVerandertVlakVoorHetWissen" classname="nl.ltc.bestanden.kern.proef.UitvalTest" time="0.011"/>
+  <testcase name="volleOpslag" classname="nl.ltc.bestanden.kern.proef.UitvalTest" time="0.806"/>
+  <testcase name="andereOpslagEnGeenBevestiging" classname="nl.ltc.bestanden.kern.proef.UitvalTest" time="0.013"/>
+  <testcase name="afgebrokenBijElkeStap" classname="nl.ltc.bestanden.kern.proef.UitvalTest" time="8.151"/>
+  <system-out><![CDATA[Willekeur met LTC_ZAAD=281343481075
+Op een willekeurig moment afgebroken: 50 van 50 keer halverwege, 0 bestanden kwijt
+Bij elke stap afgebroken: 26 keer, 0 bestanden kwijt
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
