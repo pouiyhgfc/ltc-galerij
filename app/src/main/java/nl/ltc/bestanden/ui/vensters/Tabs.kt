@@ -45,6 +45,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -122,7 +123,8 @@ fun ZoekScherm(model: AppModel) {
     val raak = remember { mutableStateListOf<Item>() }
     var bezig by remember { mutableStateOf(false) }
     var gezocht by rememberSaveable { mutableStateOf("") }
-    val map = model.paneel.boom.staat.value.huidigeMap
+    val staat by model.paneel.boom.staat.collectAsStateWithLifecycle()
+    val map = staat.huidigeMap
 
     LaunchedEffect(Unit) { if (tekst.isEmpty()) focus.requestFocus() }
     LaunchedEffect(tekst, overal) {

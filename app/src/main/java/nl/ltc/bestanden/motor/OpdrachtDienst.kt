@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.IBinder
 import android.os.PowerManager
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -87,7 +88,11 @@ class OpdrachtDienst : Service() {
             context.getSystemService(NotificationManager::class.java)
                 .createNotificationChannel(NotificationChannel(KANAAL, "Kopiëren en verplaatsen", NotificationManager.IMPORTANCE_LOW))
             // staat de app net op de achtergrond, dan mag dit niet; de opdracht gaat dan gewoon door zonder dienst
-            runCatching { ContextCompat.startForegroundService(context, Intent(context, OpdrachtDienst::class.java)) }
+            try {
+                ContextCompat.startForegroundService(context, Intent(context, OpdrachtDienst::class.java))
+            } catch (fout: IllegalStateException) {
+                Log.w("LTC", "geen dienst", fout)
+            }
         }
     }
 }
