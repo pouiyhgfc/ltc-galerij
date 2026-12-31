@@ -148,7 +148,7 @@ class PlanMaker(private val opslagen: Opslagen, private val vrij: (File) -> Long
         private fun bestand(bron: File, a: BasicFileAttributes, doel: File, zelfdeOpslag: Boolean, vervangt: Boolean) {
             val hernoemen = opdracht.soort == Soort.VERPLAATS && zelfdeOpslag
             if (!hernoemen) {
-                if (doelOpslag.isFat && a.size() >= FAT_MAX) throw Weigering("${bron.name} is te groot voor deze USB-stick (hooguit 4 GB per bestand).")
+                if (a.size() > doelOpslag.maxBestand) throw Weigering("${bron.name} is te groot voor deze USB-stick (hooguit 4 GB per bestand).")
                 bytes += a.size()
             }
             handelingen += Handeling.Bestand(bron, doel, a.size(), hernoemen, vervangt)
@@ -190,6 +190,5 @@ class PlanMaker(private val opslagen: Opslagen, private val vrij: (File) -> Long
 
     private companion object {
         const val MARGE = 64L shl 20
-        const val FAT_MAX = (4L shl 30) - 1
     }
 }

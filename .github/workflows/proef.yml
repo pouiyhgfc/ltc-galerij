@@ -1,0 +1,67 @@
+name: Bestanden proef
+# Tests, bouwen en een echte Android in de cloud. De uitslag, de schermbeelden en de APK komen op de branch bestanden-uitslag.
+on:
+  push:
+    branches: [ "bestanden-proef" ]
+permissions:
+  contents: write
+concurrency:
+  group: bestanden-proef
+  cancel-in-progress: true
+env:
+  GRADLE_VERSIE: "9.9.4"
+jobs:
+  proef:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "${{ env.GRADLE_VERSIE }}" }
+      - name: Kern testen, ook met een echte FAT-schijf
+        shell: bash
+        run: |
+          mkdir -p uitslag; set -o pipefail
+          truncate -s 48M /tmp/fat.img; mkfs.vfat -F 32 /tmp/fat.img > /dev/null; mkdir -p /tmp/stick
+          sudo mount -o loop,uid=$(id -u),utf8 /tmp/fat.img /tmp/stick
+          export LTC_PROEFOPSLAG=/tmp/stick
+          gradle --no-daemon :kern:test :kern:proefTest --continue 2>&1 | tee uitslag/kern.log | tail -60 || echo kernfout=1 >> "$GITHUB_ENV"
+          mkdir -p uitslag/kern; cp kern/build/test-results/*/*.xml uitslag/kern/ || true
+      - name: App bouwen
+        shell: bash
+        env: { LTC_BUILD_NUMBER: "${{ github.run_number }}" }
+        run: |
+          set -o pipefail
+          gradle --no-daemon :app:lintRelease :app:assembleRelease 2>&1 | tee uitslag/bouw.log | tail -40 || echo mislukt=1 >> "$GITHUB_ENV"
+          cp app/build/outputs/apk/release/app-release.apk uitslag/LTC-Bestanden.apk || true
+          cp app/build/reports/lint-results-release.txt uitslag/ 2>/dev/null || true
+          m=$(find app/build/intermediates/merged_manifest* -name AndroidManifest.xml | head -1); hulp/controleer-rechten.sh "$m" 2>&1 | tee uitslag/rechten.txt || true
+      - name: KVM
+        if: env.mislukt != '1'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          pip install -q pillow
+      - name: Android
+        if: env.mislukt != '1'
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 4096M
+          disk-size: 6144M
+          emulator-boot-timeout: 400
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: python3 proef/scherm.py 2>&1 | tee uitslag/scherm.txt
+      - name: Uitslag wegzetten
+        if: always()
+        run: |
+          cp -r uitslag /tmp/uit; cd /tmp/uit; git init -q -b bestanden-uitslag
+          echo "${{ github.sha }} kernfout=${kernfout:-0} mislukt=${mislukt:-0}" > klaar.txt; git add -A -f
+          git -c user.name=bot -c user.email=bot@localhost commit -qm "Uitslag ${{ github.sha }}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" bestanden-uitslag

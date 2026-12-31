@@ -127,6 +127,7 @@ class Uitvoerder(
 
     private fun uitleg(fout: IOException): String = when {
         fout.isVol() -> "De opslag is vol"
+        "EFBIG" in fout.message.orEmpty() || "File too large" in fout.message.orEmpty() -> "Te groot voor deze USB-stick (hooguit 4 GB per bestand)"
         fout is java.nio.file.NoSuchFileException || fout is java.io.FileNotFoundException -> "Niet gevonden of geen toegang"
         fout is java.nio.file.AccessDeniedException -> "Geen toegang"
         else -> fout.message ?: "Onbekende fout"

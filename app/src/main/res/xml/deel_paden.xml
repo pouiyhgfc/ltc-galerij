@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Alle opslag; een andere app krijgt per keer toegang tot alleen het bestand dat je opent of deelt. -->
+<paths>
+    <root-path name="opslag" path="storage/" />
+</paths>

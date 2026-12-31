@@ -11,3 +11,5 @@ captures/
 *.keystore
 key.properties
 
+__pycache__/
+uitslag/

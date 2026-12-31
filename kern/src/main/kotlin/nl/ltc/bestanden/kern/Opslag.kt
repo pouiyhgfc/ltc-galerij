@@ -7,7 +7,10 @@ data class Opslag(
     val id: String,
     val naam: String,
     val wortel: File,
+    /** Namen met tekens als : en ? mogen hier niet. */
     val isFat: Boolean = false,
+    /** Grootste bestand dat past, als dat bekend is. */
+    val maxBestand: Long = Long.MAX_VALUE,
     val verwijderbaar: Boolean = false,
 )
 
