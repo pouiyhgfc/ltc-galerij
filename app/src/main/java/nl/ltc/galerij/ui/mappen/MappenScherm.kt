@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -39,6 +40,8 @@ import nl.ltc.galerij.index.HOOFDVOLUME
 import nl.ltc.galerij.index.MapInfo
 import nl.ltc.galerij.index.MediaStoreLezer
 import nl.ltc.galerij.miniatuur.omslag
+import nl.ltc.galerij.ui.alles.MetSchuifbalk
+import nl.ltc.galerij.ui.alles.rememberSchuifbaar
 import nl.ltc.galerij.ui.theme.LtcKleuren
 
 /** Alle mappen onder elkaar, de map met de nieuwste foto bovenaan. Ook die van WhatsApp en andere apps. */
@@ -67,20 +70,24 @@ fun MappenScherm(onMap: (String) -> Unit, onPrullenbak: () -> Unit) {
         value = withContext(Dispatchers.IO) { MediaStoreLezer(context).prullenbak().size }
     }
 
-    LazyColumn(
-        contentPadding = PaddingValues(bottom = 16.dp),
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        items(
-            items = lijst,
-            key = { it.pad },
-            contentType = { "map" },
-        ) { mapInfo ->
-            val onClick = remember(mapInfo.pad, onMap) { { onMap(mapInfo.pad) } }
-            MapRij(mapInfo = mapInfo, onClick = onClick)
-        }
-        item(key = "prullenbak", contentType = "prullenbak") {
-            PrullenbakRij(aantal = inPrullenbak, onClick = onPrullenbak)
+    val lijstStaat = rememberLazyListState()
+    MetSchuifbalk(rememberSchuifbaar(lijstStaat), label = { "" }) {
+        LazyColumn(
+            state = lijstStaat,
+            contentPadding = PaddingValues(bottom = 16.dp),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            items(
+                items = lijst,
+                key = { it.pad },
+                contentType = { "map" },
+            ) { mapInfo ->
+                val onClick = remember(mapInfo.pad, onMap) { { onMap(mapInfo.pad) } }
+                MapRij(mapInfo = mapInfo, onClick = onClick)
+            }
+            item(key = "prullenbak", contentType = "prullenbak") {
+                PrullenbakRij(aantal = inPrullenbak, onClick = onPrullenbak)
+            }
         }
     }
 }
