@@ -21,6 +21,7 @@ class MainActivity : ComponentActivity() {
             setSingletonImageLoaderFactory { context -> maakImageLoader(context) }
             LtcTheme {
                 LtcApp()
+                intent.getStringExtra("proef")?.let { VerplaatsProef(it) }
             }
         }
     }

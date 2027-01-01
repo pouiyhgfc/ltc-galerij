@@ -107,17 +107,23 @@ def beweeg(soort, x, y): sh('shell','input','motionevent',soort,str(int(x*b)),st
 
 
 
-print('sms', sh('shell','cmd package resolve-activity --brief -a android.intent.action.SENDTO -d sms:0612345678', ok=False))
-op('Alles', 2)
-for k_ in range(6): veeg(.4,.3,.4,.8,120,.2)
-open_foto('IMG_3-raket.jpg', 3) if zoek1('IMG_3-raket.jpg') else open_foto(cellen()[1], 3)
-foto('knop'); p = zoek('Kopiëren'); print('knop', p); tik(*p, .6); foto('gekopieerd'); print(teksten()[:12]); time.sleep(2.5); foto('na-vinkje')
-print('klembord', sh('shell','dumpsys clipboard', ok=False)[:900])
-sh('shell','am','start','-a','android.intent.action.SENDTO','-d','sms:0612345678'); time.sleep(8); foto('berichten'); print(teksten()[:25])
 
-p = zoek('Text message'); tik(*p, 3); foto('veld'); print(teksten()[:40])
-for poging in range(3):
-    p = zoek('Text message') or p; sh('shell','input','swipe',*(str(int(v)) for v in (p[0],p[1],p[0]+1,p[1])),'900'); time.sleep(1.5); foto(f'menu{poging}'); k_ = zoek1('Paste'); print('plakken', k_)
-    if k_: tik(*k_, 4); foto('geplakt'); print(teksten()[:30]); break
-u_ = sh('shell','dumpsys activity permissions', ok=False); print(u_[:3500])
+sh('shell','mkdir -p /sdcard/Download /sdcard/Movies; cp /sdcard/DCIM/Camera/IMG_2-mens.jpg /sdcard/Download/down.jpg; mkdir -p /sdcard/Pictures/Fotobibliotheek/2026/Bots; cp /sdcard/DCIM/Camera/IMG_3-raket.jpg /sdcard/Pictures/Fotobibliotheek/2026/Bots/IMG_4-voertuig.jpg')
+sh('shell','content','call','--uri','content://media','--method','scan_volume','--arg','external_primary'); time.sleep(6)
+def staat(): return sh('shell','find /sdcard/DCIM /sdcard/Pictures /sdcard/Download /sdcard/Android/media -type f | while read f; do echo "$(stat -c "%s %Y" "$f") $(sha256sum "$f" | cut -c1-10) $f"; done', ok=False)
+def proef(naam, zoek, naar, w=9):
+    v = set(staat().splitlines()); sh('logcat','-c'); sh('shell','am','force-stop','nl.ltc.galerij')
+    sh('shell', f"am start -W -n nl.ltc.galerij/.MainActivity --es proef '{zoek}|{naar}'"); time.sleep(w); foto(naam); print('######', naam)
+    print(sh('shell','logcat -d -s LtcProef:I', ok=False)[-3500:]); n = set(staat().splitlines()); print('WEG'); print('\n'.join(sorted(v-n)[:6])); print('BIJ'); print('\n'.join(sorted(n-v)[:6]))
+T = 'Pictures/Fotobibliotheek/2026/Barbecue/'
+proef('een', 'Camera/IMG_2-mens.jpg', T)
+proef('video', 'Camera/VID_z-film', T)
+proef('botsing', 'Camera/IMG_4-voertuig.jpg', 'Pictures/Fotobibliotheek/2026/Bots/')
+proef('whatsapp', 'WhatsApp Images/IMG-20261223-WA0005', T)
+proef('download', 'Download/down', T)
+proef('vreemde-naam', 'Camera/IMG_1-kop', "Pictures/Fotobibliotheek/2026/Oud & Nieuw é 'n/")
+proef('terug', 'Barbecue/IMG_2-mens', 'DCIM/Camera/')
+proef('veel', 'Camera/IMG_2026', T, 15)
+sh('shell','cmd','appops','set','nl.ltc.galerij','MANAGE_MEDIA','deny'); proef('zonder-recht', 'Fotobibliotheek/2026/Japan/', T)
+print(sh('shell','ls -la /sdcard/Pictures/Fotobibliotheek/2026 /sdcard/Pictures/Fotobibliotheek/2026/Bots', ok=False))
 print('CRASH', sh('logcat','-b','crash','-d')[-3000:]); print(sh('shell','logcat -d -s LtcDubbel')[-1500:])
