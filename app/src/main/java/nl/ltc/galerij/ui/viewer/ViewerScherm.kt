@@ -459,7 +459,7 @@ fun ViewerScherm(
     }
 }
 
-/** Terug met de dag, de tijd en de map. */
+/** Terug met de dag, de tijd en de map, en rechts bij een foto de knop om hem te kopiëren. */
 @Composable
 private fun BovenBalk(item: MediaItem?, onTerug: () -> Unit, modifier: Modifier = Modifier) {
     Row(
@@ -469,7 +469,7 @@ private fun BovenBalk(item: MediaItem?, onTerug: () -> Unit, modifier: Modifier 
             .background(LtcKleuren.vlak0.copy(alpha = 0.6f))
             .statusBarsPadding()
             .height(64.dp)
-            .padding(start = 6.dp, end = 16.dp),
+            .padding(horizontal = 6.dp),
     ) {
         IconButton(onClick = onTerug) {
             Icon(
@@ -480,7 +480,11 @@ private fun BovenBalk(item: MediaItem?, onTerug: () -> Unit, modifier: Modifier 
         }
         if (item != null) {
             val zone = item.opnameZone()
-            Column(modifier = Modifier.padding(start = 6.dp)) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 6.dp),
+            ) {
                 Text(
                     text = dagTekst(item.effectiefMomentUtc, zone, LocalDate.now().year),
                     style = MaterialTheme.typography.titleMedium,
@@ -496,6 +500,7 @@ private fun BovenBalk(item: MediaItem?, onTerug: () -> Unit, modifier: Modifier 
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            if (!item.isVideo) KopieerKnop(item)
         }
     }
 }
