@@ -47,6 +47,7 @@ import nl.ltc.galerij.ui.alles.rememberSchuifbaar
 import nl.ltc.galerij.ui.alles.toonFoto
 import nl.ltc.galerij.ui.mappen.MapTegel
 import nl.ltc.galerij.ui.mappen.formatteerAantal
+import nl.ltc.galerij.ui.Keuze
 import nl.ltc.galerij.ui.theme.LtcKleuren
 
 @Composable
@@ -56,6 +57,9 @@ fun StructuurScherm(
     onMap: (String) -> Unit,
     onKruimel: (String) -> Unit,
     onOpen: (pad: String, id: Long) -> Unit,
+    keuze: Keuze = Keuze.LEEG,
+    onKies: (id: Long) -> Unit = {},
+    onBeginKeuze: (id: Long) -> Unit = {},
 ) {
     val viewModel: StructuurViewModel = viewModel()
     val boom by viewModel.boom.collectAsState()
@@ -191,9 +195,18 @@ fun StructuurScherm(
                 when (val rij = rijen[index]) {
                     is TijdlijnRij.Kop -> MaandKop(rij.jaar, rij.maand)
                     is TijdlijnRij.Foto -> {
+                        val id = rij.item.id
+                        val gekozen = id in keuze
+                        val actief = keuze.actief
+                        val onFotoClick = remember(pad, id, actief, onOpen, onKies) {
+                            { if (actief) onKies(id) else onOpen(pad, id) }
+                        }
+                        val onFotoLangKlik = remember(id, onBeginKeuze) { { onBeginKeuze(id) } }
                         MiniatuurCel(
                             item = rij.item,
-                            onClick = { onOpen(pad, rij.item.id) },
+                            onClick = onFotoClick,
+                            gekozen = gekozen,
+                            onLangKlik = onFotoLangKlik,
                         )
                     }
                     null -> {

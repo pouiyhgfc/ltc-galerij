@@ -41,6 +41,7 @@ import nl.ltc.galerij.index.Indexeerder
 import nl.ltc.galerij.index.opnameZone
 import nl.ltc.galerij.miniatuur.Miniatuur
 import nl.ltc.galerij.miniatuur.VooruitLaden
+import nl.ltc.galerij.ui.Keuze
 import nl.ltc.galerij.ui.theme.LtcKleuren
 import java.time.ZoneId
 
@@ -49,7 +50,13 @@ const val FOTO_KOLOMMEN = 3
 val FOTO_RUIMTE = 3.dp
 
 @Composable
-fun AllesScherm(terugkeer: Terugkeer, onOpen: (id: Long) -> Unit) {
+fun AllesScherm(
+    terugkeer: Terugkeer,
+    onOpen: (id: Long) -> Unit,
+    keuze: Keuze = Keuze.LEEG,
+    onKies: (id: Long) -> Unit = {},
+    onBeginKeuze: (id: Long) -> Unit = {},
+) {
     val viewModel: AllesViewModel = viewModel()
     val items = viewModel.rijen.collectAsLazyPagingItems()
     val gridState = rememberLazyGridState()
@@ -106,10 +113,18 @@ fun AllesScherm(terugkeer: Terugkeer, onOpen: (id: Long) -> Unit) {
                 when (val rij = items[index]) {
                     is TijdlijnRij.Kop -> MaandKop(rij.jaar, rij.maand)
                     is TijdlijnRij.Foto -> {
-                        val onFotoClick = remember(rij.item.id, onOpen) { { onOpen(rij.item.id) } }
+                        val id = rij.item.id
+                        val gekozen = id in keuze
+                        val actief = keuze.actief
+                        val onFotoClick = remember(id, actief, onOpen, onKies) {
+                            { if (actief) onKies(id) else onOpen(id) }
+                        }
+                        val onFotoLangKlik = remember(id, onBeginKeuze) { { onBeginKeuze(id) } }
                         MiniatuurCel(
                             item = rij.item,
                             onClick = onFotoClick,
+                            gekozen = gekozen,
+                            onLangKlik = onFotoLangKlik,
                         )
                     }
                     null -> {

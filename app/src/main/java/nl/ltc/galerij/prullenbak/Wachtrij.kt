@@ -53,7 +53,7 @@ class Wachtrij private constructor(context: Context) {
 
     fun haalTerug(items: List<MediaItem>) {
         scope.launch {
-            slot.withLock { dao.uitWacht(items.map { it.id }) }
+            slot.withLock { items.map { it.id }.chunked(500).forEach { dao.uitWacht(it) } }
             _terug.emit(items)
         }
     }
