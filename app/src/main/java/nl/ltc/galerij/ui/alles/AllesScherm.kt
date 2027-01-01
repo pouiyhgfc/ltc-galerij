@@ -1,56 +1,35 @@
 package nl.ltc.galerij.ui.alles
 
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.paging.LoadState
@@ -58,16 +37,12 @@ import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemContentType
 import androidx.paging.compose.itemKey
-import kotlin.math.abs
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import nl.ltc.galerij.index.Indexeerder
 import nl.ltc.galerij.index.opnameZone
 import nl.ltc.galerij.miniatuur.Miniatuur
 import nl.ltc.galerij.miniatuur.VooruitLaden
 import nl.ltc.galerij.ui.theme.LtcKleuren
 import java.time.ZoneId
-import kotlin.math.roundToInt
 
 /** foto's naast elkaar in Alles, een map en Structuur */
 const val FOTO_KOLOMMEN = 3
@@ -98,16 +73,7 @@ fun AllesScherm(terugkeer: Terugkeer, onOpen: (id: Long) -> Unit) {
     LaunchedEffect(terugkeer) { terugkeer.neem()?.let { gridState.toonFoto(items, it) } }
     VooruitLaden(gridState, items.itemCount) { index -> items.miniatuurOp(index) }
 
-    val scope = rememberCoroutineScope()
-    val sleep = remember { SleepStaat() }
-    val aantal by rememberUpdatedState(items.itemCount)
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .sleepbaar(sleep) { fractie ->
-                if (aantal > 0) scope.launch { gridState.scrollToItem((fractie * (aantal - 1)).roundToInt()) }
-            },
-    ) {
+    MetSchuifbalk(rememberSchuifbaar(gridState), label = { items.labelBijIndex(it, zone) }) {
         LazyVerticalGrid(
             columns = GridCells.Fixed(FOTO_KOLOMMEN),
             state = gridState,
@@ -165,13 +131,6 @@ fun AllesScherm(terugkeer: Terugkeer, onOpen: (id: Long) -> Unit) {
                 zone = zone,
                 modifier = Modifier.align(Alignment.TopCenter),
             )
-            SleepBalk(
-                staat = sleep,
-                items = items,
-                gridState = gridState,
-                zone = zone,
-                modifier = Modifier.align(Alignment.CenterEnd),
-            )
         }
     }
 }
@@ -191,7 +150,7 @@ private fun BovenMaandBalk(
     val bovenGevonden by remember(items, gridState, zone) {
         derivedStateOf {
             if (items.itemCount > 0) {
-                labelBijIndex(items, gridState.firstVisibleItemIndex, zone)
+                items.labelBijIndex(gridState.firstVisibleItemIndex, zone)
             } else {
                 null
             }
@@ -243,170 +202,20 @@ private fun maandOpgemaakt(tekst: String): AnnotatedString = buildAnnotatedStrin
     }
 }
 
-/** Waar de duim van de schuifbalk staat, en of je hem vasthebt. */
-@Stable
-private class SleepStaat {
-    var zichtbaar by mutableStateOf(false)
-    var sleept by mutableStateOf(false)
-    var fractie by mutableFloatStateOf(0f)
-    var trackBoven by mutableFloatStateOf(0f)
-    var trackHoogte by mutableIntStateOf(0)
-    var duimY by mutableIntStateOf(0)
-}
-
-/**
- * Alleen de duim zelf pakt een sleep op, en alleen als hij in beeld is. De rest van de rand hoort gewoon bij de foto's:
- * daar tik en scrol je zoals overal.
- */
-private fun Modifier.sleepbaar(staat: SleepStaat, naar: (Float) -> Unit): Modifier = pointerInput(staat) {
-    val breedte = 40.dp.toPx()
-    val duim = DUIM_HOOGTE.toPx()
-    val speling = 10.dp.toPx()
-    awaitEachGesture {
-        // eerder dan het raster, anders scrolt dat al
-        val eerste = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-        val boven = staat.trackBoven + staat.duimY
-        val raakt = staat.zichtbaar && eerste.position.x > size.width - breedte && eerste.position.y in (boven - speling)..(boven + duim + speling)
-        if (!raakt) return@awaitEachGesture
-        val greep = eerste.position.y - boven
-        try {
-            while (true) {
-                val vinger = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == eerste.id } ?: break
-                if (!vinger.pressed) break
-                if (!staat.sleept && abs(vinger.position.y - eerste.position.y) < viewConfiguration.touchSlop) continue
-                staat.sleept = true
-                vinger.consume()
-                val ruimte = (staat.trackHoogte - duim).coerceAtLeast(1f)
-                staat.fractie = ((vinger.position.y - greep - staat.trackBoven) / ruimte).coerceIn(0f, 1f)
-                naar(staat.fractie)
-            }
-        } finally {
-            staat.sleept = false
-        }
-    }
-}
-
-private val DUIM_HOOGTE = 52.dp
-private const val DUIM_WEG_MS = 1_200L
-
-@Composable
-private fun SleepBalk(
-    staat: SleepStaat,
-    items: LazyPagingItems<TijdlijnRij>,
-    gridState: LazyGridState,
-    zone: ZoneId,
-    modifier: Modifier = Modifier,
-) {
-    val duimHoogtePx = with(LocalDensity.current) { DUIM_HOOGTE.roundToPx() }
-    var laatsteLabel by remember { mutableStateOf("") }
-
-    // alleen tijdens het scrollen in beeld
-    val beweegt = gridState.isScrollInProgress || staat.sleept
-    LaunchedEffect(beweegt) {
-        if (beweegt) {
-            staat.zichtbaar = true
-        } else {
-            delay(DUIM_WEG_MS)
-            staat.zichtbaar = false
-        }
-    }
-    val doorzicht by animateFloatAsState(if (staat.zichtbaar) 1f else 0f, label = "schuifbalk")
-
-    val scrollFractie by remember {
-        derivedStateOf {
-            val aantal = items.itemCount
-            if (aantal <= 1) {
-                0f
-            } else {
-                (gridState.firstVisibleItemIndex.toFloat() / (aantal - 1).toFloat()).coerceIn(0f, 1f)
-            }
-        }
-    }
-    val maxY = (staat.trackHoogte - duimHoogtePx).coerceAtLeast(0)
-    val duimY = ((if (staat.sleept) staat.fractie else scrollFractie) * maxY).roundToInt().coerceIn(0, maxY)
-    SideEffect { staat.duimY = duimY }
-
-    val gevondenLabel by remember(items, gridState, zone) {
-        derivedStateOf {
-            labelBijIndex(
-                items = items,
-                doelIndex = if (staat.sleept && items.itemCount > 0) {
-                    (staat.fractie * (items.itemCount - 1)).roundToInt().coerceIn(0, items.itemCount - 1)
-                } else {
-                    gridState.firstVisibleItemIndex
-                },
-                zone = zone,
-            )
-        }
-    }
-    gevondenLabel?.let { laatsteLabel = it }
-
-    Box(
-        modifier = modifier
-            .fillMaxHeight()
-            .padding(vertical = 8.dp)
-            .onGloballyPositioned { plek ->
-                staat.trackHoogte = plek.size.height
-                staat.trackBoven = plek.positionInParent().y
-            }
-            .graphicsLayer { alpha = doorzicht },
-    ) {
-        if (staat.sleept && laatsteLabel.isNotEmpty()) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(end = 52.dp)
-                    .offset { IntOffset(0, duimY) }
-                    .background(LtcKleuren.vlak3, RoundedCornerShape(18.dp))
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-            ) {
-                Text(
-                    text = laatsteLabel,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = LtcKleuren.tekst,
-                )
-            }
-        }
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .offset { IntOffset(0, duimY) }
-                .width(16.dp)
-                .height(DUIM_HOOGTE),
-        ) {
-            Box(
-                modifier = Modifier
-                    .width(7.dp)
-                    .height(DUIM_HOOGTE)
-                    .background(LtcKleuren.vlak0.copy(alpha = 0.5f), RoundedCornerShape(4.dp))
-                    .padding(1.dp)
-                    .background(
-                        color = if (staat.sleept) LtcKleuren.accent else LtcKleuren.tekst,
-                        shape = RoundedCornerShape(3.dp),
-                    ),
-            )
-        }
-    }
-}
-
-private fun labelBijIndex(
-    items: LazyPagingItems<TijdlijnRij>,
-    doelIndex: Int,
-    zone: ZoneId,
-): String? {
-    val aantal = items.itemCount
+/** De maand bij deze rij, of null als daar nog niets geladen is. */
+fun LazyPagingItems<TijdlijnRij>.labelBijIndex(doelIndex: Int, zone: ZoneId): String? {
+    val aantal = itemCount
     if (aantal <= 0) return null
     val begrensd = doelIndex.coerceIn(0, aantal - 1)
     for (afstand in 0..8) {
         val vooruit = begrensd + afstand
         if (vooruit < aantal) {
-            labelVanRij(items.peek(vooruit), zone)?.let { return it }
+            labelVanRij(peek(vooruit), zone)?.let { return it }
         }
         if (afstand > 0) {
             val achteruit = begrensd - afstand
             if (achteruit >= 0) {
-                labelVanRij(items.peek(achteruit), zone)?.let { return it }
+                labelVanRij(peek(achteruit), zone)?.let { return it }
             }
         }
     }
