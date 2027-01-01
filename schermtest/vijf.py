@@ -106,23 +106,14 @@ def beweeg(soort, x, y): sh('shell','input','motionevent',soort,str(int(x*b)),st
 
 
 
-def oranje(naam):
-    foto(naam); m = Image.open(sorted(glob.glob(UIT+'/*-'+naam+'.png'))[-1]).convert('RGB'); x = int(.987*b)
-    return sum(1 for q in range(int(.13*h), int(.88*h), 4) if (lambda p: p[0] > 190 and 90 < p[1] < 190 and p[2] < 130)(m.getpixel((x, q))))
-def sleep(wat, eind=.8):
-    for start in (.17, .2, .23, .26, .3, .34):
-        for k_ in range(5): veeg(.4,.3,.4,.8,120,.2)
-        time.sleep(1.5); veeg(.4,.6,.4,.5,200,0)
-        sh('shell', ' ; '.join(f'input motionevent {s_} {int(.985*b)} {int(q*h)}' for s_, q in [('DOWN',start),('MOVE',start+.02),('MOVE',.4),('MOVE',.55),('MOVE',.65)]))
-        n_ = oranje(wat+'-sleept'); print('start', start, 'oranje', n_)
-        gepakt = n_ > 15
-        if gepakt: sh('shell', ' ; '.join(f'input motionevent {s_} {int(.985*b)} {int(q*h)}' for s_, q in [('MOVE',.75),('MOVE',.9),('UP',.9)]))
-        else: sh('shell', f'input motionevent UP {int(.985*b)} {int(.65*h)}')
-        time.sleep(.5)
-        if gepakt: foto(wat+'-onderaan'); melding(wat, 'gepakt bij', start, teksten()[-8:]); return
-        for p_ in sorted(glob.glob(UIT+'/*-'+wat+'-sleept.png')): os.remove(p_)
-    melding(wat, 'NIET GEPAKT')
-op('Mappen', 3); foto('mappen'); op('Camera', 3); sleep('map')
-terug(1.5); op('Japan', 3) ; veeg(.4,.6,.4,.5,200,0); foto('kleine-map'); terug(1.5)
-op('Alles', 2); sleep('alles'); op('Structuur', 3); veeg(.4,.6,.4,.5,200,0); foto('structuur')
+
+print('sms', sh('shell','cmd package resolve-activity --brief -a android.intent.action.SENDTO -d sms:0612345678', ok=False))
+op('Alles', 2)
+for k_ in range(6): veeg(.4,.3,.4,.8,120,.2)
+open_foto('IMG_3-raket.jpg', 3) if zoek1('IMG_3-raket.jpg') else open_foto(cellen()[1], 3)
+foto('knop'); p = zoek('Kopiëren'); print('knop', p); tik(*p, .6); foto('gekopieerd'); print(teksten()[:12]); time.sleep(2.5); foto('na-vinkje')
+print('klembord', sh('shell','dumpsys clipboard', ok=False)[:900])
+sh('shell','am','start','-a','android.intent.action.SENDTO','-d','sms:0612345678'); time.sleep(8); foto('berichten'); print(teksten()[:25])
+sh('shell','input','keyevent','279'); time.sleep(3); foto('geplakt'); print('recht', [l.strip() for l in sh('shell','dumpsys activity permissions', ok=False).splitlines() if 'media/external' in l][:8])
+print(sh('shell','logcat -d | grep -iE "LtcKlembord|ClipboardService|SecurityException" | tail -8', ok=False))
 print('CRASH', sh('logcat','-b','crash','-d')[-3000:]); print(sh('shell','logcat -d -s LtcDubbel')[-1500:])
