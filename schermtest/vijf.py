@@ -114,6 +114,10 @@ open_foto('IMG_3-raket.jpg', 3) if zoek1('IMG_3-raket.jpg') else open_foto(celle
 foto('knop'); p = zoek('Kopiëren'); print('knop', p); tik(*p, .6); foto('gekopieerd'); print(teksten()[:12]); time.sleep(2.5); foto('na-vinkje')
 print('klembord', sh('shell','dumpsys clipboard', ok=False)[:900])
 sh('shell','am','start','-a','android.intent.action.SENDTO','-d','sms:0612345678'); time.sleep(8); foto('berichten'); print(teksten()[:25])
-sh('shell','input','keyevent','279'); time.sleep(3); foto('geplakt'); print('recht', [l.strip() for l in sh('shell','dumpsys activity permissions', ok=False).splitlines() if 'media/external' in l][:8])
-print(sh('shell','logcat -d | grep -iE "LtcKlembord|ClipboardService|SecurityException" | tail -8', ok=False))
+
+p = zoek('Text message'); tik(*p, 3); foto('veld'); print(teksten()[:40])
+for poging in range(3):
+    p = zoek('Text message') or p; sh('shell','input','swipe',*(str(int(v)) for v in (p[0],p[1],p[0]+1,p[1])),'900'); time.sleep(1.5); foto(f'menu{poging}'); k_ = zoek1('Paste'); print('plakken', k_)
+    if k_: tik(*k_, 4); foto('geplakt'); print(teksten()[:30]); break
+u_ = sh('shell','dumpsys activity permissions', ok=False); print(u_[:3500])
 print('CRASH', sh('logcat','-b','crash','-d')[-3000:]); print(sh('shell','logcat -d -s LtcDubbel')[-1500:])
