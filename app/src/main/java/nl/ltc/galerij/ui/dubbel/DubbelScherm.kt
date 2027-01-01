@@ -51,6 +51,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import nl.ltc.galerij.R
 import nl.ltc.galerij.dubbel.DubbelGroep
 import nl.ltc.galerij.dubbel.DubbelVoortgang
+import nl.ltc.galerij.dubbel.mindere
 import nl.ltc.galerij.index.MediaItem
 import nl.ltc.galerij.prullenbak.Wachtrij
 import nl.ltc.galerij.prullenbak.magDirect
@@ -167,7 +168,7 @@ private fun LazyListScope.deel(
 ) {
     if (groepen.isEmpty()) return
     item(key = titel, contentType = "kop") {
-        val alles = groepen.all { groep -> groep.items.count { it.id in weg } == groep.items.size - 1 }
+        val alles = groepen.all { groep -> weg.containsAll(mindere(groep)) }
         Column(modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -217,13 +218,15 @@ private fun Groep(
                 .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 18.dp),
         ) {
-            groep.items.forEach { item -> Kaartje(item = item, gaatWeg = item.id in weg, onTik = { onTik(item.id) }) }
+            groep.items.forEach { item ->
+                Kaartje(item = item, gaatWeg = item.id in weg, toonPlek = !groep.precies, onTik = { onTik(item.id) })
+            }
         }
     }
 }
 
 @Composable
-private fun Kaartje(item: MediaItem, gaatWeg: Boolean, onTik: () -> Unit) {
+private fun Kaartje(item: MediaItem, gaatWeg: Boolean, toonPlek: Boolean, onTik: () -> Unit) {
     Column(
         modifier = Modifier
             .width(132.dp)
@@ -256,6 +259,7 @@ private fun Kaartje(item: MediaItem, gaatWeg: Boolean, onTik: () -> Unit) {
         )
         Regel(item.map.substringAfterLast('/'))
         Regel(listOfNotNull(formatteerAfmetingen(item.breedte, item.hoogte), formatteerGrootte(item.grootte)).joinToString("\n"), regels = 2)
+        if (toonPlek) Regel(if (item.lat != null) "Met plek" else "Zonder plek")
     }
 }
 

@@ -2,7 +2,6 @@ package nl.ltc.galerij.ui.zoek
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,15 +10,10 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.DatePickerDefaults
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.DateRangePicker
-import androidx.compose.material3.DateRangePickerState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -40,10 +34,8 @@ import nl.ltc.galerij.zoek.Periode
 import nl.ltc.galerij.zoek.Soort
 import nl.ltc.galerij.zoek.ZoekVraag
 import nl.ltc.galerij.zoek.leesZoekVraag
-import java.time.Instant
 import java.time.LocalDate
 import java.time.Month
-import java.time.ZoneOffset
 import java.time.format.TextStyle
 import java.util.Locale
 
@@ -84,7 +76,10 @@ internal fun FilterPaneel(filter: Filter, viewModel: ZoekViewModel, onSluit: () 
     var kiesDagen by remember { mutableStateOf(false) }
 
     if (kiesDagen) {
+        val fotoDagen by viewModel.fotoDagen.collectAsState()
         DagenKiezer(
+            begin = keuzes.periode,
+            fotoDagen = fotoDagen,
             onKies = {
                 viewModel.kiesPeriode(it)
                 onSluit()
@@ -201,55 +196,3 @@ private fun Regel(
         }
     }
 }
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun DagenKiezer(onKies: (Periode) -> Unit, onSluit: () -> Unit) {
-    // vast Nederlands, net als de rest van de app
-    val staat = remember { DateRangePickerState(locale = NEDERLANDS) }
-    val van = staat.selectedStartDateMillis
-    val kleuren = DatePickerDefaults.colors(
-        containerColor = LtcKleuren.vlak2,
-        titleContentColor = LtcKleuren.neutraal,
-        headlineContentColor = LtcKleuren.tekst,
-        weekdayContentColor = LtcKleuren.neutraal,
-        subheadContentColor = LtcKleuren.tekst,
-        dayContentColor = LtcKleuren.tekst,
-        todayContentColor = LtcKleuren.accent,
-        todayDateBorderColor = LtcKleuren.accent,
-        selectedDayContainerColor = LtcKleuren.accent,
-        selectedDayContentColor = LtcKleuren.vlak0,
-        dayInSelectionRangeContainerColor = LtcKleuren.accent.copy(alpha = 0.28f),
-        dayInSelectionRangeContentColor = LtcKleuren.tekst,
-    )
-    DatePickerDialog(
-        onDismissRequest = onSluit,
-        colors = kleuren,
-        confirmButton = {
-            TextButton(
-                enabled = van != null,
-                onClick = {
-                    val eerste = dag(van ?: return@TextButton)
-                    onKies(Periode(eerste, staat.selectedEndDateMillis?.let(::dag) ?: eerste))
-                },
-            ) { Text("Zoeken", color = if (van != null) LtcKleuren.accent else LtcKleuren.neutraal) }
-        },
-        dismissButton = {
-            TextButton(onClick = onSluit) { Text("Terug", color = LtcKleuren.tekst) }
-        },
-    ) {
-        Box(modifier = Modifier.weight(1f)) {
-            DateRangePicker(state = staat, showModeToggle = false, title = null, headline = {
-                Text(
-                    text = "Kies de eerste en de laatste dag",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = LtcKleuren.tekst,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
-                )
-            }, colors = kleuren)
-        }
-    }
-}
-
-/** de kiezer werkt met middernacht in UTC */
-private fun dag(millis: Long): LocalDate = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate()

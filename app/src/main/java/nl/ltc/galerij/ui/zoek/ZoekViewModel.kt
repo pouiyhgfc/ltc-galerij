@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import nl.ltc.galerij.index.IndexDatabase
 import nl.ltc.galerij.index.MapInfo
+import nl.ltc.galerij.tijd.parseZoneId
 import nl.ltc.galerij.ui.kaart.LandGroep
 import nl.ltc.galerij.ui.kaart.LandZoeker
 import nl.ltc.galerij.ui.kaart.groepeerLanden
@@ -38,7 +39,9 @@ import nl.ltc.galerij.zoek.Zoeker
 import nl.ltc.galerij.zoek.leesPlaatsen
 import nl.ltc.galerij.zoek.leesZoekVraag
 import nl.ltc.galerij.zoek.normaliseer
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 
 /** Wat er met de knoppen gekozen is; dat gaat voor op wat er getypt is. */
 data class Keuzes(
@@ -81,6 +84,15 @@ class ZoekViewModel(app: Application, savedStateHandle: SavedStateHandle) : Andr
     val landen: StateFlow<List<LandGroep>> = dao.kaartPunten()
         .map { punten -> withContext(Dispatchers.Default) { groepeerLanden(punten, LandZoeker.van(app)::zoek) } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** Hoeveel foto's en video's er per dag zijn, voor de stippen in de kalender. Alleen uitgerekend als die open is. */
+    val fotoDagen: StateFlow<Map<LocalDate, Int>> = dao.aantalItems()
+        .mapLatest {
+            withContext(Dispatchers.Default) {
+                dao.dagTijden().groupingBy { Instant.ofEpochMilli(it.momentUtc).atZone(parseZoneId(it.tijdzoneId) ?: ZoneId.systemDefault()).toLocalDate() }.eachCount()
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     private val plaatsen: StateFlow<Map<String, Plaats>> = dao.kaartPunten()
         .map { punten ->

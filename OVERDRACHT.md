@@ -29,3 +29,10 @@
 - Android leest in video's alleen het `©xyz`-blok van telefooncamera's. Snapchat gebruikt `loci`, de LTC-app op de laptop (ExifTool, Keys) `location.ISO6709`. `tijd/VideoPlek.kt` leest die erbij; op 1709 echte video's gecontroleerd tegen ExifTool, 0 verschillen.
 - `LEESVERSIE` in `Indexeerder`: ophogen als het lezen van plekken beter wordt; dan wordt alles zonder plek één keer opnieuw gelezen.
 - Tijden en plekken lezen gaat door als de app dicht is (`ZoekTaak`), en de kaart zegt hoeveel er nog komt. Een bestand dat even niet te openen is, komt de volgende keer opnieuw aan de beurt.
+
+## Laptop en telefoon controleren elkaar (30 dec 2026)
+- Plan en oorzaken: `docs/superpowers/plans/2026-12-30-laptop-en-telefoon.md`. Laptopkant: `kern/telefoonlijst.py` in ltc-app.
+- `tijd/FotoPlek.kt` leest de plek uit JPEG's waar ExifInterface op vastloopt (piexif zonder "volgende lijst"). `LEESVERSIE` 3: na de update leest de app alles zonder plek één keer opnieuw.
+- De tijdzones (Timeshape) nemen veel geheugen. Past het niet, dan leest de app door zonder: de plek klopt meteen, de tijd volgt een volgende keer. `largeHeap` staat daarom aan.
+- Een bestand openen via `openFileDescriptor`: alleen het `ParcelFileDescriptor` sluiten, nooit ook het kanaal.
+- Workflow Samen (branch `proef-synchroon`) test beide apps samen op een emulator.

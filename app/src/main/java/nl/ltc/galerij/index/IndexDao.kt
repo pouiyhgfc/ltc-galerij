@@ -11,6 +11,9 @@ private const val BLOK = 500 // ruim onder de SQLite-limiet voor parameters
 
 data class MetadataTaak(
     val id: Long,
+    val map: String,
+    val naam: String,
+    val grootte: Long,
     val isVideo: Boolean,
     val mime: String,
     val momentUtc: Long,
@@ -24,6 +27,8 @@ data class MetadataBijwerking(
     val tijdzoneId: String?,
     val lat: Double?,
     val lon: Double?,
+    /** false: de plek klopt al, maar de tijd moet een volgende keer nog */
+    val klaar: Boolean = true,
 )
 
 /** Wat Android aan foto's van WhatsApp, Telegram en LINE doorgeeft. */
@@ -31,6 +36,8 @@ data class AppFotos(
     val aantal: Int,
     val nieuwsteUtc: Long?,
 )
+
+data class DagTijd(val momentUtc: Long, val tijdzoneId: String?)
 
 /** Wat het zoeken van een item moet weten. */
 data class ZoekTaakItem(
@@ -43,6 +50,14 @@ data class ZoekTaakItem(
     /** verandert als er een andere foto onder hetzelfde nummer staat */
     val kenmerk: String get() = "$naam|$grootte"
 }
+
+/** Wat de vergelijking met de laptop nodig heeft. */
+data class BibliotheekItem(
+    val map: String,
+    val naam: String,
+    val grootte: Long,
+    val plek: Boolean,
+)
 
 data class KaartPunt(
     val id: Long,
@@ -82,6 +97,10 @@ abstract class IndexDao {
 
     @Query("SELECT * FROM media WHERE id NOT IN (SELECT id FROM wacht) ORDER BY momentUtc DESC, id DESC")
     abstract suspend fun alleItems(): List<MediaItem>
+
+    /** Zoeken gebruikt de opnametijd als die er al is; de kalender dus ook. */
+    @Query("SELECT COALESCE(opnameMomentUtc, momentUtc) AS momentUtc, tijdzoneId FROM media WHERE id NOT IN (SELECT id FROM wacht)")
+    abstract suspend fun dagTijden(): List<DagTijd>
 
     @Query("SELECT id, naam, grootte, isVideo, duurMs FROM media ORDER BY momentUtc DESC, id DESC")
     abstract suspend fun zoekTaken(): List<ZoekTaakItem>
@@ -139,8 +158,19 @@ abstract class IndexDao {
     @Query("SELECT DISTINCT map FROM media WHERE id IN (:ids)")
     abstract suspend fun mappenVan(ids: List<Long>): List<String>
 
-    @Query("SELECT id, isVideo, mime, momentUtc, generatie FROM media WHERE metadataGelezen = 0 ORDER BY momentUtc DESC, id DESC LIMIT :limiet")
+    @Query("SELECT id, map, naam, grootte, isVideo, mime, momentUtc, generatie FROM media WHERE metadataGelezen = 0 ORDER BY momentUtc DESC, id DESC LIMIT :limiet")
     abstract suspend fun nogTeLezen(limiet: Int): List<MetadataTaak>
+
+    /** Alles in [map] en daaronder; [begin] is [map] met een slash erachter. */
+    @Query("SELECT map, naam, grootte, lat IS NOT NULL AS plek FROM media WHERE map = :map OR substr(map, 1, length(:begin)) = :begin")
+    abstract suspend fun inBibliotheek(map: String, begin: String): List<BibliotheekItem>
+
+    /** Al gelezen, maar zonder plek: misschien weet de laptop hem. */
+    @Query(
+        "SELECT id, map, naam, grootte, isVideo, mime, momentUtc, generatie FROM media " +
+            "WHERE metadataGelezen = 1 AND lat IS NULL AND (map = :map OR substr(map, 1, length(:begin)) = :begin)",
+    )
+    abstract suspend fun gelezenZonderPlek(map: String, begin: String): List<MetadataTaak>
 
     /** Na een verbetering in het lezen: alles zonder plek nog eens bekijken. */
     @Query("UPDATE media SET metadataGelezen = 0 WHERE lat IS NULL")
@@ -149,7 +179,7 @@ abstract class IndexDao {
     /** [generatie]: is het bestand tijdens het lezen veranderd, dan telt dit niet en komt het nog een keer aan de beurt. */
     @Query(
         "UPDATE media SET opnameMomentUtc = :opnameMomentUtc, tijdzoneId = :tijdzoneId, " +
-            "lat = :lat, lon = :lon, metadataGelezen = 1 WHERE id = :id AND generatie = :generatie",
+            "lat = :lat, lon = :lon, metadataGelezen = :klaar WHERE id = :id AND generatie = :generatie",
     )
     abstract suspend fun zetMetadata(
         id: Long,
@@ -158,12 +188,13 @@ abstract class IndexDao {
         tijdzoneId: String?,
         lat: Double?,
         lon: Double?,
+        klaar: Boolean,
     )
 
     @Transaction
     open suspend fun zetMetadataBlok(bijwerkingen: List<MetadataBijwerking>) {
         for (b in bijwerkingen) {
-            zetMetadata(b.id, b.generatie, b.opnameMomentUtc, b.tijdzoneId, b.lat, b.lon)
+            zetMetadata(b.id, b.generatie, b.opnameMomentUtc, b.tijdzoneId, b.lat, b.lon, b.klaar)
         }
     }
 
