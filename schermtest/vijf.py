@@ -105,10 +105,24 @@ melding('precies gelijk volgens sha256: groepen', len(groot()), 'weg', sum(len(v
 def beweeg(soort, x, y): sh('shell','input','motionevent',soort,str(int(x*b)),str(int(y*h)))
 
 
-for n_, start in enumerate((.175, .19, .205)):
-    # klein stukje heen en weer scrollen, dan staat de duim bijna bovenaan in beeld
-    veeg(.4,.6,.4,.5,200,0)
-    sh('shell', ' ; '.join(f'input motionevent {s_} {int(.985*b)} {int(q*h)}' for s_, q in [('DOWN',start),('MOVE',start+.02),('MOVE',.3),('MOVE',.4),('MOVE',.5)])); foto(f'sleept{n_}'); beweeg('UP',.985,.5); time.sleep(.5); print('start', start, 'na slepen', cellen()[:3]); foto(f'na{n_}')
-    for k_ in range(6): veeg(.4,.3,.4,.8,150,.3)
-    time.sleep(1.5)
+
+def oranje(naam):
+    foto(naam); m = Image.open(sorted(glob.glob(UIT+'/*-'+naam+'.png'))[-1]).convert('RGB'); x = int(.987*b)
+    return sum(1 for q in range(int(.13*h), int(.88*h), 4) if (lambda p: p[0] > 190 and 90 < p[1] < 190 and p[2] < 130)(m.getpixel((x, q))))
+def sleep(wat, eind=.8):
+    for start in (.17, .2, .23, .26, .3, .34):
+        for k_ in range(5): veeg(.4,.3,.4,.8,120,.2)
+        time.sleep(1.5); veeg(.4,.6,.4,.5,200,0)
+        sh('shell', ' ; '.join(f'input motionevent {s_} {int(.985*b)} {int(q*h)}' for s_, q in [('DOWN',start),('MOVE',start+.02),('MOVE',.4),('MOVE',.55),('MOVE',.65)]))
+        n_ = oranje(wat+'-sleept'); print('start', start, 'oranje', n_)
+        gepakt = n_ > 15
+        if gepakt: sh('shell', ' ; '.join(f'input motionevent {s_} {int(.985*b)} {int(q*h)}' for s_, q in [('MOVE',.75),('MOVE',.9),('UP',.9)]))
+        else: sh('shell', f'input motionevent UP {int(.985*b)} {int(.65*h)}')
+        time.sleep(.5)
+        if gepakt: foto(wat+'-onderaan'); melding(wat, 'gepakt bij', start, teksten()[-8:]); return
+        for p_ in sorted(glob.glob(UIT+'/*-'+wat+'-sleept.png')): os.remove(p_)
+    melding(wat, 'NIET GEPAKT')
+op('Mappen', 3); foto('mappen'); op('Camera', 3); sleep('map')
+terug(1.5); op('Japan', 3) ; veeg(.4,.6,.4,.5,200,0); foto('kleine-map'); terug(1.5)
+op('Alles', 2); sleep('alles'); op('Structuur', 3); veeg(.4,.6,.4,.5,200,0); foto('structuur')
 print('CRASH', sh('logcat','-b','crash','-d')[-3000:]); print(sh('shell','logcat -d -s LtcDubbel')[-1500:])
