@@ -1,7 +1,8 @@
 name: LTC Galerij bouwen
 
 # - pull request naar main: tests + lint + debug-build (controle, geen release)
-# - push naar main: tests + ondertekende release "LTC Galerij 1.0.N"
+# - push naar main: tests + ondertekende release "LTC Galerij 1.0.N" met update.txt; daarmee zien apps die al ergens staan de update.
+#   Wat er nieuw is staat in docs/nieuw.txt. De tag moet v<versie> zijn en het bestand LTC-Galerij.apk, want zo zoekt de app ze.
 #   vaste downloadlink: https://github.com/pouiyhgfc/ltc-galerij/releases/latest/download/LTC-Galerij.apk
 # - mislukt: de laatste logregels komen in een issue (Claude kan Actions-logs niet lezen)
 
@@ -89,9 +90,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          printf 'Commit: %s\n\nInstalleren: download LTC-Galerij.apk op je telefoon en open hem (update over de vorige versie).\n' "${{ github.sha }}" > notities.md
-          gh release create "app-1.0.${LTC_BUILD_NUMBER}" "uitvoer/LTC-Galerij-1.0.${LTC_BUILD_NUMBER}.apk" uitvoer/LTC-Galerij.apk \
-            --target "${{ github.sha }}" --title "LTC Galerij 1.0.${LTC_BUILD_NUMBER}" --notes-file notities.md --latest
+          set -euo pipefail
+          cp docs/nieuw.txt nieuw.txt
+          # niet bijgewerkt sinds de vorige versie? Dan niet nog eens hetzelfde vertellen.
+          vorig=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .target_commitish || true)
+          oud=$(gh api "repos/$GITHUB_REPOSITORY/contents/docs/nieuw.txt?ref=$vorig" --jq .sha 2>/dev/null || true)
+          if [ "$oud" = "$(git hash-object docs/nieuw.txt)" ]; then echo "- Kleine verbeteringen" > nieuw.txt; fi
+          python3 hulp/maak_update_txt.py uitvoer/LTC-Galerij.apk "$LTC_BUILD_NUMBER" "1.0.${LTC_BUILD_NUMBER}" nieuw.txt > update.txt
+          cat update.txt
+          gh release create "v1.0.${LTC_BUILD_NUMBER}" "uitvoer/LTC-Galerij-1.0.${LTC_BUILD_NUMBER}.apk" uitvoer/LTC-Galerij.apk update.txt \
+            --target "${{ github.sha }}" --title "LTC Galerij 1.0.${LTC_BUILD_NUMBER}" --notes-file nieuw.txt --latest
 
       # openbare downloadpagina: alleen de app en de README, niet de code.
       # Doet niets zolang het geheim LTC_DEEL_TOKEN er niet is.

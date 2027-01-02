@@ -8,7 +8,7 @@
 - **GitHub (openbaar):** https://github.com/pouiyhgfc/ltc-galerij, branch `main`. Dus nooit eigen foto's, namen, plekken of paden in code, tests of schermbeelden.
 - **Downloadlink (altijd de nieuwste):** https://github.com/pouiyhgfc/ltc-galerij/releases/latest/download/LTC-Galerij.apk
 - **Ondertekenen:** de 4 GitHub-geheimen `LTC_STORE_B64`, `LTC_STORE_PASSWORD`, `LTC_KEY_ALIAS`, `LTC_KEY_PASSWORD`. De eigenaar bewaart de sleutel op 2 plekken.
-- **Elke merge op `main` met code gaat meteen naar iedereen** met de downloadlink. Alleen tekst (`docs/`, `.md`) maakt geen nieuwe versie.
+- **Elke merge op `main` met code gaat meteen naar iedereen** met de downloadlink. Alleen tekst (`docs/`, `.md`) maakt geen nieuwe versie. Wie de app al heeft, ziet de update in de app zelf. Zet daarom bij elke merge met code in `docs/nieuw.txt` wat de gebruiker ervan merkt, in een paar korte regels.
 
 ## Rolverdeling
 - **Claude** bouwt, controleert en merget (sinds 23 dec 2026).
@@ -22,6 +22,7 @@ Klaar en uitgebracht:
 - Foto-editor en video-editor, altijd als kopie in `Pictures/LTC Bewerkt`, met Auto volgens het recept van LTC Foto's
 - Verwijderen naar de prullenbak met Terugzetten, dubbele foto's zoeken, foto naar het klembord
 - Meer foto's tegelijk kiezen, delen en verwijderen (#66)
+- Updates in de app: map `updates/`, gelijk aan die in LTC Bestanden en LTC Blokker. Verander je daar iets, doe het dan in alle drie. De app zoekt `update.txt` en `v<versie>/LTC-Galerij.apk` bij de releases; verander die namen nooit. `update-proef.yml` speelt het na op Android 13, 14 en 16.
 
 Nog niet gebouwd: foto's verplaatsen naar mappen en mappen maken. Het ophalen op de laptop moet die verplaatsing dan overnemen; dat deel staat in ltc-app op de branch `fix/vernieuwen-geen-dubbele` (op 2 jan nog niet samengevoegd). Breng het verplaatsen pas uit als dat er ook in zit, anders komen foto's dubbel op de laptop.
 

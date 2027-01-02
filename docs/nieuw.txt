@@ -1,0 +1,2 @@
+- LTC Galerij laat nu zelf zien dat er een nieuwe versie is, en je kunt hem vanuit de app installeren
+- Bovenaan Instellingen staat welke versie je hebt, met een knop om te kijken

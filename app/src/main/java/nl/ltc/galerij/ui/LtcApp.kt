@@ -94,6 +94,8 @@ import nl.ltc.galerij.ui.viewer.ViewerScherm
 import nl.ltc.galerij.ui.zoek.ZoekScherm
 import nl.ltc.galerij.zoek.ZoekIndexeerder
 import nl.ltc.galerij.zoek.ZoekTaak
+import nl.ltc.updates.Taal
+import nl.ltc.updates.UpdateRegel
 
 private const val ROUTE_INSTELLINGEN = "instellingen"
 private const val ROUTE_DUBBEL = "instellingen/dubbel"
@@ -196,28 +198,32 @@ fun LtcApp() {
                     huidigeRoute == ROUTE_DUBBEL -> "Dubbele foto's"
                     else -> null
                 }
-                SchermKop(
-                    titel = when {
-                        isInstellingen -> "Instellingen"
-                        mapNaam != null -> mapNaam
-                        else -> actieveTab?.label ?: Tab.ALLES.label
-                    },
-                    onTerug = if (isInstellingen || mapNaam != null) {
-                        { navController.popBackStack() }
-                    } else {
-                        null
-                    },
-                    onZoek = if (isInstellingen || huidigeRoute == ROUTE_DUBBEL) {
-                        null
-                    } else {
-                        { navController.navigate("${(actieveTab ?: Tab.ALLES).route}/zoek") { launchSingleTop = true } }
-                    },
-                    onInstellingen = if (isInstellingen || huidigeRoute == ROUTE_DUBBEL) {
-                        null
-                    } else {
-                        { navController.navigate(ROUTE_INSTELLINGEN) { launchSingleTop = true } }
-                    },
-                )
+                Column {
+                    SchermKop(
+                        titel = when {
+                            isInstellingen -> "Instellingen"
+                            mapNaam != null -> mapNaam
+                            else -> actieveTab?.label ?: Tab.ALLES.label
+                        },
+                        onTerug = if (isInstellingen || mapNaam != null) {
+                            { navController.popBackStack() }
+                        } else {
+                            null
+                        },
+                        onZoek = if (isInstellingen || huidigeRoute == ROUTE_DUBBEL) {
+                            null
+                        } else {
+                            { navController.navigate("${(actieveTab ?: Tab.ALLES).route}/zoek") { launchSingleTop = true } }
+                        },
+                        onInstellingen = if (isInstellingen || huidigeRoute == ROUTE_DUBBEL) {
+                            null
+                        } else {
+                            { navController.navigate(ROUTE_INSTELLINGEN) { launchSingleTop = true } }
+                        },
+                    )
+                    // alleen op de tabs zelf, niet in een map of bij de instellingen
+                    if (huidigeRoute?.endsWith("/start") == true) UpdateRegel(Taal.NL, Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp))
+                }
             }
         },
         // de viewer en de editor tekenen hem zelf of laten hem weg

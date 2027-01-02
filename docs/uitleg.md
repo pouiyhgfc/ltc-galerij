@@ -25,14 +25,16 @@ Een snelle, rustige fotogalerij voor Android. Je foto's blijven op je telefoon.
 
 ## Bijwerken
 
-De app werkt zichzelf niet bij. Gebruik dezelfde downloadlink en installeer de nieuwe versie over de oude heen; je instellingen en alles wat is ingelezen blijven bewaard.
+Is er een nieuwe versie, dan staat dat boven in de app. Tik op **Bekijk** en dan op **Bijwerken**; je instellingen en alles wat is ingelezen blijven bewaard. De app is ongeveer 300 MB, dus doe het liefst via wifi. Brak het downloaden af, dan gaat hij de volgende keer verder waar hij was.
 
-Wil je vanzelf een seintje bij een nieuwe versie? Voeg deze pagina dan toe in [Obtainium](https://github.com/ImranR98/Obtainium).
+Zelf kijken kan bovenaan **Instellingen**, met **Controleer op updates**. Daar kun je het vanzelf controleren ook uitzetten.
+
+Heb je een versie van vóór januari 2027? Die kan dit nog niet. Gebruik dan nog één keer de downloadlink en installeer over de oude heen.
 
 ## Privacy
 
 - Zoeken en tekst lezen gebeurt helemaal op je telefoon. Er is geen account, geen reclame en geen tracking.
-- Internet wordt alleen gebruikt om de kaart te laden (OpenFreeMap).
+- Internet wordt alleen gebruikt om de kaart te laden (OpenFreeMap) en om te kijken of er een nieuwe versie is (GitHub, één keer per dag).
 - De app wijzigt je foto's nooit; bewerken maakt altijd een kopie. Verwijderen gaat naar de prullenbak van Android en is 30 dagen terug te zetten. Zet je 'Media beheren' aan, dan gaat het met één tik en kun je alles van daarnet 8 seconden lang samen terugzetten; anders vraagt Android elke keer om bevestiging.
 - Dubbele foto's zoek je bij Instellingen. Wat precies gelijk is staat al aangevinkt, wat er alleen op lijkt beslis je zelf; alles gaat eerst naar de prullenbak.
 
