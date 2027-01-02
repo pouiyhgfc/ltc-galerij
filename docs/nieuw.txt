@@ -1,2 +1,1 @@
-- LTC Galerij laat nu zelf zien dat er een nieuwe versie is, en je kunt hem vanuit de app installeren
-- Bovenaan Instellingen staat welke versie je hebt, met een knop om te kijken
+- Gekozen foto's en video's kun je nu verplaatsen naar een map in je Fotobibliotheek, of naar een nieuwe map

@@ -88,10 +88,20 @@ import nl.ltc.galerij.ui.mappen.MappenScherm
 import nl.ltc.galerij.ui.mappen.PrullenbakScherm
 import nl.ltc.galerij.ui.structuur.StructuurScherm
 import nl.ltc.galerij.ui.theme.LtcKleuren
+import nl.ltc.galerij.ui.verplaats.NaarMapScherm
+import nl.ltc.galerij.ui.verplaats.VerplaatsBalk
 import nl.ltc.galerij.ui.viewer.Bron
 import nl.ltc.galerij.ui.viewer.TerugzetBalk
 import nl.ltc.galerij.ui.viewer.ViewerScherm
 import nl.ltc.galerij.ui.zoek.ZoekScherm
+import nl.ltc.galerij.verplaats.MAX_VERPLAATSEN
+import nl.ltc.galerij.verplaats.Overgeslagen
+import nl.ltc.galerij.verplaats.VerplaatstItem
+import nl.ltc.galerij.verplaats.Verplaatser
+import nl.ltc.galerij.verplaats.maakVerplaatsPlan
+import nl.ltc.galerij.verplaats.magVerplaatsen
+import nl.ltc.galerij.verplaats.meldingOvergeslagen
+import nl.ltc.galerij.verplaats.naarRelatiefPad
 import nl.ltc.galerij.zoek.ZoekIndexeerder
 import nl.ltc.galerij.zoek.ZoekTaak
 import nl.ltc.updates.Taal
@@ -100,12 +110,15 @@ import nl.ltc.updates.UpdateRegel
 private const val ROUTE_INSTELLINGEN = "instellingen"
 private const val ROUTE_DUBBEL = "instellingen/dubbel"
 private const val ROUTE_PRULLENBAK = "mappen/prullenbak"
+private const val ROUTE_NAAR_MAP = "naar-map"
 
 /** De editor geeft hiermee aan de viewer door welke kopie net bewaard is. */
 private const val KOPIE = "kopie"
 
 /** Zoveel foto's tegelijk vragen kan Android aan. */
 private const val MEESTE_TEGELIJK = 500
+
+private const val VERPLAATS_BALK_MS = 8_000L
 
 private val KeuzeSaver = Saver<Keuze, LongArray>(
     save = { it.ids.toLongArray() },
@@ -167,6 +180,62 @@ fun LtcApp() {
         }
     }
 
+    val verplaatser = remember(context) { Verplaatser(context) }
+    var teVerplaatsen by rememberSaveable { mutableStateOf(LongArray(0)) }
+    var verplaatsBalk by remember { mutableStateOf<VerplaatsBalkStaat?>(null) }
+    var wachtendVerplaatsen by remember { mutableStateOf<WachtendVerplaatsen?>(null) }
+    val verplaatsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { antwoord ->
+        val opdracht = wachtendVerplaatsen
+        wachtendVerplaatsen = null
+        if (antwoord.resultCode != Activity.RESULT_OK || opdracht == null) {
+            actieBezig = false
+            return@rememberLauncherForActivityResult
+        }
+        scope.launch {
+            try {
+                when (opdracht) {
+                    is WachtendVerplaatsen.Verplaats -> {
+                        val resultaat = verplaatser.voerUit(
+                            opdrachten = opdracht.items.map { it to opdracht.doelMap },
+                            indexeerder = indexeerder,
+                        )
+                        if (resultaat.verplaatst.isNotEmpty()) {
+                            wachtrij.sluitBalk()
+                            verplaatsBalk = VerplaatsBalkStaat(
+                                items = resultaat.verplaatst,
+                                mapNaam = opdracht.doelMap.substringAfterLast('/'),
+                            )
+                        }
+                        meldingOvergeslagen(opdracht.overgeslagen, resultaat.mislukt)?.let { melding ->
+                            Toast.makeText(context, melding, Toast.LENGTH_LONG).show()
+                        }
+                    }
+                    is WachtendVerplaatsen.Terugzetten -> {
+                        val resultaat = verplaatser.voerUit(
+                            opdrachten = opdracht.opdrachten,
+                            indexeerder = indexeerder,
+                        )
+                        meldingOvergeslagen(opdracht.overgeslagen, resultaat.mislukt)?.let { melding ->
+                            Toast.makeText(context, melding, Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }
+            } finally {
+                actieBezig = false
+            }
+        }
+    }
+
+    LaunchedEffect(verplaatsBalk) {
+        if (verplaatsBalk != null) {
+            delay(VERPLAATS_BALK_MS)
+            verplaatsBalk = null
+        }
+    }
+    LaunchedEffect(balk.items.isNotEmpty()) {
+        if (balk.items.isNotEmpty()) verplaatsBalk = null
+    }
+
     val navController = rememberNavController()
     var kaartDoel by remember { mutableStateOf<KaartDoel?>(null) }
     val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -181,6 +250,7 @@ fun LtcApp() {
     val currentDestination = navBackStackEntry?.destination
     val isInstellingen = currentDestination?.route == ROUTE_INSTELLINGEN
     val huidigeRoute = currentDestination?.route
+    val isNaarMap = huidigeRoute == ROUTE_NAAR_MAP
     val isViewer = huidigeRoute?.contains("/viewer") == true || huidigeRoute?.contains("/bewerken") == true
     val isZoeken = huidigeRoute?.contains("/zoek") == true
     val actieveTab = Tab.entries.firstOrNull { tab ->
@@ -190,7 +260,7 @@ fun LtcApp() {
     Scaffold(
         containerColor = LtcKleuren.vlak0,
         topBar = {
-            if (!isViewer && !isZoeken) {
+            if (!isViewer && !isZoeken && !isNaarMap) {
                 val mapNaam = when {
                     huidigeRoute?.startsWith("mappen/map") == true ->
                         navBackStackEntry?.arguments?.getString("pad")?.substringAfterLast('/')
@@ -228,15 +298,71 @@ fun LtcApp() {
         },
         // de viewer en de editor tekenen hem zelf of laten hem weg
         snackbarHost = {
-            if (!isViewer && balk.items.isNotEmpty()) {
+            val huidigeVerplaatsBalk = verplaatsBalk
+            if (!isViewer && !isNaarMap && balk.items.isNotEmpty()) {
                 TerugzetBalk(aantal = balk.items.size, onTerugzetten = zetTerug, modifier = Modifier.padding(bottom = 12.dp))
+            } else if (!isViewer && !isNaarMap && huidigeVerplaatsBalk != null) {
+                val staat = huidigeVerplaatsBalk
+                VerplaatsBalk(
+                    aantal = staat.items.size,
+                    mapNaam = staat.mapNaam,
+                    onTerugzetten = {
+                        verplaatsBalk = null
+                        if (!actieBezig && wachtendVerplaatsen == null) {
+                            actieBezig = true
+                            scope.launch {
+                                try {
+                                    val opdrachten = ArrayList<Pair<MediaItem, String>>()
+                                    val overgeslagen = ArrayList<Overgeslagen>()
+                                    for ((vanMap, groep) in staat.items.groupBy { it.vanMap }) {
+                                        val vanRelatief = naarRelatiefPad(vanMap) ?: continue
+                                        val bestaande = verplaatser.bestaandeNamenInMap(vanRelatief)
+                                        // item.map staat nog op vanMap: zet hem op naarMap voor de plancontrole
+                                        val verplaatsteItems = groep.map { it.item.copy(map = it.naarMap) }
+                                        val plan = maakVerplaatsPlan(verplaatsteItems, vanMap, bestaande)
+                                        plan.teVerplaatsen.forEach { opdrachten += it to vanMap }
+                                        overgeslagen += plan.overgeslagen
+                                    }
+                                    if (opdrachten.isEmpty()) {
+                                        meldingOvergeslagen(overgeslagen)?.let { melding ->
+                                            Toast.makeText(context, melding, Toast.LENGTH_LONG).show()
+                                        }
+                                        actieBezig = false
+                                    } else {
+                                        wachtendVerplaatsen = WachtendVerplaatsen.Terugzetten(opdrachten, overgeslagen)
+                                        try {
+                                            verplaatsLauncher.launch(verplaatser.schrijfVraag(opdrachten.map { it.first }))
+                                        } catch (fout: Exception) {
+                                            wachtendVerplaatsen = null
+                                            actieBezig = false
+                                            Toast.makeText(context, "Terugzetten lukte niet", Toast.LENGTH_LONG).show()
+                                        }
+                                    }
+                                } catch (fout: Exception) {
+                                    wachtendVerplaatsen = null
+                                    actieBezig = false
+                                    Toast.makeText(context, "Terugzetten lukte niet", Toast.LENGTH_LONG).show()
+                                }
+                            }
+                        }
+                    },
+                    modifier = Modifier.padding(bottom = 12.dp),
+                )
             }
         },
         bottomBar = {
-            if (!isViewer && keuze.actief) {
+            if (!isViewer && !isNaarMap && keuze.actief) {
                 KeuzeBalk(
                     aantal = keuze.aantal,
                     onSluit = { keuze = keuze.stop() },
+                    onNaarMap = {
+                        if (!magVerplaatsen(keuze.aantal)) {
+                            Toast.makeText(context, "Hooguit $MAX_VERPLAATSEN tegelijk verplaatsen", Toast.LENGTH_LONG).show()
+                        } else if (!actieBezig && wachtendVerplaatsen == null) {
+                            teVerplaatsen = keuze.ids.toLongArray()
+                            navController.navigate(ROUTE_NAAR_MAP) { launchSingleTop = true }
+                        }
+                    },
                     onDelen = {
                         if (!magDelen(keuze.aantal)) {
                             Toast.makeText(context, "Hooguit $MAX_DELEN tegelijk delen", Toast.LENGTH_LONG).show()
@@ -291,7 +417,7 @@ fun LtcApp() {
                         }
                     },
                 )
-            } else if (!isViewer) {
+            } else if (!isViewer && !isNaarMap) {
                 Column {
                     NavigationBar(containerColor = LtcKleuren.vlak0) {
                         Tab.entries.forEach { tab ->
@@ -345,7 +471,7 @@ fun LtcApp() {
         NavHost(
             navController = navController,
             startDestination = Tab.ALLES.route,
-            modifier = if (isViewer) {
+            modifier = if (isViewer || isNaarMap) {
                 Modifier.fillMaxSize()
             } else {
                 Modifier
@@ -545,6 +671,57 @@ fun LtcApp() {
                     onBekijk = { ids, id -> navController.navigate("alles/viewer?bron=${Bron.Lijst(ids).routeWaarde()}&id=$id") },
                 )
             }
+            composable(ROUTE_NAAR_MAP) {
+                NaarMapScherm(
+                    ids = teVerplaatsen.toList(),
+                    onTerug = {
+                        teVerplaatsen = LongArray(0)
+                        navController.popBackStack()
+                    },
+                    onKiesMap = { doelMap ->
+                        val ids = teVerplaatsen.toSet()
+                        teVerplaatsen = LongArray(0)
+                        navController.popBackStack()
+                        if (ids.isEmpty() || actieBezig || wachtendVerplaatsen != null) return@NaarMapScherm
+                        val doelRelatief = naarRelatiefPad(doelMap) ?: return@NaarMapScherm
+                        actieBezig = true
+                        scope.launch {
+                            try {
+                                val items = laadGekozen(dao, ids)
+                                if (items.isEmpty()) {
+                                    actieBezig = false
+                                    return@launch
+                                }
+                                val bestaande = verplaatser.bestaandeNamenInMap(doelRelatief)
+                                val plan = maakVerplaatsPlan(items, doelMap, bestaande)
+                                if (plan.teVerplaatsen.isEmpty()) {
+                                    meldingOvergeslagen(plan.overgeslagen)?.let { melding ->
+                                        Toast.makeText(context, melding, Toast.LENGTH_LONG).show()
+                                    }
+                                    actieBezig = false
+                                } else {
+                                    wachtendVerplaatsen = WachtendVerplaatsen.Verplaats(
+                                        items = plan.teVerplaatsen,
+                                        doelMap = doelMap,
+                                        overgeslagen = plan.overgeslagen,
+                                    )
+                                    try {
+                                        verplaatsLauncher.launch(verplaatser.schrijfVraag(plan.teVerplaatsen))
+                                    } catch (fout: Exception) {
+                                        wachtendVerplaatsen = null
+                                        actieBezig = false
+                                        Toast.makeText(context, "Verplaatsen lukte niet", Toast.LENGTH_LONG).show()
+                                    }
+                                }
+                            } catch (fout: Exception) {
+                                wachtendVerplaatsen = null
+                                actieBezig = false
+                                Toast.makeText(context, "Verplaatsen lukte niet", Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    },
+                )
+            }
         }
         // na de NavHost, anders gaat de terugknop eerst de map uit in plaats van alleen het kiezen te stoppen
         BackHandler(enabled = keuze.actief) { keuze = keuze.stop() }
@@ -610,3 +787,21 @@ private suspend fun laadGekozen(dao: IndexDao, ids: Set<Long>): List<MediaItem> 
         ids.toList().chunked(500).flatMap { dao.itemsOpIds(it) }
             .sortedWith(compareByDescending<MediaItem> { it.momentUtc }.thenByDescending { it.id })
     }
+
+private data class VerplaatsBalkStaat(
+    val items: List<VerplaatstItem>,
+    val mapNaam: String,
+)
+
+private sealed interface WachtendVerplaatsen {
+    data class Verplaats(
+        val items: List<MediaItem>,
+        val doelMap: String,
+        val overgeslagen: List<Overgeslagen>,
+    ) : WachtendVerplaatsen
+
+    data class Terugzetten(
+        val opdrachten: List<Pair<MediaItem, String>>,
+        val overgeslagen: List<Overgeslagen>,
+    ) : WachtendVerplaatsen
+}
