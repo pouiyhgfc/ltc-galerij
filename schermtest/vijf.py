@@ -39,6 +39,16 @@ sh('push','bots/IMG_4-voertuig.jpg','/sdcard/Pictures/Fotobibliotheek/2026/Bots/
 sh('push','wa_nieuw/IMG-20270102-WA9999.jpg','/data/local/tmp/IMG-20270102-WA9999.jpg')
 sh('shell', f'cp /data/local/tmp/IMG-20270102-WA9999.jpg {W}/IMG-20270102-WA9999.jpg; touch {W}/IMG-20270102-WA9999.jpg')
 
+subprocess.run(['pip','install','-q','piexif']); import piexif
+def met_plek(bron, doel, plek=True):
+    b = open(bron,'rb').read(); ex = {'0th':{271:b'LTC'},'Exif':{36867:b'2026:12:30 10:00:00'},'GPS':{1:b'N',2:((25,1),(2,1),(0,1)),3:b'E',4:((121,1),(31,1),(0,1))} if plek else {}}
+    piexif.insert(piexif.dump(ex), b, 'r.jpg'); sh('shell','mkdir','-p',doel.rsplit('/',1)[0]); sh('push','r.jpg',doel)
+FB = '/sdcard/Pictures/Fotobibliotheek/2026'
+met_plek('schermtest/echt/5-blad.jpg', FB+'/Japan/IMG_5-blad.jpg')                 # R elders
+met_plek('schermtest/echt/3-raket.jpg', FB+'/Bots/IMG_3-raket.jpg')                # R staat al in de doelmap
+met_plek('schermtest/echt/6-dier.jpg', FB+'/Japan/IMG_6-dier.jpg'); met_plek('schermtest/echt/6-dier.jpg', FB+'/Los/IMG_6-dier (1).jpg')   # twee keer R
+met_plek('schermtest/echt/2-mens.jpg', FB+'/Japan/IMG_2-mens.jpg')                 # voor zonder Media beheren
+met_plek('schermtest/echt/2-mens.jpg', '/sdcard/DCIM/Camera/IMG_9-plek.jpg'); met_plek('schermtest/echt/2-mens.jpg', FB+'/Japan/IMG_9-plek.jpg', False)   # alleen het origineel heeft een plek
 sh('shell','content','call','--uri','content://media','--method','scan_volume','--arg','external_primary'); time.sleep(8)
 sh('install','-r', glob.glob('app/build/outputs/apk/release/*.apk')[0]); sh('logcat','-c')
 b, h = map(int, re.search(r'(\d+)x(\d+)', sh('shell','wm','size')).groups()); beeld = 0
@@ -131,17 +141,21 @@ def begin():
     for _ in range(6): veeg(.4, .3, .4, .85, 120, 0.2)
     time.sleep(1)
 def typ(tekst): sh('shell',"input text '"+tekst+"'"); time.sleep(1); sh('shell','input','keyevent','4'); time.sleep(.8)
-begin(); v0 = hashes()
-lang_op(*zoek('IMG_2-mens.jpg')); op('Naar map'); op('Nieuwe map'); typ('Eten&Drinken'); foto('en-teken'); op('Verplaatsen', 2.5); v1 = hashes(); vergelijk('EN_TEKEN', v0, v1)
-begin(); lang_op(*zoek('IMG_3-raket.jpg')); op('Naar map'); op('Nieuwe map'); typ('2026-12%sBarbecue'); foto('jaar-maand'); xml = dump(); print('>> JAAR_MAAND:', [t for t in teksten(xml) if 'aar-maand' in t], [n[4] for n in nodes(xml) if n[0] == 'Verplaatsen']); op('Terug'); op('Terug'); print('>> na terug', gek())
-begin(); v1 = hashes(); lang_op(*zoek('IMG_3-raket.jpg')); op('Naar map'); op('Nieuwe map'); typ('ETEN&drinken'); foto('bestaande-map'); print('>> BESTAAND:', [t for t in teksten() if 'estaande' in t or 'Fotobibliotheek/' in t]); op('Verplaatsen', 2.5); v2 = hashes(); vergelijk('BESTAANDE_MAP', v1, v2)
-# andere foto met dezelfde naam in Bots (daar staat al een andere IMG_4-voertuig.jpg)
-op('Mappen', 2); op('Camera', 3); v3 = hashes(); p = zoek('IMG_4-voertuig.jpg')
-if p: lang_op(*p); op('Naar map'); op('Bots', 1.2); foto('zelfde-naam'); time.sleep(2); vergelijk('ZELFDE_NAAM', v3, hashes())
-sh('shell','cmd','appops','set','nl.ltc.galerij','MANAGE_MEDIA','deny')
-for antw in ('Deny','Allow'):
-    begin(); v = hashes(); lang_op(*zoek('IMG_5-blad.jpg')); op('Naar map'); op('Bots', 3); foto('vraag-'+antw); print('>> VRAAG', teksten()[:8]); p = zoek(antw); print(antw, p); tik(*p, 3) if p else None; foto('na-'+antw); vergelijk('ZONDER_RECHT_'+antw, v, hashes()); print('scherm', teksten()[:5])
-sh('shell','cmd','appops','set','nl.ltc.galerij','MANAGE_MEDIA','allow')
-op('Kaart', 6); foto('kaart')
+def afval(): return [l.split('/')[-1] for l in sh('shell',"find /sdcard/DCIM /sdcard/Pictures -name '.trashed*'").split() if l]
+def kies(naam, doel, w=2):
+    op('Mappen', 2); op('Mappen', 1.5); op('Camera', 3)
+    for _ in range(5):
+        p = zoek(naam, 1)
+        if p and 300 < p[1] < h - 300: break
+        veeg(.5,.7,.5,.45,300,1)
+    print('kies', naam, '->', doel, p); lang_op(*p); op('Naar map'); op(doel, w)
+ls = sh('shell','ls -R /sdcard/Pictures/Fotobibliotheek/2026 | head -60'); print(ls[:1500])
+print('#1 R elders, daarna Terugzetten'); v = hashes(); kies('IMG_5-blad.jpg','Bots'); foto('een-balk'); print('>> ', [t for t in teksten() if 'verplaatst' in t or 'overgesl' in t]); p = vind('Terugzetten'); na = hashes(); vergelijk('R_ELDERS', v, na)
+if p: tik(p[0], p[1], 3); na = hashes(); vergelijk('TERUG', v, na); print('>> EXACT TERUG', na == v, 'afval', afval()); op('Camera',1); print('>> weer in beeld', zoek('IMG_5-blad.jpg', 2))
+print('#2 nog eens, balk laten verdwijnen'); kies('IMG_5-blad.jpg','Bots'); time.sleep(13); na = hashes(); vergelijk('DEFINITIEF', v, na); print('>> afval', afval()); foto('na-balk')
+print('#3 R staat al in doelmap'); v = hashes(); kies('IMG_3-raket.jpg','Bots'); print('>> ', [t for t in teksten() if 'verplaatst' in t or 'overgesl' in t]); foto('al-daar'); time.sleep(13); vergelijk('AL_DAAR', v, hashes()); print('>> afval', afval())
+print('#4 twee keer R'); v = hashes(); kies('IMG_6-dier.jpg','Bots'); time.sleep(12); vergelijk('TWEE_R', v, hashes()); print('>> afval', afval())
+print('#5 alleen origineel heeft plek'); v = hashes(); kies('IMG_9-plek.jpg','Bots'); time.sleep(12); vergelijk('PLEK', v, hashes()); print('>> afval', afval())
+print('#6 zonder Media beheren, prullenbak weigeren'); sh('shell','cmd','appops','set','nl.ltc.galerij','MANAGE_MEDIA','deny'); v = hashes(); kies('IMG_2-mens.jpg','Bots',3); foto('vraag1'); print('>> ', teksten()[:5]); op('Allow',3); foto('vraag2'); print('>> ', teksten()[:5]); op('Deny',3); time.sleep(10); vergelijk('GEWEIGERD', v, hashes()); print('>> afval', afval()); foto('einde')
 print('CRASH', sh('logcat','-b','crash','-d')[-3000:])
 print('LtcVerplaats', sh('shell','logcat -d -s LtcVerplaats:W', ok=False)[-1500:])

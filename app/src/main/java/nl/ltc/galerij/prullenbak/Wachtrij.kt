@@ -34,6 +34,10 @@ class Wachtrij private constructor(context: Context) {
     /** wat er met Terugzetten terug kan */
     val balk: StateFlow<Balk> = _balk.asStateFlow()
 
+    /** IDs die stil zijn weggelegd zolang de verplaatsbalk nog open staat */
+    private val _vastgehouden = MutableStateFlow<Set<Long>>(emptySet())
+    val vastgehouden: StateFlow<Set<Long>> = _vastgehouden.asStateFlow()
+
     private val _terug = MutableSharedFlow<List<MediaItem>>(extraBufferCapacity = 8)
 
     /** net teruggezet: de viewer zet ze weer op hun plek */
@@ -51,9 +55,28 @@ class Wachtrij private constructor(context: Context) {
         scope.launch { slot.withLock { dao.zetWacht(items.map { Wacht(it.id, gedaan) }) } }
     }
 
+    /** Meteen uit beeld zonder eigen balk (de verplaatsbalk verzorgt Terugzetten). */
+    fun legWegStil(items: List<MediaItem>, gedaan: Boolean) {
+        if (items.isEmpty()) return
+        if (!gedaan) {
+            val ids = items.mapTo(HashSet()) { it.id }
+            _vastgehouden.update { it + ids }
+        }
+        scope.launch { slot.withLock { dao.zetWacht(items.map { Wacht(it.id, gedaan) }) } }
+    }
+
+    /** Laat stil weggelegde items door naar de prullenbak nadat de verplaatsbalk dicht is. */
+    fun geefVrij(items: List<MediaItem>) {
+        if (items.isEmpty()) return
+        val ids = items.mapTo(HashSet()) { it.id }
+        _vastgehouden.update { it - ids }
+    }
+
     fun haalTerug(items: List<MediaItem>) {
         scope.launch {
-            slot.withLock { items.map { it.id }.chunked(500).forEach { dao.uitWacht(it) } }
+            val ids = items.map { it.id }
+            slot.withLock { ids.chunked(500).forEach { dao.uitWacht(it) } }
+            _vastgehouden.update { it - ids.toSet() }
             _terug.emit(items)
         }
     }
@@ -64,7 +87,7 @@ class Wachtrij private constructor(context: Context) {
 
     /** Wat nu naar de prullenbak mag. */
     suspend fun aanDeBeurt(): List<MediaItem> = slot.withLock {
-        val nogTerug = _balk.value.items.mapTo(HashSet()) { it.id }
+        val nogTerug = _balk.value.items.mapTo(HashSet()) { it.id } + _vastgehouden.value
         dao.wachtend().filter { it.id !in nogTerug }
     }
 

@@ -29,6 +29,7 @@ fun rememberWachtrijLoper(wachtrij: Wachtrij): () -> Unit {
     val balk by wachtrij.balk.collectAsState()
 
     val gaatErin by wachtrij.gaatErin.collectAsState()
+    val vastgehouden by wachtrij.vastgehouden.collectAsState()
     val erin = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { antwoord ->
         val gelukt = antwoord.resultCode == Activity.RESULT_OK
         wachtrij.erinKlaar(gelukt)
@@ -44,7 +45,7 @@ fun rememberWachtrijLoper(wachtrij: Wachtrij): () -> Unit {
             wachtrij.sluitBalk()
         }
     }
-    LaunchedEffect(balk.items.isEmpty(), gaatErin.isEmpty()) {
+    LaunchedEffect(balk.items.isEmpty(), vastgehouden, gaatErin.isEmpty()) {
         if (balk.items.isNotEmpty() || gaatErin.isNotEmpty()) return@LaunchedEffect
         val items = wachtrij.aanDeBeurt()
         if (items.isEmpty()) return@LaunchedEffect

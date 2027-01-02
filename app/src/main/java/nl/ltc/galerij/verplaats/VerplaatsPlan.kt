@@ -113,6 +113,7 @@ enum class SlaOverReden {
     AL_IN_DOELMAP,
     NAAM_BESTAAT_AL,
     DUBBEL_IN_KEUZE,
+    BIBLIOTHEEK_MISLUKT,
 }
 
 data class Overgeslagen(
@@ -120,50 +121,98 @@ data class Overgeslagen(
     val reden: SlaOverReden,
 )
 
+/** Koppelt een origineel [origineel] buiten Fotobibliotheek aan zijn enkele exemplaar [bibliotheek] erin. */
+data class Koppeling(
+    val origineel: MediaItem,
+    val bibliotheek: MediaItem,
+    val moetVerplaatsen: Boolean,
+)
+
 data class VerplaatsPlan(
     val teVerplaatsen: List<MediaItem>,
     val overgeslagen: List<Overgeslagen>,
+    val koppelingen: List<Koppeling> = emptyList(),
 )
 
-/** Verdeelt gekozen items in wat verplaatst kan worden en wat wordt overgeslagen. */
+/** Verdeelt gekozen items in wat verplaatst kan worden, gekoppelde originelen en wat wordt overgeslagen. */
 fun maakVerplaatsPlan(
     items: List<MediaItem>,
     doelMap: String,
     bestaandeNamenInDoel: Collection<String>,
     volume: String = HOOFDVOLUME,
+    vervangingen: Map<Long, MediaItem> = emptyMap(),
 ): VerplaatsPlan {
     val doelNamenKlein = bestaandeNamenInDoel.mapTo(HashSet()) { it.lowercase(Locale.ROOT) }
     val overgeslagen = ArrayList<Overgeslagen>()
-    val kandidaten = ArrayList<MediaItem>(items.size)
+    val alInDoelKoppelingen = ArrayList<Koppeling>()
+    val directeKandidaten = ArrayList<MediaItem>(items.size)
+    val verplaatsKandidaatKoppelingen = ArrayList<Pair<MediaItem, MediaItem>>()
+    val uniekeDoelItems = LinkedHashMap<Long, MediaItem>(items.size)
 
     for (item in items) {
-        when {
-            isInAndroidMedia(item.map, volume) ->
-                overgeslagen += Overgeslagen(item, SlaOverReden.ANDROID_MEDIA)
-            item.map.equals(doelMap, ignoreCase = true) ->
-                overgeslagen += Overgeslagen(item, SlaOverReden.AL_IN_DOELMAP)
-            item.naam.lowercase(Locale.ROOT) in doelNamenKlein ->
-                overgeslagen += Overgeslagen(item, SlaOverReden.NAAM_BESTAAT_AL)
-            else -> kandidaten += item
+        if (isInAndroidMedia(item.map, volume)) {
+            overgeslagen += Overgeslagen(item, SlaOverReden.ANDROID_MEDIA)
+            continue
+        }
+        val vervanging = vervangingen[item.id]
+        if (vervanging != null) {
+            when {
+                vervanging.map.equals(doelMap, ignoreCase = true) ->
+                    alInDoelKoppelingen += Koppeling(item, vervanging, moetVerplaatsen = false)
+                vervanging.naam.lowercase(Locale.ROOT) in doelNamenKlein ->
+                    overgeslagen += Overgeslagen(item, SlaOverReden.NAAM_BESTAAT_AL)
+                else -> {
+                    verplaatsKandidaatKoppelingen += item to vervanging
+                    uniekeDoelItems.putIfAbsent(vervanging.id, vervanging)
+                }
+            }
+        } else {
+            when {
+                item.map.equals(doelMap, ignoreCase = true) ->
+                    overgeslagen += Overgeslagen(item, SlaOverReden.AL_IN_DOELMAP)
+                item.naam.lowercase(Locale.ROOT) in doelNamenKlein ->
+                    overgeslagen += Overgeslagen(item, SlaOverReden.NAAM_BESTAAT_AL)
+                else -> {
+                    directeKandidaten += item
+                    uniekeDoelItems.putIfAbsent(item.id, item)
+                }
+            }
         }
     }
 
-    val aantallen = HashMap<String, Int>(kandidaten.size)
-    for (item in kandidaten) {
-        val sleutel = item.naam.lowercase(Locale.ROOT)
+    val aantallen = HashMap<String, Int>(uniekeDoelItems.size)
+    for (doel in uniekeDoelItems.values) {
+        val sleutel = doel.naam.lowercase(Locale.ROOT)
         aantallen[sleutel] = (aantallen[sleutel] ?: 0) + 1
     }
 
-    val teVerplaatsen = ArrayList<MediaItem>(kandidaten.size)
-    for (item in kandidaten) {
-        if ((aantallen[item.naam.lowercase(Locale.ROOT)] ?: 0) > 1) {
-            overgeslagen += Overgeslagen(item, SlaOverReden.DUBBEL_IN_KEUZE)
-        } else {
-            teVerplaatsen += item
+    val teVerplaatsen = ArrayList<MediaItem>(uniekeDoelItems.size)
+    for (doel in uniekeDoelItems.values) {
+        if ((aantallen[doel.naam.lowercase(Locale.ROOT)] ?: 0) <= 1) {
+            teVerplaatsen += doel
         }
     }
 
-    return VerplaatsPlan(teVerplaatsen = teVerplaatsen, overgeslagen = overgeslagen)
+    for (item in directeKandidaten) {
+        if ((aantallen[item.naam.lowercase(Locale.ROOT)] ?: 0) > 1) {
+            overgeslagen += Overgeslagen(item, SlaOverReden.DUBBEL_IN_KEUZE)
+        }
+    }
+
+    val verplaatsKoppelingen = ArrayList<Koppeling>(verplaatsKandidaatKoppelingen.size)
+    for ((origineel, vervanging) in verplaatsKandidaatKoppelingen) {
+        if ((aantallen[vervanging.naam.lowercase(Locale.ROOT)] ?: 0) > 1) {
+            overgeslagen += Overgeslagen(origineel, SlaOverReden.DUBBEL_IN_KEUZE)
+        } else {
+            verplaatsKoppelingen += Koppeling(origineel, vervanging, moetVerplaatsen = true)
+        }
+    }
+
+    return VerplaatsPlan(
+        teVerplaatsen = teVerplaatsen,
+        overgeslagen = overgeslagen,
+        koppelingen = alInDoelKoppelingen + verplaatsKoppelingen,
+    )
 }
 
 private val REDEN_VOLGORDE = listOf(
@@ -171,6 +220,7 @@ private val REDEN_VOLGORDE = listOf(
     SlaOverReden.DUBBEL_IN_KEUZE,
     SlaOverReden.AL_IN_DOELMAP,
     SlaOverReden.ANDROID_MEDIA,
+    SlaOverReden.BIBLIOTHEEK_MISLUKT,
 )
 
 private fun redenTekst(reden: SlaOverReden, aantal: Int): String = when (reden) {
@@ -178,6 +228,7 @@ private fun redenTekst(reden: SlaOverReden, aantal: Int): String = when (reden) 
     SlaOverReden.DUBBEL_IN_KEUZE -> "dezelfde naam in keuze"
     SlaOverReden.AL_IN_DOELMAP -> if (aantal == 1) "staat er al" else "staan er al"
     SlaOverReden.ANDROID_MEDIA -> if (aantal == 1) "staat in Android/media" else "staan in Android/media"
+    SlaOverReden.BIBLIOTHEEK_MISLUKT -> "kopie in Fotobibliotheek niet verplaatst"
 }
 
 /** Maakt een korte melding voor overgeslagen of mislukte foto's, of null als alles gelukt is. */

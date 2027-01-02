@@ -10,10 +10,12 @@ import android.util.Log
 import androidx.activity.result.IntentSenderRequest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import nl.ltc.galerij.index.Indexeerder
 import nl.ltc.galerij.index.MediaItem
 import nl.ltc.galerij.index.uri
+import java.io.IOException
 
 data class VerplaatstItem(
     val item: MediaItem,
@@ -103,27 +105,7 @@ class Verplaatser(private val context: Context) {
                 continue
             }
 
-            val klopt = try {
-                resolver.query(
-                    item.uri,
-                    arrayOf(MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.RELATIVE_PATH),
-                    null,
-                    null,
-                )?.use { c ->
-                    if (!c.moveToFirst()) return@use false
-                    val gelezenNaam = c.getString(0)
-                    val gelezenPad = c.getString(1) ?: ""
-                    gelezenNaam == item.naam &&
-                        gelezenPad.trim('/').equals(doelRelatief.trim('/'), ignoreCase = true)
-                } == true
-            } catch (fout: CancellationException) {
-                throw fout
-            } catch (fout: Exception) {
-                Log.w(TAG, "teruglezen mislukt voor ${item.id}", fout)
-                false
-            }
-
-            if (klopt) {
+            if (staatInMap(item, doelMap)) {
                 gelukt += VerplaatstItem(item = item, vanMap = item.map, naarMap = doelMap)
             } else {
                 mislukt++
@@ -134,6 +116,80 @@ class Verplaatser(private val context: Context) {
             indexeerder.bijwerken()
         }
         VerplaatsResultaat(verplaatst = gelukt, mislukt = mislukt)
+    }
+
+    /** Controleert bij MediaStore of [item] nu met dezelfde naam, niet in de prullenbak, in [doelMap] staat. */
+    suspend fun staatInMap(item: MediaItem, doelMap: String): Boolean = withContext(Dispatchers.IO) {
+        val doelRelatief = naarRelatiefPad(doelMap) ?: return@withContext false
+        try {
+            resolver.query(
+                item.uri,
+                arrayOf(
+                    MediaStore.MediaColumns.DISPLAY_NAME,
+                    MediaStore.MediaColumns.RELATIVE_PATH,
+                    MediaStore.MediaColumns.IS_TRASHED,
+                ),
+                null,
+                null,
+            )?.use { c ->
+                if (!c.moveToFirst()) return@use false
+                val gelezenNaam = c.getString(0)
+                val gelezenPad = c.getString(1) ?: ""
+                val inPrullenbak = c.getInt(2) != 0
+                gelezenNaam == item.naam &&
+                    gelezenPad.trim('/').equals(doelRelatief.trim('/'), ignoreCase = true) &&
+                    !inPrullenbak
+            } == true
+        } catch (fout: CancellationException) {
+            throw fout
+        } catch (fout: Exception) {
+            Log.w(TAG, "teruglezen mislukt voor ${item.id}", fout)
+            false
+        }
+    }
+
+    /**
+     * Zoekt voor elk gekozen item buiten Fotobibliotheek (en buiten Android/media) of er precies één
+     * exemplaar met hetzelfde beeld in [bibliotheekItems] staat. Alleen lezen.
+     */
+    suspend fun vindVervangingen(
+        items: List<MediaItem>,
+        bibliotheekItems: List<MediaItem>,
+    ): Map<Long, MediaItem> = withContext(Dispatchers.IO) {
+        val hashes = HashMap<Long, String?>()
+        val resultaat = HashMap<Long, MediaItem>()
+
+        fun leesHash(item: MediaItem): String? = hashes.getOrPut(item.id) {
+            coroutineContext.ensureActive()
+            try {
+                val uri = MediaStore.setRequireOriginal(item.uri)
+                resolver.openInputStream(uri)?.use { stream ->
+                    if (isJpeg(item)) jpegBeeldHash(stream) else bestandHash(stream)
+                }
+            } catch (fout: CancellationException) {
+                throw fout
+            } catch (fout: IOException) {
+                Log.w(TAG, "bestand ${item.id} niet te lezen voor vergelijking", fout)
+                null
+            } catch (fout: SecurityException) {
+                Log.w(TAG, "bestand ${item.id} niet te lezen voor vergelijking", fout)
+                null
+            } catch (fout: UnsupportedOperationException) {
+                Log.w(TAG, "bestand ${item.id} niet in zijn geheel te lezen", fout)
+                null
+            }
+        }
+
+        for (item in items) {
+            if (isInBibliotheek(item.map) || isInAndroidMedia(item.map)) continue
+            val kandidaten = zeefKandidaten(item, bibliotheekItems)
+            val treffer = kiesExemplaar(item, kandidaten, ::leesHash)
+            // heeft alleen het origineel een plek, dan mag het niet naar de prullenbak
+            if (treffer != null && (item.lat == null || treffer.lat != null)) {
+                resultaat[item.id] = treffer
+            }
+        }
+        resultaat
     }
 
     private companion object {

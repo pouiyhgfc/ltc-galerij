@@ -168,6 +168,14 @@ abstract class IndexDao {
     @Query("SELECT map, naam, grootte, lat IS NOT NULL AS plek FROM media WHERE map = :map OR substr(map, 1, length(:begin)) = :begin")
     abstract suspend fun inBibliotheek(map: String, begin: String): List<BibliotheekItem>
 
+    /** Alles in [map] en daaronder (zonder wachtrij); [begin] is [map] met een slash erachter. */
+    @Query(
+        "SELECT * FROM media " +
+            "WHERE (lower(map) = lower(:map) OR substr(lower(map), 1, length(:begin)) = lower(:begin)) " +
+            "AND id NOT IN (SELECT id FROM wacht)",
+    )
+    abstract suspend fun itemsInBibliotheek(map: String, begin: String): List<MediaItem>
+
     /** Al gelezen, maar zonder plek: misschien weet de laptop hem. */
     @Query(
         "SELECT id, map, naam, grootte, isVideo, mime, momentUtc, generatie FROM media " +
