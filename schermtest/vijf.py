@@ -126,141 +126,19 @@ op('Alles', 2)
 for _ in range(6): veeg(.4, .3, .4, .85, 120, 0.2)
 time.sleep(1.5)
 
-# 3. Kies exact 13 items: 10 foto's + 1 video + 1 botsende foto + 1 WhatsApp-foto
-doelen = [
-    'IMG-20270102-WA9999.jpg',
-    'IMG_4-voertuig.jpg',
-    'VID_z-film.mp4',
-    'IMG_g-pas.jpg',
-    'IMG_f-pas.jpg',
-    'IMG_e-pas.jpg',
-    'IMG_d-papier.jpg',
-    'IMG_c-bord.jpg',
-    'IMG_b-bord.jpg',
-    'IMG_a-bord.jpg',
-    'IMG_6-dier.jpg',
-    'IMG_5-blad.jpg',
-    'IMG_3-raket.jpg',
-]
-gekozen = set()
-gestart = False
-for ronde in range(8):
-    xml = dump()
-    for t, c, x, y, _, _ in nodes(xml):
-        if y < 260 or y > h - 280: continue
-        naam = c if c in doelen else (t if t in doelen else None)
-        if naam and naam not in gekozen:
-            if not gestart:
-                lang_op(x, y, 0.8)
-                gestart = True
-            else:
-                tik(x, y, 0.35)
-            gekozen.add(naam)
-            print(f'gekozen ({len(gekozen)}): {naam}')
-    if len(gekozen) == len(doelen):
-        break
-    veeg(.5, .70, .5, .36, 350, 1.0)
-
-xml = dump()
-foto('13-gekozen')
-print('>> SELECTIE:', gek(xml), 'aantal_doelen=', len(gekozen), 'ontbreekt=', [d for d in doelen if d not in gekozen])
-
-# 4. Snapshot VOOR verplaatsen, open VerplaatsPaneel en kies Bots
-voor = hashes()
-print('voor_aantal:', len(voor))
-op('Naar map', 1.8)
-xml_p = dump()
-foto('verplaats-paneel')
-print('>> PANEEL:', [t for t in teksten(xml_p) if t in ('Verplaatsen naar','Nieuwe map','Bots','Japan','Marokko','Camera','WhatsApp Images','2026-12 Japan')])
-p_bots = vind('Bots', xml_p)
-if p_bots:
-    t0 = time.time()
-    tik(p_bots[0], p_bots[1], 2.0)
-    xml_na = dump()
-    foto('na-verplaats')
-    balk_tekst = next((t for t in teksten(xml_na) if 'verplaatst' in t or 'bleef' in t or 'bleven' in t), None)
-    p_terug = vind('Terugzetten', xml_na)
-    na = hashes()
-    elapsed = time.time() - t0
-    print(f'>> BALK na {elapsed:.1f}s:', balk_tekst, 'terugzetten=', p_terug)
-    vergelijk('NA_VERPLAATS', voor, na)
-    # 5. Direct Terugzetten aantikken zolang balk er staat
-    if p_terug:
-        tik(p_terug[0], p_terug[1], 3.5)
-        foto('na-terugzetten')
-        na_terug = hashes()
-        weg_t, bij_t, gew_t, gelijk_t = vergelijk('NA_TERUGZETTEN', voor, na_terug)
-        print('>> TERUGZETTEN_EXACT_GELIJK:', (not weg_t and not bij_t and not gew_t and gelijk_t))
-    else:
-        print('>> FOUT: Terugzetten-knop niet gevonden op balk!')
-else:
-    print('>> FOUT: Bots niet gevonden in VerplaatsPaneel!')
-
-# 6. Test Nieuwe map (weiger JJJJ-MM, accepteer Barbecue)
-op('Alles', 1.5)
-for _ in range(6): veeg(.4, .3, .4, .85, 120, 0.2)
-time.sleep(1)
-voor_nieuw = hashes()
-p_kop = zoek('IMG_1-kop.jpg')
-if p_kop:
-    lang_op(p_kop[0], p_kop[1], 0.8)
-    op('Naar map', 1.5)
-    op('Nieuwe map', 1.5)
-    sh('shell', 'input', 'text', '2026-12%sBarbecue'); time.sleep(1.0)
-    xml_fout = dump()
-    foto('nieuwe-map-fout')
-    fout_tekst = next((t for t in teksten(xml_fout) if 'jaar-maand' in t), None)
-    btn_v = vind('Verplaatsen', xml_fout)
-    print('>> WEIGER_JJJJ_MM:', fout_tekst, 'knop_enabled=', btn_v[2] if btn_v else None)
-    # Wis veld: select all + delete via keyevents
-    p_veld = vind('2026-12 Barbecue', xml_fout)
-    if p_veld: tik(p_veld[0], p_veld[1], 0.5)
-    for _ in range(22): sh('shell', 'input', 'keyevent', '67')
-    sh('shell', 'input', 'text', 'Barbecue'); time.sleep(0.8)
-    sh('shell', 'input', 'keyevent', '4'); time.sleep(0.8) # toetsenbord weg
-    foto('nieuwe-map-barbecue')
-    op('Verplaatsen', 2.5)
-    na_nieuw = hashes()
-    vergelijk('NA_NIEUWE_MAP', voor_nieuw, na_nieuw)
-else:
-    print('>> FOUT: IMG_1-kop.jpg niet gevonden voor Nieuwe map test')
-
-# 6b. terug zonder kiezen verandert niets; bestaande map in andere hoofdletters; & in de naam
 def begin():
     op('Alles', 1.5)
     for _ in range(6): veeg(.4, .3, .4, .85, 120, 0.2)
     time.sleep(1)
-def typ(tekst): sh('shell','input','text',tekst); time.sleep(1); sh('shell','input','keyevent','4'); time.sleep(.8)
-begin(); v0 = hashes(); p = zoek('IMG_2-mens.jpg')
-if p:
-    lang_op(*p); op('Naar map'); sh('shell','input','keyevent','4'); time.sleep(1.2); foto('terug-zonder-kiezen'); print('>> TERUG_ZONDER_KIEZEN gelijk:', hashes() == v0, 'scherm:', teksten()[:6])
-    if gek(): op('Kiezen stoppen')
-    lang_op(*zoek('IMG_2-mens.jpg')); op('Naar map'); op('Nieuwe map'); typ('barbecue'); foto('bestaande-map'); print('>> BESTAAND:', [t for t in teksten() if 'estaande' in t or 'Fotobibliotheek/' in t]); op('Verplaatsen', 2.5); v1 = hashes(); vergelijk('BESTAANDE_MAP', v0, v1); foto('balk')
-    op('Verwijderen' if gek() else 'Alles'); begin()
-    q = zoek('IMG_3-raket.jpg')
-    if q: lang_op(*q); op('Naar map'); op('Nieuwe map'); typ("'Eten\\&Drinken'"); foto('en-teken'); op('Verplaatsen', 2.5); v2 = hashes(); vergelijk('EN_TEKEN', v1, v2)
-    op('Mappen', 3); foto('mappen-na'); print('>> MAPPEN:', teksten()[:30])
-# 7. Test zonder MANAGE_MEDIA: weigeren = niets verplaatst
+def typ(tekst): sh('shell',"input text '"+tekst+"'"); time.sleep(1); sh('shell','input','keyevent','4'); time.sleep(.8)
+begin(); v0 = hashes()
+lang_op(*zoek('IMG_2-mens.jpg')); op('Naar map'); op('Nieuwe map'); typ('Eten&Drinken'); foto('en-teken'); op('Verplaatsen', 2.5); v1 = hashes(); vergelijk('EN_TEKEN', v0, v1)
+begin(); lang_op(*zoek('IMG_3-raket.jpg')); op('Naar map'); op('Nieuwe map'); typ('2026-12%sBarbecue'); foto('jaar-maand'); xml = dump(); print('>> JAAR_MAAND:', [t for t in teksten(xml) if 'aar-maand' in t], [n[4] for n in nodes(xml) if n[0] == 'Verplaatsen']); op('Terug'); op('Terug'); print('>> na terug', gek())
+begin(); v1 = hashes(); lang_op(*zoek('IMG_3-raket.jpg')); op('Naar map'); op('Nieuwe map'); typ('ETEN&drinken'); foto('bestaande-map'); print('>> BESTAAND:', [t for t in teksten() if 'estaande' in t or 'Fotobibliotheek/' in t]); op('Verplaatsen', 2.5); v2 = hashes(); vergelijk('BESTAANDE_MAP', v1, v2)
 sh('shell','cmd','appops','set','nl.ltc.galerij','MANAGE_MEDIA','deny')
-op('Alles', 1.5)
-for _ in range(6): veeg(.4, .3, .4, .85, 120, 0.2)
-time.sleep(1)
-voor_deny = hashes()
-p_mens = zoek('IMG_5-blad.jpg')
-if p_mens:
-    lang_op(p_mens[0], p_mens[1], 0.8)
-    op('Naar map', 1.5)
-    op('Bots', 2.5)
-    xml_deny = dump()
-    foto('zonder-recht-vraag')
-    print('>> ZONDER_RECHT_VRAAG:', teksten(xml_deny)[:10])
-    p_weiger = vind('Deny', xml_deny) or vind('Weigeren', xml_deny)
-    if p_weiger: tik(p_weiger[0], p_weiger[1], 2.0)
-    na_deny = hashes()
-    weg_d, bij_d, gew_d, gelijk_d = vergelijk('NA_WEIGEREN', voor_deny, na_deny)
-    print('>> WEIGEREN_NIETS_VERPLAATST:', (not weg_d and not bij_d and not gew_d and gelijk_d))
-else:
-    print('>> FOUT: IMG_5-blad.jpg niet gevonden voor weiger-test')
-
+for antw in ('Deny','Allow'):
+    begin(); v = hashes(); lang_op(*zoek('IMG_5-blad.jpg')); op('Naar map'); op('Bots', 3); foto('vraag-'+antw); print('>> VRAAG', teksten()[:8]); p = zoek(antw); print(antw, p); tik(*p, 3) if p else None; foto('na-'+antw); vergelijk('ZONDER_RECHT_'+antw, v, hashes()); print('scherm', teksten()[:5])
+sh('shell','cmd','appops','set','nl.ltc.galerij','MANAGE_MEDIA','allow')
+op('Kaart', 6); foto('kaart')
 print('CRASH', sh('logcat','-b','crash','-d')[-3000:])
 print('LtcVerplaats', sh('shell','logcat -d -s LtcVerplaats:W', ok=False)[-1500:])
