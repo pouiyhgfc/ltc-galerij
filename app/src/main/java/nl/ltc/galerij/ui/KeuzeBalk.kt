@@ -35,6 +35,7 @@ import nl.ltc.galerij.ui.theme.LtcKleuren
 fun KeuzeBalk(
     aantal: Int,
     onSluit: () -> Unit,
+    onNaarMap: () -> Unit,
     onDelen: () -> Unit,
     onVerwijder: () -> Unit,
 ) {
@@ -75,6 +76,7 @@ fun KeuzeBalk(
                     .weight(1f)
                     .padding(start = 4.dp),
             )
+            KeuzeKnop(label = "Naar map", icoon = R.drawable.ic_naar_map, onClick = onNaarMap)
             KeuzeKnop(label = "Delen", icoon = R.drawable.ic_delen, onClick = onDelen)
             KeuzeKnop(label = "Verwijderen", icoon = R.drawable.ic_verwijderen, onClick = onVerwijder)
         }
@@ -90,7 +92,7 @@ private fun KeuzeKnop(label: String, @DrawableRes icoon: Int, onClick: () -> Uni
             .fillMaxHeight()
             .clip(RoundedCornerShape(16.dp))
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = 10.dp),
     ) {
         Icon(
             painter = painterResource(icoon),
