@@ -1,29 +1,31 @@
-# OVERDRACHT — LTC Galerij (eigen app)
+# OVERDRACHT: LTC Galerij
 
-**Wat:** eigen Android-galerij voor Idries' Redmi, alleen om te bekijken, met vier vaste tabs (Alles · Mappen · Structuur · Kaart). Gebouwd en geleverd via GitHub, zonder laptop.
-**Ontwerp:** `docs/superpowers/specs/2026-12-18-ltc-galerij-eigen-app-design.md` · **Plan:** `docs/superpowers/plans/2026-12-18-mijlpaal-a.md` · **Regels:** `docs/spelregels.md`
+**Wat:** eigen Android-galerij met vier vaste tabs (Alles, Mappen, Structuur, Kaart), zoeken, een foto- en video-editor en een prullenbak. Gebouwd en geleverd via GitHub, zonder laptop.
+**Lees eerst:** dit bestand, dan `docs/spelregels.md`. Hoe deze app met de andere LTC-apps samenhangt: [overzicht](https://github.com/pouiyhgfc/ltc-website/blob/main/docs/overzicht.md).
+**Achtergrond:** het ontwerp in `docs/superpowers/specs/` en de plannen in `docs/superpowers/plans/` zeggen waarom iets zo is. Ze zijn van het moment zelf. Spreken ze dit bestand of de code tegen, dan geldt dit bestand.
 
 ## Locaties
-- **GitHub (privé):** https://github.com/pouiyhgfc/ltc-galerij, branch `main` (standaard)
-- **Lokaal (voor Antigravity):** `C:\Users\Idrie\project\ltc-galerij`
+- **GitHub (openbaar):** https://github.com/pouiyhgfc/ltc-galerij, branch `main`. Dus nooit eigen foto's, namen, plekken of paden in code, tests of schermbeelden.
 - **Downloadlink (altijd de nieuwste):** https://github.com/pouiyhgfc/ltc-galerij/releases/latest/download/LTC-Galerij.apk
-- **Ondertekenen:** de 4 GitHub-geheimen `LTC_STORE_B64`, `LTC_STORE_PASSWORD`, `LTC_KEY_ALIAS`, `LTC_KEY_PASSWORD`. De sleutel heeft Idries op 2 plekken bewaard.
+- **Ondertekenen:** de 4 GitHub-geheimen `LTC_STORE_B64`, `LTC_STORE_PASSWORD`, `LTC_KEY_ALIAS`, `LTC_KEY_PASSWORD`. De eigenaar bewaart de sleutel op 2 plekken.
+- **Elke merge op `main` met code gaat meteen naar iedereen** met de downloadlink. Alleen tekst (`docs/`, `.md`) maakt geen nieuwe versie.
 
 ## Rolverdeling
-- **Claude:** het fundament, de index, de logica en de keuzes. Elke PR nakijken en mergen.
-- **Gemini (Antigravity):** de schermtaken uit het plan.
-- **Opus:** controle van de kaarten.
-- **Idries:** testen en issues melden ("Fout" of "Wens").
+- **Claude** bouwt, controleert en merget (sinds 23 dec 2026).
+- **Antigravity (Gemini of Opus)** bouwt alleen een afgebakende opdracht die het krijgt, op een eigen branch. Claude kijkt die na.
+- **De eigenaar** test op de telefoon en beslist.
 
-## Stand
-- 18 dec: ontwerp en plan goedgekeurd. De Aves-fork is opgeruimd (de oude releases `ltc-0.*` staan nog op GitHub, Idries verwijdert ze zelf).
-- **Task 1 klaar:** de bouwstraat werkt (AGP 9.5.3, Kotlin 2.5.0, Gradle 9.9.4, Compose BOM 2025.12.00), release LTC Galerij 1.0.1.
-- **Klaar:** **Mijlpaal A afgerond (Task 1–11):** fundament, tabbalk, toestemmingen, verbergregel, index, miniaturen (Coil 3.3.0 + `loadThumbnail`), Alles (maandkoppen + sleepbalk), mappenboom + mapomslag, Structuur, Mappen, Viewer (#26: Telephoto 0.19.0, Media3 1.9.0, info & delen) en eindcontrole. compileSdk 37.
-- **Let op versies:** Coil 3.7.0 en Compose 1.13 eisen compileSdk 37.1. Daarom staat Coil op 3.3.0.
-- **Volgende:**
-  1. Idries test de nieuwe release op de telefoon (via de vaste downloadlink) en meldt eventuele issues. Als alles bevalt mag de oude Aves-app (`deckers.thibault.aves.ltc`) van de telefoon verwijderd worden.
-  2. **Fase 4 — Juiste tijden:** EXIF/video-achtergrondronde en offline GPS-tijdzone.
-  3. **Fase 5 — Kaart-tab:** MapLibre + clustering (eerst online, daarna fase 6 offline).
+## Stand (2 jan 2027)
+Klaar en uitgebracht:
+- Alles, Mappen, Structuur, viewer, juiste tijden en de kaart met vlaggen
+- Zoeken op wat er op de foto staat, tekst op de foto, plek en datum (met kalender)
+- Foto-editor en video-editor, altijd als kopie in `Pictures/LTC Bewerkt`, met Auto volgens het recept van LTC Foto's
+- Verwijderen naar de prullenbak met Terugzetten, dubbele foto's zoeken, foto naar het klembord
+- Meer foto's tegelijk kiezen, delen en verwijderen (#66)
+
+Nog niet gebouwd: foto's verplaatsen naar mappen en mappen maken. Het ophalen op de laptop moet die verplaatsing dan overnemen; dat deel staat in ltc-app op de branch `fix/vernieuwen-geen-dubbele` (op 2 jan nog niet samengevoegd). Breng het verplaatsen pas uit als dat er ook in zit, anders komen foto's dubbel op de laptop.
+
+**Let op versies:** compileSdk 37. Coil 3.7.0 en Compose 1.13 eisen 37.1, daarom blijft Coil op 3.3.0. Media3 is 1.11.2, Telephoto 0.19.0.
 
 ## Plekken in video's (29 dec 2026)
 - Android leest in video's alleen het `©xyz`-blok van telefooncamera's. Snapchat gebruikt `loci`, de LTC-app op de laptop (ExifTool, Keys) `location.ISO6709`. `tijd/VideoPlek.kt` leest die erbij; op 1709 echte video's gecontroleerd tegen ExifTool, 0 verschillen.
