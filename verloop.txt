@@ -1,0 +1,127 @@
+tik Allow all (540.0, 1382.5)
+tik Instellingen (996.5, 223.5)
+1 instellingen-apps-aan
+tik Terug (79.5, 223.5)
+tik Alles (427.0, 222.5)
+/sdcard/Pictures/Fotobibliotheek/2026:
+2026-11 Japanreis
+2026-12 Japan
+Bots
+Japan
+Los
+
+/sdcard/Pictures/Fotobibliotheek/2026/2026-11 Japanreis:
+IMG-20261223-WA0002.jpg
+
+/sdcard/Pictures/Fotobibliotheek/2026/2026-12 Japan:
+IMG-20261223-WA0000.jpg
+IMG-20261223-WA0001.jpg
+
+/sdcard/Pictures/Fotobibliotheek/2026/Bots:
+IMG_3-raket.jpg
+IMG_4-voertuig.jpg
+
+/sdcard/Pictures/Fotobibliotheek/2026/Japan:
+IMG_2-mens.jpg
+IMG_20261214_000434.jpg
+IMG_20261214_215957.jpg
+IMG_20261215_171501.jpg
+IMG_20261216_061910.jpg
+IMG_20261217_025653.jpg
+IMG_20261218_020544.jpg
+IMG_20261218_230013.jpg
+IMG_20261219_004429.jpg
+IMG_20261219_185306.jpg
+IMG_20261219_195646.jpg
+IMG_20261219_214605.jpg
+IMG_20261220_114812.jpg
+IMG_5-blad.jpg
+IMG_6-dier.jpg
+IMG_9-plek.jpg
+
+/sdcard/Pictures/Fotobibliotheek/2026/Los:
+IMG_6-dier (1).jpg
+
+#1 R elders, daarna Terugzetten
+tik Mappen (402.5, 2274.0)
+tik Mappen (427.0, 222.5)
+tik Camera (327.0, 979.5)
+kies IMG_5-blad.jpg -> Bots (540.5, 1733.5)
+tik Naar map (575.5, 2273.0)
+tik Bots (295.5, 621.5)
+2 een-balk
+>>  ['1 verplaatst naar Bots']
+[R_ELDERS] totaal=86 weg=1 bij=1 gewijzigd=0 sha256_multiset_gelijk=True
+  WEG: /sdcard/Pictures/Fotobibliotheek/2026/Japan/IMG_5-blad.jpg 783bfe2e4c
+  BIJ: /sdcard/Pictures/Fotobibliotheek/2026/Bots/IMG_5-blad.jpg 783bfe2e4c
+[TERUG] totaal=86 weg=0 bij=0 gewijzigd=0 sha256_multiset_gelijk=True
+>> EXACT TERUG True afval []
+tik Camera (474.5, 223.0)
+>> weer in beeld (540.5, 1733.5)
+#2 nog eens, balk laten verdwijnen
+tik Mappen (402.5, 2274.0)
+tik Mappen (427.0, 222.5)
+tik Camera (327.0, 979.5)
+kies IMG_5-blad.jpg -> Bots (540.5, 1733.5)
+tik Naar map (575.5, 2273.0)
+tik Bots (295.5, 621.5)
+[DEFINITIEF] totaal=85 weg=2 bij=1 gewijzigd=0 sha256_multiset_gelijk=False
+  WEG: /sdcard/DCIM/Camera/IMG_5-blad.jpg ef35749265
+  WEG: /sdcard/Pictures/Fotobibliotheek/2026/Japan/IMG_5-blad.jpg 783bfe2e4c
+  BIJ: /sdcard/Pictures/Fotobibliotheek/2026/Bots/IMG_5-blad.jpg 783bfe2e4c
+>> afval ['.trashed-1801499400-IMG_5-blad.jpg']
+3 na-balk
+#3 R staat al in doelmap
+tik Mappen (402.5, 2274.0)
+tik Mappen (427.0, 222.5)
+tik Camera (327.0, 979.5)
+kies IMG_3-raket.jpg -> Bots (903.0, 1733.0)
+tik Naar map (575.5, 2273.0)
+tik Bots (295.5, 621.5)
+>>  ['1 verplaatst naar Bots']
+4 al-daar
+[AL_DAAR] totaal=84 weg=1 bij=0 gewijzigd=0 sha256_multiset_gelijk=False
+  WEG: /sdcard/DCIM/Camera/IMG_3-raket.jpg c39d2156d8
+>> afval ['.trashed-1801499400-IMG_5-blad.jpg', '.trashed-1801499439-IMG_3-raket.jpg']
+#4 twee keer R
+tik Mappen (402.5, 2274.0)
+tik Mappen (427.0, 222.5)
+tik Camera (327.0, 979.5)
+kies IMG_6-dier.jpg -> Bots (177.5, 1733.5)
+tik Naar map (575.5, 2273.0)
+tik Bots (295.5, 621.5)
+[TWEE_R] totaal=84 weg=1 bij=1 gewijzigd=0 sha256_multiset_gelijk=True
+  WEG: /sdcard/DCIM/Camera/IMG_6-dier.jpg dfcd2d1373
+  BIJ: /sdcard/Pictures/Fotobibliotheek/2026/Bots/IMG_6-dier.jpg dfcd2d1373
+>> afval ['.trashed-1801499400-IMG_5-blad.jpg', '.trashed-1801499439-IMG_3-raket.jpg']
+#5 alleen origineel heeft plek
+tik Mappen (402.5, 2274.0)
+tik Mappen (427.0, 222.5)
+tik Camera (327.0, 979.5)
+kies IMG_9-plek.jpg -> Bots (177.5, 2098.0)
+tik Naar map (575.5, 2273.0)
+tik Bots (295.5, 621.5)
+[PLEK] totaal=84 weg=1 bij=1 gewijzigd=0 sha256_multiset_gelijk=True
+  WEG: /sdcard/DCIM/Camera/IMG_9-plek.jpg b3e4988636
+  BIJ: /sdcard/Pictures/Fotobibliotheek/2026/Bots/IMG_9-plek.jpg b3e4988636
+>> afval ['.trashed-1801499400-IMG_5-blad.jpg', '.trashed-1801499439-IMG_3-raket.jpg']
+#6 zonder Media beheren, prullenbak weigeren
+tik Mappen (402.5, 2274.0)
+tik Mappen (427.0, 222.5)
+tik Camera (327.0, 979.5)
+kies IMG_2-mens.jpg -> Bots (540.5, 1733.5)
+tik Naar map (575.5, 2273.0)
+tik Bots (295.5, 621.5)
+5 vraag1
+>>  ['Allow LTC Galerij to modify this photo?', 'IMG_2-mens.jpg', 'Deny', 'Allow']
+tik Allow (802.0, 1617.0)
+6 vraag2
+>>  ['Allow LTC Galerij to move this photo to trash?', 'IMG_2-mens.jpg', 'Deny', 'Allow']
+tik Deny (634.0, 1617.0)
+[GEWEIGERD] totaal=84 weg=1 bij=1 gewijzigd=0 sha256_multiset_gelijk=True
+  WEG: /sdcard/Pictures/Fotobibliotheek/2026/Japan/IMG_2-mens.jpg b3e4988636
+  BIJ: /sdcard/Pictures/Fotobibliotheek/2026/Bots/IMG_2-mens.jpg b3e4988636
+>> afval ['.trashed-1801499400-IMG_5-blad.jpg', '.trashed-1801499439-IMG_3-raket.jpg']
+7 einde
+CRASH 
+LtcVerplaats 
