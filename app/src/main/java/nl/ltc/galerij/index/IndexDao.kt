@@ -158,6 +158,9 @@ abstract class IndexDao {
     @Query("SELECT DISTINCT map FROM media WHERE id IN (:ids)")
     abstract suspend fun mappenVan(ids: List<Long>): List<String>
 
+    @Query("SELECT * FROM media WHERE id IN (:ids)")
+    abstract suspend fun bestaandeOpIds(ids: List<Long>): List<MediaItem>
+
     @Query("SELECT id, map, naam, grootte, isVideo, mime, momentUtc, generatie FROM media WHERE metadataGelezen = 0 ORDER BY momentUtc DESC, id DESC LIMIT :limiet")
     abstract suspend fun nogTeLezen(limiet: Int): List<MetadataTaak>
 

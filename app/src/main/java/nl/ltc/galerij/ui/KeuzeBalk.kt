@@ -35,6 +35,7 @@ import nl.ltc.galerij.ui.theme.LtcKleuren
 fun KeuzeBalk(
     aantal: Int,
     onSluit: () -> Unit,
+    onVerplaats: () -> Unit,
     onDelen: () -> Unit,
     onVerwijder: () -> Unit,
 ) {
@@ -55,7 +56,7 @@ fun KeuzeBalk(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(80.dp)
-                .padding(horizontal = 8.dp),
+                .padding(horizontal = 4.dp),
         ) {
             IconButton(onClick = onSluit) {
                 Icon(
@@ -66,15 +67,16 @@ fun KeuzeBalk(
             }
             Text(
                 text = "${formatteerAantal(aantal)} gekozen",
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleSmall,
                 color = LtcKleuren.tekst,
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .weight(1f)
-                    .padding(start = 4.dp),
+                    .padding(start = 2.dp),
             )
+            KeuzeKnop(label = "Verplaatsen", icoon = R.drawable.ic_verplaatsen, onClick = onVerplaats)
             KeuzeKnop(label = "Delen", icoon = R.drawable.ic_delen, onClick = onDelen)
             KeuzeKnop(label = "Verwijderen", icoon = R.drawable.ic_verwijderen, onClick = onVerwijder)
         }
@@ -90,17 +92,17 @@ private fun KeuzeKnop(label: String, @DrawableRes icoon: Int, onClick: () -> Uni
             .fillMaxHeight()
             .clip(RoundedCornerShape(16.dp))
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = 8.dp),
     ) {
         Icon(
             painter = painterResource(icoon),
             contentDescription = null,
             tint = LtcKleuren.tekst,
-            modifier = Modifier.size(26.dp),
+            modifier = Modifier.size(24.dp),
         )
         Text(
             text = label,
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelSmall,
             color = LtcKleuren.tekst,
             maxLines = 1,
             softWrap = false,
