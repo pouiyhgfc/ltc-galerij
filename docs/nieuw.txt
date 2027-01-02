@@ -1,1 +1,1 @@
-- Gekozen foto's en video's kun je nu verplaatsen naar een map in je Fotobibliotheek, of naar een nieuwe map
+- Verplaats je een foto uit bijvoorbeeld Camera terwijl dezelfde foto al in je Fotobibliotheek staat, dan wordt die kopie verplaatst en gaat het origineel naar de prullenbak (met één keer Terugzetten voor beide)

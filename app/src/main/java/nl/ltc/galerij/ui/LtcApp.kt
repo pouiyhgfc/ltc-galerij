@@ -94,10 +94,15 @@ import nl.ltc.galerij.ui.viewer.Bron
 import nl.ltc.galerij.ui.viewer.TerugzetBalk
 import nl.ltc.galerij.ui.viewer.ViewerScherm
 import nl.ltc.galerij.ui.zoek.ZoekScherm
+import nl.ltc.galerij.verplaats.Koppeling
 import nl.ltc.galerij.verplaats.MAX_VERPLAATSEN
 import nl.ltc.galerij.verplaats.Overgeslagen
+import nl.ltc.galerij.verplaats.SlaOverReden
+import nl.ltc.galerij.verplaats.VerplaatsResultaat
 import nl.ltc.galerij.verplaats.VerplaatstItem
 import nl.ltc.galerij.verplaats.Verplaatser
+import nl.ltc.galerij.verplaats.isInAndroidMedia
+import nl.ltc.galerij.verplaats.isInBibliotheek
 import nl.ltc.galerij.verplaats.maakVerplaatsPlan
 import nl.ltc.galerij.verplaats.magVerplaatsen
 import nl.ltc.galerij.verplaats.meldingOvergeslagen
@@ -184,6 +189,167 @@ fun LtcApp() {
     var teVerplaatsen by rememberSaveable { mutableStateOf(LongArray(0)) }
     var verplaatsBalk by remember { mutableStateOf<VerplaatsBalkStaat?>(null) }
     var wachtendVerplaatsen by remember { mutableStateOf<WachtendVerplaatsen?>(null) }
+    var wachtendVerplaatsPrullenbak by remember { mutableStateOf<WachtendVerplaatsPrullenbak?>(null) }
+
+    fun sluitVerplaatsBalk(geefVrij: Boolean = true) {
+        val nu = verplaatsBalk
+        if (geefVrij && nu != null && !nu.weggelegdGedaan && nu.weggelegd.isNotEmpty()) {
+            wachtrij.geefVrij(nu.weggelegd)
+        }
+        verplaatsBalk = null
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            val nu = verplaatsBalk
+            if (nu != null && !nu.weggelegdGedaan && nu.weggelegd.isNotEmpty()) {
+                wachtrij.geefVrij(nu.weggelegd)
+            }
+        }
+    }
+
+    val verplaatsPrullenbakLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { antwoord ->
+        val opdracht = wachtendVerplaatsPrullenbak
+        wachtendVerplaatsPrullenbak = null
+        if (opdracht == null) {
+            actieBezig = false
+            return@rememberLauncherForActivityResult
+        }
+        val gelukt = antwoord.resultCode == Activity.RESULT_OK
+        when (opdracht) {
+            is WachtendVerplaatsPrullenbak.Erin -> {
+                if (gelukt) {
+                    wachtrij.legWegStil(opdracht.wegTeLeggen, gedaan = true)
+                    wachtrij.sluitBalk()
+                    sluitVerplaatsBalk(geefVrij = true)
+                    verplaatsBalk = VerplaatsBalkStaat(
+                        items = opdracht.verplaatst,
+                        weggelegd = opdracht.wegTeLeggen,
+                        weggelegdGedaan = true,
+                        aantal = opdracht.aantalMetX,
+                        mapNaam = opdracht.mapNaam,
+                    )
+                } else if (opdracht.verplaatst.isNotEmpty()) {
+                    wachtrij.sluitBalk()
+                    sluitVerplaatsBalk(geefVrij = true)
+                    verplaatsBalk = VerplaatsBalkStaat(
+                        items = opdracht.verplaatst,
+                        mapNaam = opdracht.mapNaam,
+                    )
+                }
+                meldingOvergeslagen(opdracht.overgeslagen, opdracht.mislukt)?.let { melding ->
+                    Toast.makeText(context, melding, Toast.LENGTH_LONG).show()
+                }
+                actieBezig = false
+            }
+            is WachtendVerplaatsPrullenbak.Eruit -> {
+                if (gelukt) {
+                    wachtrij.haalTerug(opdracht.weggelegd)
+                    scope.launch { indexeerder.bijwerken() }
+                } else {
+                    Toast.makeText(context, "Terugzetten lukte niet", Toast.LENGTH_LONG).show()
+                }
+                actieBezig = false
+            }
+        }
+    }
+
+    suspend fun rondVerplaatsenAf(
+        resultaat: VerplaatsResultaat,
+        doelMap: String,
+        overgeslagen: List<Overgeslagen>,
+        koppelingen: List<Koppeling>,
+        directGekozenIds: Set<Long>,
+    ) {
+        val geluktIds = resultaat.verplaatst.mapTo(HashSet()) { it.item.id }
+        val wegTeLeggen = ArrayList<MediaItem>()
+        val extraOvergeslagen = ArrayList<Overgeslagen>()
+        val geteldeMislukteRIds = HashSet<Long>()
+        var mislukteKoppelingDoelen = 0
+
+        for (koppeling in koppelingen) {
+            val staatEr = if (koppeling.moetVerplaatsen) {
+                koppeling.bibliotheek.id in geluktIds
+            } else {
+                verplaatser.staatInMap(koppeling.bibliotheek, doelMap)
+            }
+            if (staatEr) {
+                wegTeLeggen += koppeling.origineel
+            } else {
+                extraOvergeslagen += Overgeslagen(koppeling.origineel, SlaOverReden.BIBLIOTHEEK_MISLUKT)
+                if (koppeling.moetVerplaatsen &&
+                    koppeling.bibliotheek.id !in directGekozenIds &&
+                    geteldeMislukteRIds.add(koppeling.bibliotheek.id)
+                ) {
+                    mislukteKoppelingDoelen++
+                }
+            }
+        }
+
+        val getoondeMislukt = (resultaat.mislukt - mislukteKoppelingDoelen).coerceAtLeast(0)
+        val alleOvergeslagen = overgeslagen + extraOvergeslagen
+        val mapNaam = doelMap.substringAfterLast('/')
+        val aantalMetX = resultaat.verplaatst.count { it.item.id in directGekozenIds } + wegTeLeggen.size
+
+        if (wegTeLeggen.isNotEmpty()) {
+            if (magDirect(context)) {
+                wachtrij.legWegStil(wegTeLeggen, gedaan = false)
+                wachtrij.sluitBalk()
+                sluitVerplaatsBalk(geefVrij = true)
+                verplaatsBalk = VerplaatsBalkStaat(
+                    items = resultaat.verplaatst,
+                    weggelegd = wegTeLeggen,
+                    weggelegdGedaan = false,
+                    aantal = aantalMetX,
+                    mapNaam = mapNaam,
+                )
+                meldingOvergeslagen(alleOvergeslagen, getoondeMislukt)?.let { melding ->
+                    Toast.makeText(context, melding, Toast.LENGTH_LONG).show()
+                }
+                actieBezig = false
+            } else {
+                wachtendVerplaatsPrullenbak = WachtendVerplaatsPrullenbak.Erin(
+                    verplaatst = resultaat.verplaatst,
+                    wegTeLeggen = wegTeLeggen,
+                    aantalMetX = aantalMetX,
+                    mapNaam = mapNaam,
+                    overgeslagen = alleOvergeslagen,
+                    mislukt = getoondeMislukt,
+                )
+                try {
+                    verplaatsPrullenbakLauncher.launch(prullenbakVraag(context, wegTeLeggen, erin = true))
+                } catch (fout: Exception) {
+                    wachtendVerplaatsPrullenbak = null
+                    if (resultaat.verplaatst.isNotEmpty()) {
+                        wachtrij.sluitBalk()
+                        sluitVerplaatsBalk(geefVrij = true)
+                        verplaatsBalk = VerplaatsBalkStaat(
+                            items = resultaat.verplaatst,
+                            mapNaam = mapNaam,
+                        )
+                    }
+                    meldingOvergeslagen(alleOvergeslagen, getoondeMislukt)?.let { melding ->
+                        Toast.makeText(context, melding, Toast.LENGTH_LONG).show()
+                    }
+                    actieBezig = false
+                }
+            }
+        } else {
+            if (resultaat.verplaatst.isNotEmpty()) {
+                wachtrij.sluitBalk()
+                sluitVerplaatsBalk(geefVrij = true)
+                verplaatsBalk = VerplaatsBalkStaat(
+                    items = resultaat.verplaatst,
+                    mapNaam = mapNaam,
+                )
+            }
+            meldingOvergeslagen(alleOvergeslagen, getoondeMislukt)?.let { melding ->
+                Toast.makeText(context, melding, Toast.LENGTH_LONG).show()
+            }
+            actieBezig = false
+        }
+    }
+
     val verplaatsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { antwoord ->
         val opdracht = wachtendVerplaatsen
         wachtendVerplaatsen = null
@@ -199,16 +365,13 @@ fun LtcApp() {
                             opdrachten = opdracht.items.map { it to opdracht.doelMap },
                             indexeerder = indexeerder,
                         )
-                        if (resultaat.verplaatst.isNotEmpty()) {
-                            wachtrij.sluitBalk()
-                            verplaatsBalk = VerplaatsBalkStaat(
-                                items = resultaat.verplaatst,
-                                mapNaam = opdracht.doelMap.substringAfterLast('/'),
-                            )
-                        }
-                        meldingOvergeslagen(opdracht.overgeslagen, resultaat.mislukt)?.let { melding ->
-                            Toast.makeText(context, melding, Toast.LENGTH_LONG).show()
-                        }
+                        rondVerplaatsenAf(
+                            resultaat = resultaat,
+                            doelMap = opdracht.doelMap,
+                            overgeslagen = opdracht.overgeslagen,
+                            koppelingen = opdracht.koppelingen,
+                            directGekozenIds = opdracht.directGekozenIds,
+                        )
                     }
                     is WachtendVerplaatsen.Terugzetten -> {
                         val resultaat = verplaatser.voerUit(
@@ -218,10 +381,21 @@ fun LtcApp() {
                         meldingOvergeslagen(opdracht.overgeslagen, resultaat.mislukt)?.let { melding ->
                             Toast.makeText(context, melding, Toast.LENGTH_LONG).show()
                         }
+                        if (opdracht.weggelegd.isNotEmpty() && opdracht.weggelegdGedaan) {
+                            wachtendVerplaatsPrullenbak = WachtendVerplaatsPrullenbak.Eruit(opdracht.weggelegd)
+                            try {
+                                verplaatsPrullenbakLauncher.launch(prullenbakVraag(context, opdracht.weggelegd, erin = false))
+                            } catch (fout: Exception) {
+                                wachtendVerplaatsPrullenbak = null
+                                Toast.makeText(context, "Terugzetten lukte niet", Toast.LENGTH_LONG).show()
+                            }
+                        }
                     }
                 }
             } finally {
-                actieBezig = false
+                if (wachtendVerplaatsPrullenbak == null) {
+                    actieBezig = false
+                }
             }
         }
     }
@@ -229,11 +403,11 @@ fun LtcApp() {
     LaunchedEffect(verplaatsBalk) {
         if (verplaatsBalk != null) {
             delay(VERPLAATS_BALK_MS)
-            verplaatsBalk = null
+            sluitVerplaatsBalk(geefVrij = true)
         }
     }
     LaunchedEffect(balk.items.isNotEmpty()) {
-        if (balk.items.isNotEmpty()) verplaatsBalk = null
+        if (balk.items.isNotEmpty()) sluitVerplaatsBalk(geefVrij = true)
     }
 
     val navController = rememberNavController()
@@ -304,44 +478,78 @@ fun LtcApp() {
             } else if (!isViewer && !isNaarMap && huidigeVerplaatsBalk != null) {
                 val staat = huidigeVerplaatsBalk
                 VerplaatsBalk(
-                    aantal = staat.items.size,
+                    aantal = staat.aantal,
                     mapNaam = staat.mapNaam,
                     onTerugzetten = {
-                        verplaatsBalk = null
-                        if (!actieBezig && wachtendVerplaatsen == null) {
-                            actieBezig = true
-                            scope.launch {
-                                try {
-                                    val opdrachten = ArrayList<Pair<MediaItem, String>>()
-                                    val overgeslagen = ArrayList<Overgeslagen>()
-                                    for ((vanMap, groep) in staat.items.groupBy { it.vanMap }) {
-                                        val vanRelatief = naarRelatiefPad(vanMap) ?: continue
-                                        val bestaande = verplaatser.bestaandeNamenInMap(vanRelatief)
-                                        // item.map staat nog op vanMap: zet hem op naarMap voor de plancontrole
-                                        val verplaatsteItems = groep.map { it.item.copy(map = it.naarMap) }
-                                        val plan = maakVerplaatsPlan(verplaatsteItems, vanMap, bestaande)
-                                        plan.teVerplaatsen.forEach { opdrachten += it to vanMap }
-                                        overgeslagen += plan.overgeslagen
-                                    }
-                                    if (opdrachten.isEmpty()) {
-                                        meldingOvergeslagen(overgeslagen)?.let { melding ->
-                                            Toast.makeText(context, melding, Toast.LENGTH_LONG).show()
-                                        }
+                        sluitVerplaatsBalk(geefVrij = false)
+                        if (staat.weggelegd.isNotEmpty() && !staat.weggelegdGedaan) {
+                            wachtrij.haalTerug(staat.weggelegd)
+                        }
+                        if (!actieBezig && wachtendVerplaatsen == null && wachtendVerplaatsPrullenbak == null) {
+                            if (staat.items.isEmpty()) {
+                                if (staat.weggelegd.isNotEmpty() && staat.weggelegdGedaan) {
+                                    actieBezig = true
+                                    wachtendVerplaatsPrullenbak = WachtendVerplaatsPrullenbak.Eruit(staat.weggelegd)
+                                    try {
+                                        verplaatsPrullenbakLauncher.launch(prullenbakVraag(context, staat.weggelegd, erin = false))
+                                    } catch (fout: Exception) {
+                                        wachtendVerplaatsPrullenbak = null
                                         actieBezig = false
-                                    } else {
-                                        wachtendVerplaatsen = WachtendVerplaatsen.Terugzetten(opdrachten, overgeslagen)
-                                        try {
-                                            verplaatsLauncher.launch(verplaatser.schrijfVraag(opdrachten.map { it.first }))
-                                        } catch (fout: Exception) {
-                                            wachtendVerplaatsen = null
-                                            actieBezig = false
-                                            Toast.makeText(context, "Terugzetten lukte niet", Toast.LENGTH_LONG).show()
-                                        }
+                                        Toast.makeText(context, "Terugzetten lukte niet", Toast.LENGTH_LONG).show()
                                     }
-                                } catch (fout: Exception) {
-                                    wachtendVerplaatsen = null
-                                    actieBezig = false
-                                    Toast.makeText(context, "Terugzetten lukte niet", Toast.LENGTH_LONG).show()
+                                }
+                            } else {
+                                actieBezig = true
+                                scope.launch {
+                                    try {
+                                        val opdrachten = ArrayList<Pair<MediaItem, String>>()
+                                        val overgeslagen = ArrayList<Overgeslagen>()
+                                        for ((vanMap, groep) in staat.items.groupBy { it.vanMap }) {
+                                            val vanRelatief = naarRelatiefPad(vanMap) ?: continue
+                                            val bestaande = verplaatser.bestaandeNamenInMap(vanRelatief)
+                                            // item.map staat nog op vanMap: zet hem op naarMap voor de plancontrole
+                                            val verplaatsteItems = groep.map { it.item.copy(map = it.naarMap) }
+                                            val plan = maakVerplaatsPlan(verplaatsteItems, vanMap, bestaande)
+                                            plan.teVerplaatsen.forEach { opdrachten += it to vanMap }
+                                            overgeslagen += plan.overgeslagen
+                                        }
+                                        if (opdrachten.isEmpty()) {
+                                            meldingOvergeslagen(overgeslagen)?.let { melding ->
+                                                Toast.makeText(context, melding, Toast.LENGTH_LONG).show()
+                                            }
+                                            if (staat.weggelegd.isNotEmpty() && staat.weggelegdGedaan) {
+                                                wachtendVerplaatsPrullenbak = WachtendVerplaatsPrullenbak.Eruit(staat.weggelegd)
+                                                try {
+                                                    verplaatsPrullenbakLauncher.launch(prullenbakVraag(context, staat.weggelegd, erin = false))
+                                                } catch (fout: Exception) {
+                                                    wachtendVerplaatsPrullenbak = null
+                                                    actieBezig = false
+                                                    Toast.makeText(context, "Terugzetten lukte niet", Toast.LENGTH_LONG).show()
+                                                }
+                                            } else {
+                                                actieBezig = false
+                                            }
+                                        } else {
+                                            wachtendVerplaatsen = WachtendVerplaatsen.Terugzetten(
+                                                opdrachten = opdrachten,
+                                                overgeslagen = overgeslagen,
+                                                weggelegd = staat.weggelegd,
+                                                weggelegdGedaan = staat.weggelegdGedaan,
+                                            )
+                                            try {
+                                                verplaatsLauncher.launch(verplaatser.schrijfVraag(opdrachten.map { it.first }))
+                                            } catch (fout: Exception) {
+                                                wachtendVerplaatsen = null
+                                                actieBezig = false
+                                                Toast.makeText(context, "Terugzetten lukte niet", Toast.LENGTH_LONG).show()
+                                            }
+                                        }
+                                    } catch (fout: Exception) {
+                                        wachtendVerplaatsen = null
+                                        wachtendVerplaatsPrullenbak = null
+                                        actieBezig = false
+                                        Toast.makeText(context, "Terugzetten lukte niet", Toast.LENGTH_LONG).show()
+                                    }
                                 }
                             }
                         }
@@ -358,7 +566,7 @@ fun LtcApp() {
                     onNaarMap = {
                         if (!magVerplaatsen(keuze.aantal)) {
                             Toast.makeText(context, "Hooguit $MAX_VERPLAATSEN tegelijk verplaatsen", Toast.LENGTH_LONG).show()
-                        } else if (!actieBezig && wachtendVerplaatsen == null) {
+                        } else if (!actieBezig && wachtendVerplaatsen == null && wachtendVerplaatsPrullenbak == null) {
                             teVerplaatsen = keuze.ids.toLongArray()
                             navController.navigate(ROUTE_NAAR_MAP) { launchSingleTop = true }
                         }
@@ -682,7 +890,9 @@ fun LtcApp() {
                         val ids = teVerplaatsen.toSet()
                         teVerplaatsen = LongArray(0)
                         navController.popBackStack()
-                        if (ids.isEmpty() || actieBezig || wachtendVerplaatsen != null) return@NaarMapScherm
+                        if (ids.isEmpty() || actieBezig || wachtendVerplaatsen != null || wachtendVerplaatsPrullenbak != null) {
+                            return@NaarMapScherm
+                        }
                         val doelRelatief = naarRelatiefPad(doelMap) ?: return@NaarMapScherm
                         actieBezig = true
                         scope.launch {
@@ -692,18 +902,37 @@ fun LtcApp() {
                                     actieBezig = false
                                     return@launch
                                 }
+                                val heeftBuitenBib = items.any { !isInBibliotheek(it.map) && !isInAndroidMedia(it.map) }
+                                val vervangingen = if (heeftBuitenBib) {
+                                    val bibItems = withContext(Dispatchers.IO) {
+                                        dao.itemsInBibliotheek(Verbergregel.BIBLIOTHEEK, "${Verbergregel.BIBLIOTHEEK}/")
+                                    }
+                                    verplaatser.vindVervangingen(items, bibItems)
+                                } else {
+                                    emptyMap()
+                                }
                                 val bestaande = verplaatser.bestaandeNamenInMap(doelRelatief)
-                                val plan = maakVerplaatsPlan(items, doelMap, bestaande)
-                                if (plan.teVerplaatsen.isEmpty()) {
+                                val plan = maakVerplaatsPlan(items, doelMap, bestaande, vervangingen = vervangingen)
+                                if (plan.teVerplaatsen.isEmpty() && plan.koppelingen.isEmpty()) {
                                     meldingOvergeslagen(plan.overgeslagen)?.let { melding ->
                                         Toast.makeText(context, melding, Toast.LENGTH_LONG).show()
                                     }
                                     actieBezig = false
+                                } else if (plan.teVerplaatsen.isEmpty()) {
+                                    rondVerplaatsenAf(
+                                        resultaat = VerplaatsResultaat(verplaatst = emptyList(), mislukt = 0),
+                                        doelMap = doelMap,
+                                        overgeslagen = plan.overgeslagen,
+                                        koppelingen = plan.koppelingen,
+                                        directGekozenIds = ids,
+                                    )
                                 } else {
                                     wachtendVerplaatsen = WachtendVerplaatsen.Verplaats(
                                         items = plan.teVerplaatsen,
                                         doelMap = doelMap,
                                         overgeslagen = plan.overgeslagen,
+                                        koppelingen = plan.koppelingen,
+                                        directGekozenIds = ids,
                                     )
                                     try {
                                         verplaatsLauncher.launch(verplaatser.schrijfVraag(plan.teVerplaatsen))
@@ -715,6 +944,7 @@ fun LtcApp() {
                                 }
                             } catch (fout: Exception) {
                                 wachtendVerplaatsen = null
+                                wachtendVerplaatsPrullenbak = null
                                 actieBezig = false
                                 Toast.makeText(context, "Verplaatsen lukte niet", Toast.LENGTH_LONG).show()
                             }
@@ -790,6 +1020,9 @@ private suspend fun laadGekozen(dao: IndexDao, ids: Set<Long>): List<MediaItem> 
 
 private data class VerplaatsBalkStaat(
     val items: List<VerplaatstItem>,
+    val weggelegd: List<MediaItem> = emptyList(),
+    val weggelegdGedaan: Boolean = false,
+    val aantal: Int = items.size,
     val mapNaam: String,
 )
 
@@ -798,10 +1031,29 @@ private sealed interface WachtendVerplaatsen {
         val items: List<MediaItem>,
         val doelMap: String,
         val overgeslagen: List<Overgeslagen>,
+        val koppelingen: List<Koppeling>,
+        val directGekozenIds: Set<Long>,
     ) : WachtendVerplaatsen
 
     data class Terugzetten(
         val opdrachten: List<Pair<MediaItem, String>>,
         val overgeslagen: List<Overgeslagen>,
+        val weggelegd: List<MediaItem> = emptyList(),
+        val weggelegdGedaan: Boolean = false,
     ) : WachtendVerplaatsen
+}
+
+private sealed interface WachtendVerplaatsPrullenbak {
+    data class Erin(
+        val verplaatst: List<VerplaatstItem>,
+        val wegTeLeggen: List<MediaItem>,
+        val aantalMetX: Int,
+        val mapNaam: String,
+        val overgeslagen: List<Overgeslagen>,
+        val mislukt: Int,
+    ) : WachtendVerplaatsPrullenbak
+
+    data class Eruit(
+        val weggelegd: List<MediaItem>,
+    ) : WachtendVerplaatsPrullenbak
 }
