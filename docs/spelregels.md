@@ -1,11 +1,11 @@
 # Spelregels voor elke bouwer (Claude, Gemini, Opus)
 
-1. **Eerst lezen:** `AGENTS.md`, het ontwerp, het plan en je eigen taak daarin. Doe **alleen** die taak.
+1. **Eerst lezen:** `AGENTS.md`, `OVERDRACHT.md` en je eigen taak. Doe **alleen** die taak.
 2. **Branch:** `feat/A-xx-korte-naam` vanaf de nieuwste `main` (`git checkout main && git pull`). Push de branch, Claude opent en merget de PR. Nooit direct op `main` pushen (behalve Claude bij het fundament).
 3. **Precies de namen uit het plan.** De Interfaces-blokken zijn bindend: dezelfde klasse-, functie- en bestandsnamen, en dezelfde parameters. Twijfel je, zet het dan als vraag in je terugmelding in plaats van te gokken.
 4. **Verboden zonder akkoord van Claude:**
    - code die bestanden schrijft, wist, verplaatst of hernoemt, of metadata schrijft (enige uitzonderingen: `prullenbak/PrullenbakVraag.kt`, `bewerk/KopieBewaarder.kt` en het tussenbestand van `bewerk/VideoMaker.kt`, zoals in de plannen van de foto- en video-editor);
-   - nieuwe permissies (zoals `INTERNET` of `MANAGE_EXTERNAL_STORAGE`);
+   - nieuwe permissies (zoals `MANAGE_EXTERNAL_STORAGE`);
    - nieuwe bibliotheken buiten het plan;
    - versies veranderen in `gradle/libs.versions.toml`;
    - workflows aanpassen;

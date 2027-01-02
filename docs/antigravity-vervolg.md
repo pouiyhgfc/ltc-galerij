@@ -1,3 +1,5 @@
+> **VEROUDERD, niet meer volgen.** Dit was de werkwijze van 18 december 2026 voor Task 10 en 11; die zijn klaar. De app mag intussen wel internet gebruiken (kaart), kopieën bewaren en naar de prullenbak verplaatsen. De huidige stand staat in [OVERDRACHT.md](../OVERDRACHT.md), de regels in [spelregels.md](spelregels.md).
+
 # Vervolg via Antigravity (vanaf Task 10)
 
 Claude is gestopt na Task 9. Opus neemt in Antigravity de rol van Claude over: controleren, PR's maken en mergen. Gemini blijft bouwen.
