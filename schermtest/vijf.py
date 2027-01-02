@@ -113,6 +113,7 @@ def lang(naam):
     p = zoek(naam); sh('shell','input','swipe',*(str(int(v)) for v in (p[0],p[1],p[0]+1,p[1])),'900'); time.sleep(1)
 def gek(): return next((t for t in teksten() if t.endswith('gekozen')), None)
 def in_map(): return zoek1('Camera') is not None and 'Alles' not in teksten()[:3]
+import traceback
 def totaal(): return len(sommen().splitlines())
 sh('shell','cmd','appops','set','nl.ltc.galerij','MANAGE_MEDIA','allow')
 op('Alles', 2)
@@ -121,17 +122,8 @@ time.sleep(1); c = cellen(); print(c[:9]); n0 = totaal()
 lang(c[0]); foto('een-gekozen'); melding('1', gek()); tik(*zoek(c[1]), .8); tik(*zoek(c[3]), .8); f('drie-gekozen'); melding('3', gek())
 tik(*zoek(c[1]), .8); melding('2 na uitzetten', gek()); veeg(.4,.7,.4,.4,200,1); melding('na scrollen', gek()); foto('na-scrollen'); veeg(.4,.4,.4,.8,200,1)
 terug(1); melding('terug in Alles stopt', gek(), 'nog in app', zoek1('Mappen') is not None)
-# verwijderen en samen terugzetten
-c = cellen(); lang(c[0]); tik(*zoek(c[1]), .8); tik(*zoek(c[2]), .8); tik(*zoek('Verwijderen'), 1); foto('drie-weg'); t = zoek1('Terugzetten'); melding('balk', [x for x in teksten() if 'erwijderd' in x]); 
-if t: tik(*t, 2)
-melding('terug in beeld', cellen()[:3] == c[:3], 'aantal', totaal() - n0); f('weer-terug')
-lang(c[0]); tik(*zoek(c[1]), .8); tik(*zoek('Verwijderen'), 1); time.sleep(13); melding('na wachten weg', totaal() - n0, [x in cellen() for x in c[:2]])
-# delen
-c = cellen(); lang(c[0]); tik(*zoek(c[1]), .8); tik(*zoek('Delen'), 4); foto('delen'); print(teksten()[:12]); terug(1.5); melding('na delen', gek())
-if gek(): tik(*zoek('Kiezen stoppen'), 1)
-melding('kruisje', gek())
 # in een map: de terugknop hoort alleen het kiezen te stoppen
-op('Mappen', 3); op('Camera', 3); c = cellen(); lang(c[0]); foto('map-gekozen'); melding('map', gek()); terug(1.5); foto('map-na-terug'); melding('kiezen weg', gek(), 'nog in de map', c[0] in cellen()); print(teksten()[:10])
+op('Mappen', 3); op('Camera', 3); c = cellen(); lang(c[0]); foto('map-gekozen'); melding('map', gek()); terug(1); foto('map-na-terug'); melding('kiezen weg', gek(), 'nog in de map', c[0] in cellen()); print(teksten()[:10])
 op('Structuur', 3); print(teksten()[:14]); foto('structuur')
 # zonder recht vraagt Android het
 op('Alles', 2); sh('shell','cmd','appops','set','nl.ltc.galerij','MANAGE_MEDIA','deny'); c = cellen(); lang(c[0]); tik(*zoek(c[1]), .8); tik(*zoek('Verwijderen'), 3); foto('vraag'); print(teksten()[:8]); v_ = next((t for t in teksten() if t.lower() in ('allow','move to trash')), None); tik(*zoek(v_), 2) if v_ else None

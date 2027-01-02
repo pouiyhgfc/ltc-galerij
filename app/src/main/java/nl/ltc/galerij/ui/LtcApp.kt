@@ -164,7 +164,6 @@ fun LtcApp() {
             keuze = keuze.verwijder(items.mapTo(HashSet()) { it.id })
         }
     }
-    BackHandler(enabled = keuze.actief) { keuze = keuze.stop() }
 
     val navController = rememberNavController()
     var kaartDoel by remember { mutableStateOf<KaartDoel?>(null) }
@@ -541,6 +540,8 @@ fun LtcApp() {
                 )
             }
         }
+        // na de NavHost, anders gaat de terugknop eerst de map uit in plaats van alleen het kiezen te stoppen
+        BackHandler(enabled = keuze.actief) { keuze = keuze.stop() }
     }
 }
 
