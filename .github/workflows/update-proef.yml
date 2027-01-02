@@ -38,7 +38,8 @@ jobs:
   update:
     needs: bouw
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 75
+    env: { GEDULD: 600 }
     strategy:
       fail-fast: false
       matrix: { android: [33, 34, 36] }

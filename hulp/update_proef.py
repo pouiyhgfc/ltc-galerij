@@ -102,7 +102,7 @@ def foto(naam):
         f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout)
 
 
-def wacht(patroon, seconden=90):
+def wacht(patroon, seconden=int(os.environ.get("GEDULD", 90))):  # LTC Galerij is 300 MB
     eind = time.time() + seconden
     while time.time() < eind:
         x = scherm()

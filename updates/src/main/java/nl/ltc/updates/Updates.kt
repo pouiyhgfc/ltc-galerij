@@ -151,7 +151,8 @@ class Updates private constructor(private val app: Context) {
                     if (al > uitgave.grootte) throw IOException("te groot")
                     uit.write(stuk, 0, n)
                     teller.update(stuk, 0, n)
-                    _stand.update { it.copy(deel = al.toFloat() / uitgave.grootte) }
+                    val deel = (al * 100 / uitgave.grootte) / 100f
+                    if (deel != _stand.value.deel) _stand.update { it.copy(deel = deel) }
                 }
             }
             if (al < uitgave.grootte) throw IOException("afgebroken")
