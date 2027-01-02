@@ -184,7 +184,8 @@ class Verplaatser(private val context: Context) {
             if (isInBibliotheek(item.map) || isInAndroidMedia(item.map)) continue
             val kandidaten = zeefKandidaten(item, bibliotheekItems)
             val treffer = kiesExemplaar(item, kandidaten, ::leesHash)
-            if (treffer != null) {
+            // heeft alleen het origineel een plek, dan mag het niet naar de prullenbak
+            if (treffer != null && (item.lat == null || treffer.lat != null)) {
                 resultaat[item.id] = treffer
             }
         }
