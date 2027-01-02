@@ -119,7 +119,7 @@ class Updates private constructor(private val app: Context) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (map.usableSpace in 1 until uitgave.grootte * 2) Melding.VOL else Melding.MISLUKT
+                if (e is GeenRuimte) Melding.VOL else Melding.MISLUKT
             } finally {
                 _stand.update { it.copy(deel = null) }
             }
@@ -139,6 +139,8 @@ class Updates private constructor(private val app: Context) {
         map.mkdirs()
         map.listFiles()?.filter { it != half }?.forEach { it.delete() }
         if (half.length() >= uitgave.grootte) half.delete()
+        // Android zet de app bij het installeren nog een keer neer
+        if (map.usableSpace < uitgave.grootte * 2 - half.length()) throw GeenRuimte()
         val teller = MessageDigest.getInstance("SHA-256")
         val baan = currentCoroutineContext()
         haal("${bron}download/v${uitgave.versie}/${uitgave.bestand}", vanaf = half.length()) { stroom, verder ->
@@ -198,6 +200,8 @@ class Updates private constructor(private val app: Context) {
         fun van(context: Context): Updates = een ?: synchronized(this) { een ?: Updates(context.applicationContext).also { een = it } }
     }
 }
+
+private class GeenRuimte : IOException()
 
 /** [vanaf]: sla zoveel bytes over. Doet de server dat niet, dan is het tweede argument van [lees] false en begint hij vooraan. */
 private inline fun <T> haal(adres: String, vanaf: Long = 0, lees: (InputStream, Boolean) -> T): T {

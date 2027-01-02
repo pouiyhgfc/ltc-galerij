@@ -85,7 +85,7 @@ jobs:
           ls -la uitvoer
 
       - name: Release maken
-        if: github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/main' # nooit van een andere branch: elke app biedt de nieuwste release aan
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -104,7 +104,7 @@ jobs:
       # openbare downloadpagina: alleen de app en de README, niet de code.
       # Doet niets zolang het geheim LTC_DEEL_TOKEN er niet is.
       - name: Op de downloadpagina zetten
-        if: github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/main' # nooit van een andere branch: elke app biedt de nieuwste release aan
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.LTC_DEEL_TOKEN }}
