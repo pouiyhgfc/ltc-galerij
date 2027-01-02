@@ -13,5 +13,6 @@
 5. **Uiterlijk:** alleen kleuren uit `LtcKleuren`. Geen animaties die schuiven of springen, geen pop-ups. Teksten in het Nederlands.
 6. **Tests:** pure logica krijgt een JVM-test in `app/src/test/...`. Tests nooit afzwakken om ze groen te krijgen.
 7. **Controle:** de PR-build (test, lint en debug-build) moet groen zijn. Lokaal bouwen hoeft niet.
-8. **Klein houden:** één taak is één PR. Niet opruimen of formatteren buiten je taak.
-9. **Terugmelding** (maximaal 10 regels): wat er gedaan is, welke bestanden, en twijfels. Geen code terugplakken.
+8. **Wat is er nieuw:** merkt de gebruiker iets van je taak, schrijf dat dan in `docs/nieuw.txt` (vervang wat er stond). Dat staat in de app bij de update.
+9. **Klein houden:** één taak is één PR. Niet opruimen of formatteren buiten je taak.
+10. **Terugmelding** (maximaal 10 regels): wat er gedaan is, welke bestanden, en twijfels. Geen code terugplakken.

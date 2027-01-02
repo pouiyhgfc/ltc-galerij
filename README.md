@@ -15,7 +15,7 @@ Een snelle, rustige fotogalerij. Je foto's blijven op je telefoon.
 2. Vraagt Android of je apps uit deze bron wilt toestaan? Kies **Toestaan**.
 3. Open LTC Galerij en geef toegang tot **alle** foto's en video's.
 
-Heb je hem al? Installeer de nieuwe versie eroverheen, alles blijft bewaard.
+De app zegt zelf wanneer er een nieuwe versie is. Is je app van vóór januari 2027, installeer de nieuwe dan één keer over de oude heen; alles blijft bewaard.
 
 **[Uitgebreide uitleg →](docs/uitleg.md)** Alles wat hij kan, bijwerken en privacy.
 
