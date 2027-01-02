@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "ltc-galerij"
-include(":app")
+include(":app", ":updates")

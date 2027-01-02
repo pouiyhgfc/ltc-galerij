@@ -204,10 +204,17 @@ class Indexeerder private constructor(context: Context) {
         }
         if (nieuw.isEmpty() && weg.isEmpty()) return
 
+        val bestaand = HashMap<Long, MediaItem>()
+        nieuw.map { it.id }.filter { it in inIndex }.chunked(500).forEach { blok ->
+            dao.bestaandeOpIds(blok).forEach { bestaand[it.id] = it }
+        }
+        val bijgewerkt = nieuw.map { behoudGegevens(it, bestaand[it.id]) }
+
         // ook de oude map van verplaatste of verwijderde items opnieuw tellen
-        val geraakt = nieuw.mapTo(HashSet()) { it.map }
-        (weg + nieuw.map { it.id }.filter { it in inIndex }).chunked(500).forEach { geraakt += dao.mappenVan(it) }
-        dao.werkBij(nieuw, weg.toList(), geraakt)
+        val geraakt = bijgewerkt.mapTo(HashSet()) { it.map }
+        bestaand.values.forEach { geraakt += it.map }
+        weg.chunked(500).forEach { geraakt += dao.mappenVan(it) }
+        dao.werkBij(bijgewerkt, weg.toList(), geraakt)
     }
 
     private var volger: ContentObserver? = null
@@ -253,4 +260,18 @@ class Indexeerder private constructor(context: Context) {
             instantie ?: Indexeerder(context).also { instantie = it }
         }
     }
+}
+
+/** Behoudt datum, tijdzone en plek wanneer een bestaand bestand alleen naar een andere map is verplaatst. */
+internal fun behoudGegevens(nieuw: MediaItem, oud: MediaItem?): MediaItem {
+    if (oud == null || oud.map == nieuw.map) return nieuw
+    if (oud.naam != nieuw.naam || oud.grootte != nieuw.grootte || oud.isVideo != nieuw.isVideo) return nieuw
+    return nieuw.copy(
+        momentUtc = oud.momentUtc,
+        opnameMomentUtc = oud.opnameMomentUtc,
+        tijdzoneId = oud.tijdzoneId,
+        lat = oud.lat,
+        lon = oud.lon,
+        metadataGelezen = oud.metadataGelezen,
+    )
 }

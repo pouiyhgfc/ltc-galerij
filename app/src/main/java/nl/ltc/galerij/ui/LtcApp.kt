@@ -11,6 +11,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,6 +32,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -92,8 +94,17 @@ import nl.ltc.galerij.ui.viewer.Bron
 import nl.ltc.galerij.ui.viewer.TerugzetBalk
 import nl.ltc.galerij.ui.viewer.ViewerScherm
 import nl.ltc.galerij.ui.zoek.ZoekScherm
+import nl.ltc.galerij.verplaats.VerplaatsStap
+import nl.ltc.galerij.verplaats.VerplaatstItem
+import nl.ltc.galerij.verplaats.Verplaatser
+import nl.ltc.galerij.verplaats.isInBibliotheek
+import nl.ltc.galerij.verplaats.planTerugzetten
+import nl.ltc.galerij.verplaats.planVerplaatsing
+import nl.ltc.galerij.verplaats.verplaatsBalkTekst
 import nl.ltc.galerij.zoek.ZoekIndexeerder
 import nl.ltc.galerij.zoek.ZoekTaak
+import nl.ltc.updates.Taal
+import nl.ltc.updates.UpdateRegel
 
 private const val ROUTE_INSTELLINGEN = "instellingen"
 private const val ROUTE_DUBBEL = "instellingen/dubbel"
@@ -108,6 +119,21 @@ private const val MEESTE_TEGELIJK = 500
 private val KeuzeSaver = Saver<Keuze, LongArray>(
     save = { it.ids.toLongArray() },
     restore = { Keuze(it.toSet()) },
+)
+
+private data class VerplaatsActie(
+    val huidig: List<VerplaatsStap>,
+    val wachtend: List<List<VerplaatsStap>>,
+    val gelukt: List<VerplaatstItem> = emptyList(),
+    val overgeslagen: Int = 0,
+    val isTerugzetten: Boolean = false,
+    val gevraagd: Boolean = false,
+)
+
+private data class VerplaatsMelding(
+    val volgnummer: Int,
+    val verplaatst: List<VerplaatstItem>,
+    val blevenStaan: Int,
 )
 
 @Composable
@@ -147,6 +173,7 @@ fun LtcApp() {
     }
 
     val dao = remember(context) { IndexDatabase.van(context).dao() }
+    val alleMappen by remember(dao) { dao.mappen() }.collectAsState(initial = emptyList())
     val wachtrij = remember { Wachtrij.van(context) }
     val balk by wachtrij.balk.collectAsState()
     val zetTerug = rememberWachtrijLoper(wachtrij)
@@ -155,6 +182,10 @@ fun LtcApp() {
     val onKies = remember { { id: Long -> keuze = keuze.tik(id) } }
     val onBeginKeuze = remember { { id: Long -> keuze = keuze.begin(id) } }
     var actieBezig by remember { mutableStateOf(false) }
+    var toonVerplaatsPaneel by remember { mutableStateOf(false) }
+    var verplaatsActie by remember { mutableStateOf<VerplaatsActie?>(null) }
+    var verplaatsBalk by remember { mutableStateOf<VerplaatsMelding?>(null) }
+    var verplaatsVolgnummer by remember { mutableIntStateOf(0) }
     var gevraagd by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
     val verwijderVraag = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { antwoord ->
         val items = gevraagd
@@ -164,6 +195,149 @@ fun LtcApp() {
             keuze = keuze.verwijder(items.mapTo(HashSet()) { it.id })
         }
     }
+    val verplaatsVraag = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { antwoord ->
+        val actie = verplaatsActie ?: return@rememberLauncherForActivityResult
+        if (antwoord.resultCode != Activity.RESULT_OK) {
+            verplaatsActie = null
+            if (actie.gelukt.isNotEmpty()) {
+                scope.launch { indexeerder.bijwerken() }
+                if (!actie.isTerugzetten) {
+                    keuze = keuze.stop()
+                    verplaatsVolgnummer++
+                    verplaatsBalk = VerplaatsMelding(verplaatsVolgnummer, actie.gelukt, actie.overgeslagen)
+                }
+            }
+            return@rememberLauncherForActivityResult
+        }
+        scope.launch {
+            val uitkomst = Verplaatser.voerUit(
+                context = context,
+                stappen = actie.huidig,
+                alleenBibliotheek = !actie.isTerugzetten,
+            )
+            val totaalGelukt = actie.gelukt + uitkomst.gelukt
+            val totaalOvergeslagen = actie.overgeslagen + uitkomst.mislukt
+            if (actie.wachtend.isNotEmpty()) {
+                verplaatsActie = VerplaatsActie(
+                    huidig = actie.wachtend.first(),
+                    wachtend = actie.wachtend.drop(1),
+                    gelukt = totaalGelukt,
+                    overgeslagen = totaalOvergeslagen,
+                    isTerugzetten = actie.isTerugzetten,
+                )
+            } else {
+                verplaatsActie = null
+                indexeerder.bijwerken()
+                if (actie.isTerugzetten) {
+                    if (totaalOvergeslagen > 0) {
+                        Toast.makeText(context, "$totaalOvergeslagen niet teruggezet", Toast.LENGTH_LONG).show()
+                    }
+                } else {
+                    keuze = keuze.stop()
+                    if (totaalGelukt.isNotEmpty() || totaalOvergeslagen > 0) {
+                        verplaatsVolgnummer++
+                        verplaatsBalk = VerplaatsMelding(verplaatsVolgnummer, totaalGelukt, totaalOvergeslagen)
+                    }
+                }
+            }
+        }
+    }
+    LaunchedEffect(verplaatsActie) {
+        val actie = verplaatsActie ?: return@LaunchedEffect
+        if (!actie.gevraagd) {
+            val bijgewerkt = actie.copy(gevraagd = true)
+            verplaatsActie = bijgewerkt
+            try {
+                verplaatsVraag.launch(Verplaatser.schrijfVraag(context, bijgewerkt.huidig.map { it.item }))
+            } catch (_: Exception) {
+                verplaatsActie = null
+                if (bijgewerkt.gelukt.isNotEmpty()) {
+                    indexeerder.bijwerken()
+                    if (!bijgewerkt.isTerugzetten) {
+                        keuze = keuze.stop()
+                        verplaatsVolgnummer++
+                        verplaatsBalk = VerplaatsMelding(
+                            verplaatsVolgnummer,
+                            bijgewerkt.gelukt,
+                            bijgewerkt.overgeslagen + bijgewerkt.huidig.size,
+                        )
+                    }
+                } else {
+                    Toast.makeText(context, "Verplaatsen lukte niet", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+    LaunchedEffect(verplaatsBalk) {
+        if (verplaatsBalk != null) {
+            delay(8_000L)
+            verplaatsBalk = null
+        }
+    }
+
+    val startVerplaatsen: (String) -> Unit = { doelMap ->
+        toonVerplaatsPaneel = false
+        if (!actieBezig && verplaatsActie == null && isInBibliotheek(doelMap)) {
+            actieBezig = true
+            scope.launch {
+                try {
+                    val items = laadGekozen(dao, keuze.ids)
+                    if (items.isEmpty()) {
+                        keuze = keuze.stop()
+                    } else {
+                        val bestaand = Verplaatser.bestaandeNamen(context, dao, doelMap)
+                        val plan = planVerplaatsing(items, doelMap, bestaand)
+                        if (plan.doen.isEmpty()) {
+                            keuze = keuze.stop()
+                            if (plan.overgeslagen > 0) {
+                                verplaatsVolgnummer++
+                                verplaatsBalk = VerplaatsMelding(verplaatsVolgnummer, emptyList(), plan.overgeslagen)
+                            }
+                        } else {
+                            val blokken = plan.doen.chunked(Verplaatser.MEESTE_TEGELIJK)
+                            verplaatsActie = VerplaatsActie(
+                                huidig = blokken.first(),
+                                wachtend = blokken.drop(1),
+                                overgeslagen = plan.overgeslagen,
+                            )
+                        }
+                    }
+                } finally {
+                    actieBezig = false
+                }
+            }
+        }
+    }
+    val startTerugzetten: (List<VerplaatstItem>) -> Unit = { verplaatst ->
+        verplaatsBalk = null
+        if (!actieBezig && verplaatsActie == null && verplaatst.isNotEmpty()) {
+            actieBezig = true
+            scope.launch {
+                try {
+                    val perMap = HashMap<String, Set<String>>()
+                    for (map in verplaatst.map { it.item.map.trimEnd('/') }.distinct()) {
+                        perMap[map] = Verplaatser.bestaandeNamen(context, dao, map)
+                    }
+                    val plan = planTerugzetten(verplaatst, perMap)
+                    if (plan.doen.isEmpty()) {
+                        if (plan.overgeslagen > 0) {
+                            Toast.makeText(context, "${plan.overgeslagen} niet teruggezet", Toast.LENGTH_LONG).show()
+                        }
+                    } else {
+                        val blokken = plan.doen.chunked(Verplaatser.MEESTE_TEGELIJK)
+                        verplaatsActie = VerplaatsActie(
+                            huidig = blokken.first(),
+                            wachtend = blokken.drop(1),
+                            overgeslagen = plan.overgeslagen,
+                            isTerugzetten = true,
+                        )
+                    }
+                } finally {
+                    actieBezig = false
+                }
+            }
+        }
+    }
 
     val navController = rememberNavController()
     var kaartDoel by remember { mutableStateOf<KaartDoel?>(null) }
@@ -171,8 +345,9 @@ fun LtcApp() {
     var vorigePlek by rememberSaveable { mutableStateOf<String?>(null) }
     val huidigePlek = navBackStackEntry?.id
     LaunchedEffect(huidigePlek) {
-        if (vorigePlek != null && vorigePlek != huidigePlek && keuze.actief) {
-            keuze = keuze.stop()
+        if (vorigePlek != null && vorigePlek != huidigePlek) {
+            toonVerplaatsPaneel = false
+            if (keuze.actief) keuze = keuze.stop()
         }
         vorigePlek = huidigePlek
     }
@@ -196,34 +371,55 @@ fun LtcApp() {
                     huidigeRoute == ROUTE_DUBBEL -> "Dubbele foto's"
                     else -> null
                 }
-                SchermKop(
-                    titel = when {
-                        isInstellingen -> "Instellingen"
-                        mapNaam != null -> mapNaam
-                        else -> actieveTab?.label ?: Tab.ALLES.label
-                    },
-                    onTerug = if (isInstellingen || mapNaam != null) {
-                        { navController.popBackStack() }
-                    } else {
-                        null
-                    },
-                    onZoek = if (isInstellingen || huidigeRoute == ROUTE_DUBBEL) {
-                        null
-                    } else {
-                        { navController.navigate("${(actieveTab ?: Tab.ALLES).route}/zoek") { launchSingleTop = true } }
-                    },
-                    onInstellingen = if (isInstellingen || huidigeRoute == ROUTE_DUBBEL) {
-                        null
-                    } else {
-                        { navController.navigate(ROUTE_INSTELLINGEN) { launchSingleTop = true } }
-                    },
-                )
+                Column {
+                    SchermKop(
+                        titel = when {
+                            isInstellingen -> "Instellingen"
+                            mapNaam != null -> mapNaam
+                            else -> actieveTab?.label ?: Tab.ALLES.label
+                        },
+                        onTerug = if (isInstellingen || mapNaam != null) {
+                            { navController.popBackStack() }
+                        } else {
+                            null
+                        },
+                        onZoek = if (isInstellingen || huidigeRoute == ROUTE_DUBBEL) {
+                            null
+                        } else {
+                            { navController.navigate("${(actieveTab ?: Tab.ALLES).route}/zoek") { launchSingleTop = true } }
+                        },
+                        onInstellingen = if (isInstellingen || huidigeRoute == ROUTE_DUBBEL) {
+                            null
+                        } else {
+                            { navController.navigate(ROUTE_INSTELLINGEN) { launchSingleTop = true } }
+                        },
+                    )
+                    // alleen op de tabs zelf, niet in een map of bij de instellingen
+                    if (huidigeRoute?.endsWith("/start") == true) UpdateRegel(Taal.NL, Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp))
+                }
             }
         },
         // de viewer en de editor tekenen hem zelf of laten hem weg
         snackbarHost = {
-            if (!isViewer && balk.items.isNotEmpty()) {
-                TerugzetBalk(aantal = balk.items.size, onTerugzetten = zetTerug, modifier = Modifier.padding(bottom = 12.dp))
+            if (!isViewer && (balk.items.isNotEmpty() || verplaatsBalk != null)) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(bottom = 12.dp),
+                ) {
+                    if (balk.items.isNotEmpty()) {
+                        TerugzetBalk(aantal = balk.items.size, onTerugzetten = zetTerug)
+                    }
+                    verplaatsBalk?.let { melding ->
+                        VerplaatsBalk(
+                            tekst = verplaatsBalkTekst(melding.verplaatst.size, melding.blevenStaan),
+                            onTerugzetten = if (melding.verplaatst.isNotEmpty()) {
+                                { startTerugzetten(melding.verplaatst) }
+                            } else {
+                                null
+                            },
+                        )
+                    }
+                }
             }
         },
         bottomBar = {
@@ -231,10 +427,11 @@ fun LtcApp() {
                 KeuzeBalk(
                     aantal = keuze.aantal,
                     onSluit = { keuze = keuze.stop() },
+                    onVerplaats = { if (!actieBezig && verplaatsActie == null) toonVerplaatsPaneel = true },
                     onDelen = {
                         if (!magDelen(keuze.aantal)) {
                             Toast.makeText(context, "Hooguit $MAX_DELEN tegelijk delen", Toast.LENGTH_LONG).show()
-                        } else if (!actieBezig) {
+                        } else if (!actieBezig && verplaatsActie == null) {
                             actieBezig = true
                             scope.launch {
                                 try {
@@ -263,7 +460,7 @@ fun LtcApp() {
                         }
                     },
                     onVerwijder = {
-                        if (!actieBezig && gevraagd.isEmpty()) {
+                        if (!actieBezig && verplaatsActie == null && gevraagd.isEmpty()) {
                             actieBezig = true
                             scope.launch {
                                 try {
@@ -542,6 +739,14 @@ fun LtcApp() {
         }
         // na de NavHost, anders gaat de terugknop eerst de map uit in plaats van alleen het kiezen te stoppen
         BackHandler(enabled = keuze.actief) { keuze = keuze.stop() }
+        if (toonVerplaatsPaneel && keuze.actief && !isViewer) {
+            VerplaatsPaneel(
+                aantal = keuze.aantal,
+                mappen = alleMappen,
+                onKiesMap = startVerplaatsen,
+                onSluit = { toonVerplaatsPaneel = false },
+            )
+        }
     }
 }
 

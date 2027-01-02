@@ -17,6 +17,11 @@ android {
         targetSdk = 36
         versionCode = bouwNummer
         versionName = "1.0.$bouwNummer"
+        // alleen voor de proef met updates (hulp/update_proef.py)
+        providers.gradleProperty("naam").orNull?.let { versionName = it }
+        // hier kijkt de app naar updates; bij de proef is dat de computer zelf, zonder https
+        val proefbron = providers.gradleProperty("updates").orNull
+        manifestPlaceholders += mapOf("updates" to (proefbron ?: "https://github.com/pouiyhgfc/ltc-galerij/releases/"), "zonderSlot" to (proefbron != null).toString())
 
         ndk {
             // LTC_ABI is alleen voor de schermtest op een emulator
@@ -80,6 +85,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":updates"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(platform(libs.androidx.compose.bom))

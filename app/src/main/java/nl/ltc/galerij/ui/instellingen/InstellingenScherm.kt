@@ -1,7 +1,6 @@
 package nl.ltc.galerij.ui.instellingen
 
 import android.content.ActivityNotFoundException
-import android.content.pm.PackageManager
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -52,21 +51,13 @@ import nl.ltc.galerij.ui.mappen.formatteerAantal
 import nl.ltc.galerij.ui.theme.LtcKleuren
 import nl.ltc.galerij.ui.zoek.InlezenKaart
 import nl.ltc.galerij.zoek.ZoekIndexeerder
+import nl.ltc.updates.Taal
+import nl.ltc.updates.UpdateInstelling
 import java.time.ZoneId
 
 @Composable
 fun InstellingenScherm(onDubbel: () -> Unit) {
     val context = LocalContext.current
-    val appVersie = remember(context) {
-        try {
-            context.packageManager.getPackageInfo(
-                context.packageName,
-                PackageManager.PackageInfoFlags.of(0),
-            ).versionName ?: ""
-        } catch (_: PackageManager.NameNotFoundException) {
-            ""
-        }
-    }
     val indexeerder = remember(context) { Indexeerder.van(context) }
     val dao = remember(context) { IndexDatabase.van(context).dao() }
     val items by remember(dao) { dao.aantalItems() }.collectAsState(initial = 0)
@@ -98,6 +89,9 @@ fun InstellingenScherm(onDubbel: () -> Unit) {
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 18.dp, vertical = 12.dp),
     ) {
+        UpdateInstelling(Taal.NL)
+        Spacer(modifier = Modifier.height(12.dp))
+
         InlezenKaart(
             voortgang = zoekVoortgang,
             uitleg = "Met dit scherm open (het blijft aan) gaat het het snelst. Is de app dicht, dan gaat het in stukjes verder; " +
@@ -129,10 +123,6 @@ fun InstellingenScherm(onDubbel: () -> Unit) {
                     .rotate(180f),
             )
         }
-
-        Spacer(modifier = Modifier.height(24.dp))
-        Kop("Versie")
-        Waarde(appVersie)
 
         Spacer(modifier = Modifier.height(24.dp))
         Kop("Index")

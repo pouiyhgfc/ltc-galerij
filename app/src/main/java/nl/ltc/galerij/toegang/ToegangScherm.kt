@@ -25,6 +25,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import nl.ltc.galerij.ui.theme.LtcKleuren
+import nl.ltc.updates.Taal
+import nl.ltc.updates.UpdateRegel
 
 /** Rustig scherm zolang er geen volledige toegang tot foto's en video's is. */
 @Composable
@@ -45,6 +47,7 @@ fun ToegangScherm(status: ToegangStatus, onGewijzigd: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        UpdateRegel(Taal.NL)
         Text("LTC Galerij", style = MaterialTheme.typography.headlineSmall, color = LtcKleuren.accent)
         Text(
             text = when (status) {

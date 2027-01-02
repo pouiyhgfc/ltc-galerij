@@ -1,0 +1,2 @@
+- Je kunt gekozen foto's en video's nu verplaatsen naar een map in de Fotobibliotheek
+- Daarbij kun je ook een nieuwe map maken onder een jaar, met daarna een balk om het terug te zetten
