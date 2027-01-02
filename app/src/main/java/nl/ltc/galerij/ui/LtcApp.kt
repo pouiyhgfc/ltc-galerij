@@ -1,6 +1,14 @@
 package nl.ltc.galerij.ui
 
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.layout.Column
@@ -20,11 +28,14 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
@@ -45,14 +56,21 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import nl.ltc.galerij.R
+import nl.ltc.galerij.index.IndexDao
 import nl.ltc.galerij.index.IndexDatabase
 import nl.ltc.galerij.index.Indexeerder
+import nl.ltc.galerij.index.MediaItem
+import nl.ltc.galerij.index.uri
 import nl.ltc.galerij.prullenbak.Wachtrij
+import nl.ltc.galerij.prullenbak.magDirect
+import nl.ltc.galerij.prullenbak.prullenbakVraag
 import nl.ltc.galerij.prullenbak.rememberWachtrijLoper
 import nl.ltc.galerij.regels.Verbergregel
 import nl.ltc.galerij.toegang.ToegangScherm
@@ -83,6 +101,14 @@ private const val ROUTE_PRULLENBAK = "mappen/prullenbak"
 
 /** De editor geeft hiermee aan de viewer door welke kopie net bewaard is. */
 private const val KOPIE = "kopie"
+
+/** Zoveel foto's tegelijk vragen kan Android aan. */
+private const val MEESTE_TEGELIJK = 500
+
+private val KeuzeSaver = Saver<Keuze, LongArray>(
+    save = { it.ids.toLongArray() },
+    restore = { Keuze(it.toSet()) },
+)
 
 @Composable
 fun LtcApp() {
@@ -120,13 +146,37 @@ fun LtcApp() {
         }
     }
 
+    val dao = remember(context) { IndexDatabase.van(context).dao() }
     val wachtrij = remember { Wachtrij.van(context) }
     val balk by wachtrij.balk.collectAsState()
     val zetTerug = rememberWachtrijLoper(wachtrij)
 
+    var keuze by rememberSaveable(stateSaver = KeuzeSaver) { mutableStateOf(Keuze.LEEG) }
+    val onKies = remember { { id: Long -> keuze = keuze.tik(id) } }
+    val onBeginKeuze = remember { { id: Long -> keuze = keuze.begin(id) } }
+    var actieBezig by remember { mutableStateOf(false) }
+    var gevraagd by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
+    val verwijderVraag = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { antwoord ->
+        val items = gevraagd
+        gevraagd = emptyList()
+        if (antwoord.resultCode == Activity.RESULT_OK && items.isNotEmpty()) {
+            wachtrij.legWeg(items, gedaan = true)
+            keuze = keuze.verwijder(items.mapTo(HashSet()) { it.id })
+        }
+    }
+    BackHandler(enabled = keuze.actief) { keuze = keuze.stop() }
+
     val navController = rememberNavController()
     var kaartDoel by remember { mutableStateOf<KaartDoel?>(null) }
     val navBackStackEntry by navController.currentBackStackEntryAsState()
+    var vorigePlek by rememberSaveable { mutableStateOf<String?>(null) }
+    val huidigePlek = navBackStackEntry?.id
+    LaunchedEffect(huidigePlek) {
+        if (vorigePlek != null && vorigePlek != huidigePlek && keuze.actief) {
+            keuze = keuze.stop()
+        }
+        vorigePlek = huidigePlek
+    }
     val currentDestination = navBackStackEntry?.destination
     val isInstellingen = currentDestination?.route == ROUTE_INSTELLINGEN
     val huidigeRoute = currentDestination?.route
@@ -178,7 +228,65 @@ fun LtcApp() {
             }
         },
         bottomBar = {
-            if (!isViewer) {
+            if (!isViewer && keuze.actief) {
+                KeuzeBalk(
+                    aantal = keuze.aantal,
+                    onSluit = { keuze = keuze.stop() },
+                    onDelen = {
+                        if (!magDelen(keuze.aantal)) {
+                            Toast.makeText(context, "Hooguit $MAX_DELEN tegelijk delen", Toast.LENGTH_LONG).show()
+                        } else if (!actieBezig) {
+                            actieBezig = true
+                            scope.launch {
+                                try {
+                                    val items = laadGekozen(dao, keuze.ids)
+                                    if (items.isEmpty()) {
+                                        keuze = keuze.stop()
+                                    } else {
+                                        val uris = ArrayList(items.map { it.uri })
+                                        val deelIntent = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+                                            type = deelMime(items.map { it.mime })
+                                            putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+                                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                            clipData = ClipData.newRawUri(null, uris.first()).apply {
+                                                for (i in 1 until uris.size) addItem(ClipData.Item(uris[i]))
+                                            }
+                                        }
+                                        try {
+                                            context.startActivity(Intent.createChooser(deelIntent, null))
+                                        } catch (_: ActivityNotFoundException) {
+                                        }
+                                    }
+                                } finally {
+                                    actieBezig = false
+                                }
+                            }
+                        }
+                    },
+                    onVerwijder = {
+                        if (!actieBezig && gevraagd.isEmpty()) {
+                            actieBezig = true
+                            scope.launch {
+                                try {
+                                    val items = laadGekozen(dao, keuze.ids)
+                                    if (items.isEmpty()) {
+                                        keuze = keuze.stop()
+                                    } else if (magDirect(context)) {
+                                        wachtrij.legWeg(items, gedaan = false)
+                                        keuze = keuze.stop()
+                                    } else {
+                                        val deel = items.take(MEESTE_TEGELIJK)
+                                        gevraagd = deel
+                                        verwijderVraag.launch(prullenbakVraag(context, deel, erin = true))
+                                    }
+                                } finally {
+                                    actieBezig = false
+                                }
+                            }
+                        }
+                    },
+                )
+            } else if (!isViewer) {
                 Column {
                     NavigationBar(containerColor = LtcKleuren.vlak0) {
                         Tab.entries.forEach { tab ->
@@ -258,7 +366,13 @@ fun LtcApp() {
                                         navController.navigate("alles/viewer?bron=${Bron.Alles.routeWaarde()}&id=$id")
                                     }
                                 }
-                                AllesScherm(terugkeer = terugkeer, onOpen = onOpenAlles)
+                                AllesScherm(
+                                    terugkeer = terugkeer,
+                                    onOpen = onOpenAlles,
+                                    keuze = keuze,
+                                    onKies = onKies,
+                                    onBeginKeuze = onBeginKeuze,
+                                )
                             }
                             Tab.MAPPEN -> {
                                 val onOpenMap = remember(navController) {
@@ -278,6 +392,9 @@ fun LtcApp() {
                                 onOpen = { pad, id ->
                                     navController.navigate("structuur/viewer?bron=${Bron.Map(pad).routeWaarde()}&id=$id")
                                 },
+                                keuze = keuze,
+                                onKies = onKies,
+                                onBeginKeuze = onBeginKeuze,
                             )
                             Tab.KAART -> KaartScherm(
                                 doel = kaartDoel,
@@ -305,6 +422,9 @@ fun LtcApp() {
                                 pad = huidigPad,
                                 terugkeer = remember(entry) { Terugkeer(entry.savedStateHandle) },
                                 onOpen = onOpenInMap,
+                                keuze = keuze,
+                                onKies = onKies,
+                                onBeginKeuze = onBeginKeuze,
                             )
                         }
                     }
@@ -331,6 +451,9 @@ fun LtcApp() {
                                 onOpen = { pad, id ->
                                     navController.navigate("structuur/viewer?bron=${Bron.Map(pad).routeWaarde()}&id=$id")
                                 },
+                                keuze = keuze,
+                                onKies = onKies,
+                                onBeginKeuze = onBeginKeuze,
                             )
                         }
                     }
@@ -474,3 +597,9 @@ private fun SchermKop(
         }
     }
 }
+
+private suspend fun laadGekozen(dao: IndexDao, ids: Set<Long>): List<MediaItem> =
+    withContext(Dispatchers.IO) {
+        ids.toList().chunked(500).flatMap { dao.itemsOpIds(it) }
+            .sortedWith(compareByDescending<MediaItem> { it.momentUtc }.thenByDescending { it.id })
+    }

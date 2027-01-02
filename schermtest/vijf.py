@@ -108,22 +108,32 @@ def beweeg(soort, x, y): sh('shell','input','motionevent',soort,str(int(x*b)),st
 
 
 
-sh('shell','mkdir -p /sdcard/Download /sdcard/Movies; cp /sdcard/DCIM/Camera/IMG_2-mens.jpg /sdcard/Download/down.jpg; mkdir -p /sdcard/Pictures/Fotobibliotheek/2026/Bots; cp /sdcard/DCIM/Camera/IMG_3-raket.jpg /sdcard/Pictures/Fotobibliotheek/2026/Bots/IMG_4-voertuig.jpg')
-sh('shell','content','call','--uri','content://media','--method','scan_volume','--arg','external_primary'); time.sleep(6)
-def staat(): return sh('shell','find /sdcard/DCIM /sdcard/Pictures /sdcard/Download /sdcard/Android/media -type f | while read f; do echo "$(stat -c "%s %Y" "$f") $(sha256sum "$f" | cut -c1-10) $f"; done', ok=False)
-def proef(naam, zoek, naar, w=9):
-    v = set(staat().splitlines()); sh('logcat','-c'); sh('shell','am','force-stop','nl.ltc.galerij')
-    sh('shell', f"am start -W -n nl.ltc.galerij/.MainActivity --es proef '{zoek}|{naar}'"); time.sleep(w); foto(naam); print('######', naam)
-    print(sh('shell','logcat -d -s LtcProef:I', ok=False)[-3500:]); n = set(staat().splitlines()); print('WEG'); print('\n'.join(sorted(v-n)[:6])); print('BIJ'); print('\n'.join(sorted(n-v)[:6]))
-T = 'Pictures/Fotobibliotheek/2026/Barbecue/'
-proef('een', 'Camera/IMG_2-mens.jpg', T)
-proef('video', 'Camera/VID_z-film', T)
-proef('botsing', 'Camera/IMG_4-voertuig.jpg', 'Pictures/Fotobibliotheek/2026/Bots/')
-proef('whatsapp', 'WhatsApp Images/IMG-20261223-WA0005', T)
-proef('download', 'Download/down', T)
-proef('vreemde-naam', 'Camera/IMG_1-kop', "Pictures/Fotobibliotheek/2026/Oud & Nieuw é 'n/")
-proef('terug', 'Barbecue/IMG_2-mens', 'DCIM/Camera/')
-proef('veel', 'Camera/IMG_2026', T, 15)
-sh('shell','cmd','appops','set','nl.ltc.galerij','MANAGE_MEDIA','deny'); proef('zonder-recht', 'Fotobibliotheek/2026/Japan/', T)
-print(sh('shell','ls -la /sdcard/Pictures/Fotobibliotheek/2026 /sdcard/Pictures/Fotobibliotheek/2026/Bots', ok=False))
+
+def lang(naam):
+    p = zoek(naam); sh('shell','input','swipe',*(str(int(v)) for v in (p[0],p[1],p[0]+1,p[1])),'900'); time.sleep(1)
+def gek(): return next((t for t in teksten() if t.endswith('gekozen')), None)
+def in_map(): return zoek1('Camera') is not None and 'Alles' not in teksten()[:3]
+def totaal(): return len(sommen().splitlines())
+sh('shell','cmd','appops','set','nl.ltc.galerij','MANAGE_MEDIA','allow')
+op('Alles', 2)
+for k_ in range(6): veeg(.4,.3,.4,.8,120,.2)
+time.sleep(1); c = cellen(); print(c[:9]); n0 = totaal()
+lang(c[0]); foto('een-gekozen'); melding('1', gek()); tik(*zoek(c[1]), .8); tik(*zoek(c[3]), .8); f('drie-gekozen'); melding('3', gek())
+tik(*zoek(c[1]), .8); melding('2 na uitzetten', gek()); veeg(.4,.7,.4,.4,200,1); melding('na scrollen', gek()); foto('na-scrollen'); veeg(.4,.4,.4,.8,200,1)
+terug(1); melding('terug in Alles stopt', gek(), 'nog in app', zoek1('Mappen') is not None)
+# verwijderen en samen terugzetten
+c = cellen(); lang(c[0]); tik(*zoek(c[1]), .8); tik(*zoek(c[2]), .8); tik(*zoek('Verwijderen'), 1); foto('drie-weg'); t = zoek1('Terugzetten'); melding('balk', [x for x in teksten() if 'erwijderd' in x]); 
+if t: tik(*t, 2)
+melding('terug in beeld', cellen()[:3] == c[:3], 'aantal', totaal() - n0); f('weer-terug')
+lang(c[0]); tik(*zoek(c[1]), .8); tik(*zoek('Verwijderen'), 1); time.sleep(13); melding('na wachten weg', totaal() - n0, [x in cellen() for x in c[:2]])
+# delen
+c = cellen(); lang(c[0]); tik(*zoek(c[1]), .8); tik(*zoek('Delen'), 4); foto('delen'); print(teksten()[:12]); terug(1.5); melding('na delen', gek())
+if gek(): tik(*zoek('Kiezen stoppen'), 1)
+melding('kruisje', gek())
+# in een map: de terugknop hoort alleen het kiezen te stoppen
+op('Mappen', 3); op('Camera', 3); c = cellen(); lang(c[0]); foto('map-gekozen'); melding('map', gek()); terug(1.5); foto('map-na-terug'); melding('kiezen weg', gek(), 'nog in de map', c[0] in cellen()); print(teksten()[:10])
+op('Structuur', 3); print(teksten()[:14]); foto('structuur')
+# zonder recht vraagt Android het
+op('Alles', 2); sh('shell','cmd','appops','set','nl.ltc.galerij','MANAGE_MEDIA','deny'); c = cellen(); lang(c[0]); tik(*zoek(c[1]), .8); tik(*zoek('Verwijderen'), 3); foto('vraag'); print(teksten()[:8]); v_ = next((t for t in teksten() if t.lower() in ('allow','move to trash')), None); tik(*zoek(v_), 2) if v_ else None
+foto('na-akkoord'); t = zoek1('Terugzetten'); melding('balk', t); 
 print('CRASH', sh('logcat','-b','crash','-d')[-3000:]); print(sh('shell','logcat -d -s LtcDubbel')[-1500:])
