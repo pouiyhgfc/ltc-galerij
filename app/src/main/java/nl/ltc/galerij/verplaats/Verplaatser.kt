@@ -8,123 +8,135 @@ import android.provider.MediaStore
 import android.provider.MediaStore.Files.FileColumns
 import android.util.Log
 import androidx.activity.result.IntentSenderRequest
-import java.io.File
-import java.util.Locale
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import nl.ltc.galerij.index.IndexDao
+import nl.ltc.galerij.index.Indexeerder
 import nl.ltc.galerij.index.MediaItem
 import nl.ltc.galerij.index.uri
 
+data class VerplaatstItem(
+    val item: MediaItem,
+    val vanMap: String,
+    val naarMap: String,
+)
+
+data class VerplaatsResultaat(
+    val verplaatst: List<VerplaatstItem>,
+    val mislukt: Int,
+)
+
 /**
- * Enige plek in de app die bestaande foto's en video's verplaatst (akkoord Idries, 1-1-2027).
- * Verplaatst alleen via `RELATIVE_PATH` na `MediaStore.createWriteRequest`.
- * Overschrijft, hernoemt of wist nooit bestanden.
+ * De enige plek die bestaande foto's en video's verplaatst.
+ * Wijzigt uitsluitend RELATIVE_PATH; nooit de inhoud, nooit wissen.
  */
-object Verplaatser {
-    private const val TAG = "LtcVerplaats"
+class Verplaatser(private val context: Context) {
+    private val resolver: ContentResolver get() = context.contentResolver
+    private val bron = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
 
-    /** Zoveel bestanden tegelijk vragen kan Android aan; de rest volgt erna. */
-    const val MEESTE_TEGELIJK = 500
-
-    data class Uitkomst(val gelukt: List<VerplaatstItem>, val mislukt: Int)
-
-    /** Vraagt Android schrijfrecht voor [items]. Met 'Media beheren' aan geeft Android meteen akkoord. */
-    fun schrijfVraag(context: Context, items: List<MediaItem>): IntentSenderRequest =
+    /** Met 'Media beheren' komt er geen venster van Android; zonder vraagt Android om toestemming. */
+    fun schrijfVraag(items: List<MediaItem>): IntentSenderRequest =
         IntentSenderRequest.Builder(
-            MediaStore.createWriteRequest(context.contentResolver, items.map { it.uri }).intentSender,
+            MediaStore.createWriteRequest(resolver, items.map { it.uri }).intentSender,
         ).build()
 
-    /** Verzamelt alle bekende bestandsnamen in [doelMap] uit de index, MediaStore en het bestandssysteem. */
-    suspend fun bestaandeNamen(context: Context, dao: IndexDao, doelMap: String): Set<String> =
-        withContext(Dispatchers.IO) {
-            val namen = HashSet<String>()
-            val schoon = doelMap.trimEnd('/')
-            dao.itemsInMap(schoon).forEach { namen += it.naam }
+    /** Alle bestandsnamen die volgens MediaStore nu in [doelRelatief] staan (zonder prullenbak). */
+    suspend fun bestaandeNamenInMap(doelRelatief: String): Set<String> = withContext(Dispatchers.IO) {
+        val schoon = doelRelatief.trim('/')
+        val args = arrayOf(schoon, "$schoon/")
+        val namen = HashSet<String>()
 
-            val relMet = relatiefPad(schoon)
-            if (relMet != null) {
-                val relZonder = relMet.trimEnd('/')
-                val bron = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-                val argumenten = Bundle().apply {
-                    putString(ContentResolver.QUERY_ARG_SQL_SELECTION, "${FileColumns.RELATIVE_PATH} IN (?, ?)")
-                    putStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, arrayOf(relZonder, relMet))
-                    putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_EXCLUDE)
-                    putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_EXCLUDE)
-                }
-                try {
-                    context.contentResolver.query(bron, arrayOf(FileColumns.DISPLAY_NAME), argumenten, null)?.use { c ->
-                        while (c.moveToNext()) {
-                            c.getString(0)?.takeIf { it.isNotEmpty() }?.let { namen += it }
-                        }
+        fun vraag(selectie: String): Boolean {
+            val bundel = Bundle().apply {
+                putString(ContentResolver.QUERY_ARG_SQL_SELECTION, selectie)
+                putStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, args)
+                putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_EXCLUDE)
+                putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_INCLUDE)
+            }
+            return try {
+                resolver.query(bron, arrayOf(FileColumns.DISPLAY_NAME), bundel, null)?.use { c ->
+                    while (c.moveToNext()) {
+                        val naam = c.getString(0)
+                        if (!naam.isNullOrEmpty()) namen += naam
                     }
-                } catch (fout: Exception) {
-                    Log.w(TAG, "bestaande namen uit MediaStore lezen mislukt voor $schoon", fout)
                 }
+                true
+            } catch (fout: IllegalArgumentException) {
+                Log.w(TAG, "selectie op map mislukt: $selectie", fout)
+                false
             }
-
-            try {
-                File(schoon).list()?.forEach { namen += it }
-            } catch (fout: Exception) {
-                Log.w(TAG, "mapinhoud lezen mislukt voor $schoon", fout)
-            }
-            namen
         }
 
-    /**
-     * Voert [stappen] één voor één uit. Mislukt er een, dan gaan de andere door.
-     * Bij [alleenBibliotheek] worden doelen buiten de Fotobibliotheek altijd geweigerd.
-     */
+        if (!vraag("${FileColumns.RELATIVE_PATH} COLLATE NOCASE IN (?, ?)")) {
+            vraag("${FileColumns.RELATIVE_PATH} IN (?, ?)")
+        }
+        namen
+    }
+
+    /** Verplaatst elk item door alleen RELATIVE_PATH bij te werken, leest terug ter controle en werkt de index bij. */
     suspend fun voerUit(
-        context: Context,
-        stappen: List<VerplaatsStap>,
-        alleenBibliotheek: Boolean = true,
-    ): Uitkomst = withContext(Dispatchers.IO) {
-        val resolver = context.contentResolver
-        val gelukt = ArrayList<VerplaatstItem>(stappen.size)
+        opdrachten: List<Pair<MediaItem, String>>,
+        indexeerder: Indexeerder = Indexeerder.van(context),
+    ): VerplaatsResultaat = withContext(Dispatchers.IO) {
+        val gelukt = ArrayList<VerplaatstItem>(opdrachten.size)
         var mislukt = 0
-        val bezetPerMap = HashMap<String, MutableSet<String>>()
 
-        for (stap in stappen) {
-            val doel = stap.doelMap.trimEnd('/')
-            if (alleenBibliotheek && !isInBibliotheek(doel)) {
+        for ((item, doelMap) in opdrachten) {
+            val doelRelatief = naarRelatiefPad(doelMap)
+            if (doelRelatief == null) {
                 mislukt++
                 continue
             }
-            val rel = relatiefPad(doel)
-            if (rel == null) {
-                mislukt++
-                continue
+            val waarden = ContentValues().apply {
+                put(MediaStore.MediaColumns.RELATIVE_PATH, "$doelRelatief/")
             }
-            val mapSleutel = doel.lowercase(Locale.ROOT)
-            val bezet = bezetPerMap.getOrPut(mapSleutel) {
-                try {
-                    File(doel).list()?.mapTo(HashSet()) { it.lowercase(Locale.ROOT) } ?: HashSet()
-                } catch (_: Exception) {
-                    HashSet()
-                }
-            }
-            val naamKlein = stap.item.naam.lowercase(Locale.ROOT)
-            if (naamKlein in bezet || File(doel, stap.item.naam).exists()) {
-                mislukt++
-                continue
-            }
-            try {
-                val waarden = ContentValues().apply {
-                    put(MediaStore.MediaColumns.RELATIVE_PATH, rel)
-                }
-                val rijen = resolver.update(stap.item.uri, waarden, null, null)
-                if (rijen > 0) {
-                    bezet += naamKlein
-                    gelukt += VerplaatstItem(stap.item, doel)
-                } else {
-                    mislukt++
-                }
+            val bijgewerkt = try {
+                resolver.update(item.uri, waarden, null, null)
+            } catch (fout: CancellationException) {
+                throw fout
             } catch (fout: Exception) {
-                Log.w(TAG, "verplaatsen mislukt: ${stap.item.naam}", fout)
+                Log.w(TAG, "verplaatsen mislukt voor ${item.id}", fout)
+                0
+            }
+            if (bijgewerkt != 1) {
+                mislukt++
+                continue
+            }
+
+            val klopt = try {
+                resolver.query(
+                    item.uri,
+                    arrayOf(MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.RELATIVE_PATH),
+                    null,
+                    null,
+                )?.use { c ->
+                    if (!c.moveToFirst()) return@use false
+                    val gelezenNaam = c.getString(0)
+                    val gelezenPad = c.getString(1) ?: ""
+                    gelezenNaam == item.naam &&
+                        gelezenPad.trim('/').equals(doelRelatief.trim('/'), ignoreCase = true)
+                } == true
+            } catch (fout: CancellationException) {
+                throw fout
+            } catch (fout: Exception) {
+                Log.w(TAG, "teruglezen mislukt voor ${item.id}", fout)
+                false
+            }
+
+            if (klopt) {
+                gelukt += VerplaatstItem(item = item, vanMap = item.map, naarMap = doelMap)
+            } else {
                 mislukt++
             }
         }
-        Uitkomst(gelukt, mislukt)
+
+        if (opdrachten.isNotEmpty()) {
+            indexeerder.bijwerken()
+        }
+        VerplaatsResultaat(verplaatst = gelukt, mislukt = mislukt)
+    }
+
+    private companion object {
+        private const val TAG = "LtcVerplaats"
     }
 }

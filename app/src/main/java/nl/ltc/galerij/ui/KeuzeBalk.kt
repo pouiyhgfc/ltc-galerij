@@ -35,7 +35,7 @@ import nl.ltc.galerij.ui.theme.LtcKleuren
 fun KeuzeBalk(
     aantal: Int,
     onSluit: () -> Unit,
-    onVerplaats: () -> Unit,
+    onNaarMap: () -> Unit,
     onDelen: () -> Unit,
     onVerwijder: () -> Unit,
 ) {
@@ -56,7 +56,7 @@ fun KeuzeBalk(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(80.dp)
-                .padding(horizontal = 4.dp),
+                .padding(horizontal = 8.dp),
         ) {
             IconButton(onClick = onSluit) {
                 Icon(
@@ -67,16 +67,16 @@ fun KeuzeBalk(
             }
             Text(
                 text = "${formatteerAantal(aantal)} gekozen",
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.titleMedium,
                 color = LtcKleuren.tekst,
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .weight(1f)
-                    .padding(start = 2.dp),
+                    .padding(start = 4.dp),
             )
-            KeuzeKnop(label = "Verplaatsen", icoon = R.drawable.ic_verplaatsen, onClick = onVerplaats)
+            KeuzeKnop(label = "Naar map", icoon = R.drawable.ic_naar_map, onClick = onNaarMap)
             KeuzeKnop(label = "Delen", icoon = R.drawable.ic_delen, onClick = onDelen)
             KeuzeKnop(label = "Verwijderen", icoon = R.drawable.ic_verwijderen, onClick = onVerwijder)
         }
@@ -92,17 +92,17 @@ private fun KeuzeKnop(label: String, @DrawableRes icoon: Int, onClick: () -> Uni
             .fillMaxHeight()
             .clip(RoundedCornerShape(16.dp))
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 8.dp),
+            .padding(horizontal = 10.dp),
     ) {
         Icon(
             painter = painterResource(icoon),
             contentDescription = null,
             tint = LtcKleuren.tekst,
-            modifier = Modifier.size(24.dp),
+            modifier = Modifier.size(26.dp),
         )
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelMedium,
             color = LtcKleuren.tekst,
             maxLines = 1,
             softWrap = false,
